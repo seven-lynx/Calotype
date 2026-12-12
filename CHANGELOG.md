@@ -46,6 +46,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- add a pull request template with the eight sections a reviewer reads: `.github/PULL_REQUEST_TEMPLATE.md` is the body GitHub offers on a new pull request, because the body a person approves said a heading and one bullet while the step pages behind the branch carried the reason, the exits and the paths - the eight headings are `What`, `Why`, `Steps`, `Verification`, `Behaviour`, `Docs`, `Refs` and `Ruling`, each with a comment saying what belongs in it under it, and the two lines a merge must not carry - `Owed:` and a `Ruling:` question - are named where the author will see them, so a branch that has not proved a section says so instead of writing prose that reads like evidence.
 - keep a changelog, one line per commit, so the history reads without git (backfilled from the fifty commits that built `0.1.0`).
 
 ## [0.1.0] - 2026-12-03
