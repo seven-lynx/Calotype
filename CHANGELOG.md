@@ -28,6 +28,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Changed
 
+- publish the plan's count as a rendered badge, because the README's Status section described the tool and never said how far the plan had got: `docs/platforms.json` is the entry, `scripts/badges.mjs` renders `docs/badges/<id>.svg` from it, `.github/workflows/badges.yml` runs the renderer under `--check` on every pull request, and the count is folded from the segment pages that name `Platform: cli` - 19 of 19 - so a reader sees the number without opening the local show, and `doctor` refuses a published pair the clone no longer folds.
 - store `src/state.js`, `docs/guide.md`, `docs/cli.md`, `test/state.test.js` and `test/status.test.js` as LF, because the step that added the `partial` word wrote CRLF over all five and `cfc5a2b` read as a 1250-line rewrite; the tracked tree is LF on disk now, so the next step starts from LF rather than from a working copy git had been carrying as CRLF.
 - store `test/graph.test.js`, `test/plan.test.js` and `test/run.test.js` as LF, because the edit that moved seven pins wrote CRLF over all three and `01abdf4` read as a rewrite.
 - store `src/doctor.js` and `test/doctor.test.js` with LF, because the edit that changed seven lines wrote CRLF over the whole file and `c661eca` read as a rewrite.

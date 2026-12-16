@@ -83,6 +83,11 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 
 ## Status
 
+![progress](docs/badges/progress.svg)
+
+The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI refuses a stale image.
+
+
 Every verb `calotype help` lists works, and a verb appears there only once it does:
 
 | Verb | Does |
