@@ -49,6 +49,8 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- ask for `Behavior` in the pull request template, because the section a reviewer reads was the last page in the tree spelling it the other way after `12852e7`: `.github/PULL_REQUEST_TEMPLATE.md` says `## Behavior` and `Owed: Behavior - <what was not exercised, and how a person would>`, and the bullet below that names the eight headings names the same word, so a branch that owes a section owes it under one name rather than two.
+
 - add a pull request template with the eight sections a reviewer reads: `.github/PULL_REQUEST_TEMPLATE.md` is the body GitHub offers on a new pull request, because the body a person approves said a heading and one bullet while the step pages behind the branch carried the reason, the exits and the paths - the eight headings are `What`, `Why`, `Steps`, `Verification`, `Behavior`, `Docs`, `Refs` and `Ruling`, each with a comment saying what belongs in it under it, and the two lines a merge must not carry - `Owed:` and a `Ruling:` question - are named where the author will see them, so a branch that has not proved a section says so instead of writing prose that reads like evidence.
 - keep a changelog, one line per commit, so the history reads without git (backfilled from the fifty commits that built `0.1.0`).
 
