@@ -204,13 +204,13 @@ calotype verify
 ```
 
 ```
-ok   runs/2026-12-03T23-23-46-263Z/images/0001__a-matte-black-coffee-tumbler__s752788257012442.png  1624819 bytes, sha256 5ce3b2073950
-ok   runs/2026-12-03T23-23-46-263Z/images/0002__a-cream-knit-sweater__s2303586621784840.png  1673894 bytes, sha256 66e60062e436
-ok   runs/2026-12-03T23-23-46-263Z/images/0003__a-brass-desk-lamp__s2182805695116415.png  1721792 bytes, sha256 f89941639dc1
-ok   runs/2026-12-03T23-23-46-263Z/images/0004__a-stoneware-mug__s4358086521649419.png  1634310 bytes, sha256 da34354c9d77
-ok   runs/2026-12-03T23-23-46-263Z/images/0005__a-folded-wool-blanket__s1063235343342648.png  1606973 bytes, sha256 46445470e764
-ok   runs/2026-12-03T23-23-46-263Z/images/0006__a-glass-bud-vase__s4491376680165620.png  1696115 bytes, sha256 24bcf2361920
-summary 6 images, 6 ok, 0 FAIL, 0 skip
+match runs/2026-12-03T23-23-46-263Z/images/0001__a-matte-black-coffee-tumbler__s752788257012442.png  1624819 bytes, sha256 5ce3b2073950
+match runs/2026-12-03T23-23-46-263Z/images/0002__a-cream-knit-sweater__s2303586621784840.png  1673894 bytes, sha256 66e60062e436
+match runs/2026-12-03T23-23-46-263Z/images/0003__a-brass-desk-lamp__s2182805695116415.png  1721792 bytes, sha256 f89941639dc1
+match runs/2026-12-03T23-23-46-263Z/images/0004__a-stoneware-mug__s4358086521649419.png  1634310 bytes, sha256 da34354c9d77
+match runs/2026-12-03T23-23-46-263Z/images/0005__a-folded-wool-blanket__s1063235343342648.png  1606973 bytes, sha256 46445470e764
+match runs/2026-12-03T23-23-46-263Z/images/0006__a-glass-bud-vase__s4491376680165620.png  1696115 bytes, sha256 24bcf2361920
+summary 6 images, 6 match, 0 FAIL, 0 skip
 ```
 
 Every image is compared twice - its digest and byte count against the sidecar beside it, and its

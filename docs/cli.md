@@ -144,8 +144,8 @@ page:
 
 ```
 critic  runs/2026-12-02T14-31-08-123Z/ at qwen3-vl:8b - 2 images
-read    runs/2026-12-02T14-31-08-123Z/images/0001__a-matte-black-coffee-tumbler__s665593907688707.png  a matte black coffee tumbler
-read    runs/2026-12-02T14-31-08-123Z/images/0002__a-cream-knit-sweater__s3760414491458818.png  a cream knit sweater
+read  runs/2026-12-02T14-31-08-123Z/images/0001__a-matte-black-coffee-tumbler__s665593907688707.png  a matte black coffee tumbler
+read  runs/2026-12-02T14-31-08-123Z/images/0002__a-cream-knit-sweater__s3760414491458818.png  a cream knit sweater
 wrote   runs/2026-12-02T14-31-08-123Z/critic.md
 ```
 
@@ -330,11 +330,13 @@ that looks whole is the failure this verb exists to prevent.
 calotype verify [--run STAMP]
 ```
 
-Re-hashes the pixels the log calls done: one line per image, starting `ok`, `FAIL` or `skip`, then
-a summary `3 images, 2 ok, 1 FAIL, 0 skip`. Each image is compared twice - its `sha256` and byte
-count against the sidecar beside it, and its `sha256` against the digest the `step.done` event
-recorded - and a record that disagrees gets its own line, because a sidecar that moved and a log
-that disagrees are two different faults.
+Re-hashes the pixels the log calls done: one line per image, starting `match`, `FAIL` or `skip`, then
+a summary `3 images, 2 match, 1 FAIL, 0 skip`. `match` is the word for a comparison this verb made
+and found true - the bytes on disk are the bytes the record holds - and `ok` is `doctor`'s word about
+the machine, so one word in this tree has one meaning. Each image is compared twice - its `sha256`
+and byte count against the sidecar beside it, and its `sha256` against the digest the `step.done`
+event recorded - and a record that disagrees gets its own line, because a sidecar that moved and a
+log that disagrees are two different faults.
 
 A `skip` is a check that could not be made and not a pass: the log recorded no digest for that
 step, so only the sidecar was compared. A run with no done step prints one `skip` line and exits 0.

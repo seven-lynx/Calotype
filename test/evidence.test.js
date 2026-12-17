@@ -352,12 +352,26 @@ test('verify re-hashes the three images a finished run left, and writes nothing'
   assert.equal(out.length, 4, 'one line per image, and the summary under them');
   for (const [index, { step, row, seed }] of ROWS.entries()) {
     const stem = imageName({ step, row: { name: row }, seed });
-    assert.match(out[index], new RegExp(`^ok {3}runs/[^/]+/images/${stem}\\.png {2}\\d+ bytes, sha256 [0-9a-f]{12}$`));
+    assert.match(out[index], new RegExp(`^match runs/[^/]+/images/${stem}\\.png {2}\\d+ bytes, sha256 [0-9a-f]{12}$`));
   }
-  assert.equal(out[3], 'summary 3 images, 3 ok, 0 FAIL, 0 skip');
+  assert.equal(out[3], 'summary 3 images, 3 match, 0 FAIL, 0 skip');
   // A check writes no event: the record of a run is what the run wrote, and a checker that appended to
   // it would be a second author.
   assert.deepEqual(readdirSync(runDir(root, STAMP)).sort(), ['events.jsonl', 'images']);
+});
+
+test('a pass is a match, because the verb compared, and no line of verify says ok', async (t) => {
+  const root = project(t);
+  logged(root, painted(root));
+
+  const { code, out } = await report(root, ['verify']);
+
+  assert.equal(code, 0);
+  assert.match(out[0], /^match runs\//);
+  // `ok` is `doctor`'s word about the machine, so the tree prints it in one place: a word with two
+  // meanings is a grep that answers wrong.
+  assert.deepEqual(out.filter((line) => /\bok\b/.test(line)), []);
+  assert.equal(out.at(-1), 'summary 3 images, 3 match, 0 FAIL, 0 skip');
 });
 
 test('an edited byte in one PNG exits 1, naming the file and both sha256 prefixes', async (t) => {
@@ -388,8 +402,8 @@ test('an edited byte in one PNG exits 1, naming the file and both sha256 prefixe
   const [found, recorded] = [...failed[0].matchAll(/sha256 ([0-9a-f]{12}) is not the ([0-9a-f]{12})/g)][0].slice(1);
   assert.notEqual(found, recorded, 'the prefix on disk is not the one either record kept');
   assert.equal(out.filter((line) => line.includes('bytes on disk')).length, 0, 'the length never moved');
-  assert.equal(out.filter((line) => line.startsWith('ok')).length, 2, 'the other two images still check out');
-  assert.equal(out.at(-1), 'summary 3 images, 2 ok, 1 FAIL, 0 skip');
+  assert.equal(out.filter((line) => line.startsWith('match')).length, 2, 'the other two images still check out');
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
 });
 
 test('a done step whose image is gone is a hole and not a skip', async (t) => {
@@ -403,8 +417,8 @@ test('a done step whose image is gone is a hole and not a skip', async (t) => {
 
   assert.equal(code, 1);
   assert.deepEqual(out.filter((line) => line.startsWith('skip')), [], 'a file the record names and disk lacks is a hole');
-  assert.equal(out.at(-2), `FAIL runs/${STAMP}/images/${stem}.png  is missing, and the log calls step 0003 done`);
-  assert.equal(out.at(-1), 'summary 3 images, 2 ok, 1 FAIL, 0 skip');
+  assert.equal(out.at(-2), `FAIL  runs/${STAMP}/images/${stem}.png  is missing, and the log calls step 0003 done`);
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
 });
 
 test('the sidecar beside the image is checked, so a record that moved is a FAIL', async (t) => {
@@ -422,9 +436,9 @@ test('the sidecar beside the image is checked, so a record that moved is a FAIL'
 
   assert.equal(code, 1);
   assert.deepEqual(out.filter((line) => line.startsWith('FAIL')), [
-    `FAIL runs/${STAMP}/images/${stem}.png  ${record.bytes} bytes on disk, and its sidecar records ${record.bytes + 1}`,
+    `FAIL  runs/${STAMP}/images/${stem}.png  ${record.bytes} bytes on disk, and its sidecar records ${record.bytes + 1}`,
   ]);
-  assert.equal(out.at(-1), 'summary 3 images, 2 ok, 1 FAIL, 0 skip');
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
 });
 
 test('verify compares the pixel with the sha256 the log recorded', async (t) => {
@@ -443,9 +457,9 @@ test('verify compares the pixel with the sha256 the log recorded', async (t) => 
 
   assert.equal(code, 1);
   assert.deepEqual(out.filter((line) => line.startsWith('FAIL')), [
-    `FAIL runs/${STAMP}/images/${stem}.png  sha256 ${onDisk.slice(0, 12)} is not the bbbbbbbbbbbb the log recorded`,
+    `FAIL  runs/${STAMP}/images/${stem}.png  sha256 ${onDisk.slice(0, 12)} is not the bbbbbbbbbbbb the log recorded`,
   ]);
-  assert.equal(out.at(-1), 'summary 3 images, 2 ok, 1 FAIL, 0 skip');
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
 });
 
 test('a step the log never calls done is not checked, and a run with nothing done is a skip', async (t) => {
@@ -458,7 +472,7 @@ test('a step the log never calls done is not checked, and a run with nothing don
   const two = await report(root, ['verify']);
   assert.equal(two.code, 0);
   assert.equal(two.out.length, 3, 'two images and the summary, and no line for the stray');
-  assert.equal(two.out.at(-1), 'summary 2 images, 2 ok, 0 FAIL, 0 skip');
+  assert.equal(two.out.at(-1), 'summary 2 images, 2 match, 0 FAIL, 0 skip');
 
   const started = logged(project(t), [
     { type: 'run.start', stamp: STAMP, planned: 3 },
@@ -468,8 +482,8 @@ test('a step the log never calls done is not checked, and a run with nothing don
   // Nothing was checked, so nothing passed: `skip` is the word for a check that decided nothing.
   assert.equal(none.code, 0);
   assert.deepEqual(none.out, [
-    `skip runs/${STAMP}/  no step is done, so there is no pixel to check`,
-    'summary 0 images, 0 ok, 0 FAIL, 1 skip',
+    `skip  runs/${STAMP}/  no step is done, so there is no pixel to check`,
+    'summary 0 images, 0 match, 0 FAIL, 1 skip',
   ]);
 });
 
@@ -487,7 +501,7 @@ test('verify names the run status would report, and refuses a stamp it has not g
 
   const older = await report(root, ['verify', '--run', STAMP]);
   assert.equal(older.code, 0);
-  assert.equal(older.out.at(-1), 'summary 3 images, 3 ok, 0 FAIL, 0 skip');
+  assert.equal(older.out.at(-1), 'summary 3 images, 3 match, 0 FAIL, 0 skip');
 
   const newest = await report(root, ['verify']);
   assert.equal(newest.code, 1, 'the newest run has no image on disk, so every done step is a hole');

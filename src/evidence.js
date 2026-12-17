@@ -28,6 +28,9 @@
 // `verify` is that same fold read as a claim about the bytes: every step the log calls done is re-hashed
 // and compared with the two records that describe it - the sidecar beside the image and the `sha256` the
 // log itself recorded - so an edition edited after the fact cannot pass by staying internally consistent.
+// A pass is `match`, because the bytes on disk are the bytes the record holds and comparing them is the
+// whole of what this verb did; `ok` is `doctor`'s word about the machine, so the level column prints it
+// nowhere and a reader who greps one word gets one meaning.
 // It writes nothing and appends no event, which is also why a mismatch is exit 1 and not a repair: the
 // file the record describes is on disk, and which of the two is wrong is the operator's call. A file the
 // log calls done and the disk does not hold is a hole and not a skip; a comparison the log cannot make,
@@ -71,8 +74,8 @@ const LABEL_WIDTH = 8;
 /** Four digits, because that is what `naming.js` puts in front of a row: the two agree on an ordinal. */
 const STEP_WIDTH = 4;
 
-/** `ok`, `skip` and `FAIL` in one column, the width `doctor` gives the level it prints the same words in. */
-const LEVEL_WIDTH = 5;
+/** `match`, `skip` and `FAIL` in one column, sized for the widest word it prints and the gap after it. */
+const LEVEL_WIDTH = 6;
 
 /** The hash a person compares by eye, and the prefix `run`'s own log prints: twelve hex characters. */
 const DIGEST_WIDTH = 12;
@@ -259,7 +262,7 @@ function digestsOf(events) {
 /** The worst level among one image's checks, so the summary counts images and its numbers add up to them. */
 function worstOf(checks) {
   if (checks.some((check) => check.level === 'FAIL')) return 'FAIL';
-  return checks.some((check) => check.level === 'skip') ? 'skip' : 'ok';
+  return checks.some((check) => check.level === 'skip') ? 'skip' : 'match';
 }
 
 /** One file, read by a verb that only reads: a file that is not there answers `undefined`, not a throw. */
@@ -368,7 +371,7 @@ function checkStep(root, stamp, step, digests) {
     });
   }
 
-  if (checks.length === 0) checks.push({ level: 'ok', where, message: `${data.length} bytes, sha256 ${found}` });
+  if (checks.length === 0) checks.push({ level: 'match', where, message: `${data.length} bytes, sha256 ${found}` });
   return checks;
 }
 
@@ -389,7 +392,7 @@ export function verifyEdition(options = {}) {
   const lines = [];
   for (const warning of state.warnings) lines.push(`warn  ${warning.message}`);
 
-  const counts = { ok: 0, FAIL: 0, skip: 0 };
+  const counts = { match: 0, FAIL: 0, skip: 0 };
   if (done.length === 0) {
     // A skip and not a pass, for the reason `doctor` gives: there is no pixel to check, and exit 1 would
     // say a check failed when none was made.
@@ -404,7 +407,7 @@ export function verifyEdition(options = {}) {
   }
 
   const images = `${done.length} ${done.length === 1 ? 'image' : 'images'}`;
-  lines.push(`${'summary'.padEnd(LABEL_WIDTH)}${images}, ${counts.ok} ok, ${counts.FAIL} FAIL, ${counts.skip} skip`);
+  lines.push(`${'summary'.padEnd(LABEL_WIDTH)}${images}, ${counts.match} match, ${counts.FAIL} FAIL, ${counts.skip} skip`);
   return { code: counts.FAIL === 0 ? 0 : 1, lines, counts };
 }
 

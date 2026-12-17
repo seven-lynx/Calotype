@@ -125,7 +125,7 @@ test('critic writes one page: a section per done image, its prompt quoted, the r
 
   const text = out.join('\n');
   assert.match(text, /^critic {2}runs\/.+ at qwen3-vl:8b - 2 images$/m);
-  assert.match(text, /^read runs\/.+0001__a-matte-black-coffee-tumbler__s\d+\.png {2}a matte black coffee tumbler$/m);
+  assert.match(text, /^read {2}runs\/.+0001__a-matte-black-coffee-tumbler__s\d+\.png {2}a matte black coffee tumbler$/m);
   assert.match(text, /^wrote {3}runs\/.+\/critic\.md$/m);
 });
 
@@ -166,7 +166,7 @@ test('a run with nothing done prints skip, exits 0 and writes no page', async (t
   const { streams, out } = capture();
   assert.equal(await main(['critic'], streams, root, { fetch: fake.fetch }), 0);
 
-  assert.match(out.join('\n'), /^skip runs\/.+ {2}no step is done, so there is no image to review$/m);
+  assert.match(out.join('\n'), /^skip {2}runs\/.+ {2}no step is done, so there is no image to review$/m);
   assert.equal(fake.calls.length, 0, 'a run with nothing done asked the model anyway');
   assert.equal(existsSync(criticPath(root, STAMP)), false, 'a page with no section was written');
 });
