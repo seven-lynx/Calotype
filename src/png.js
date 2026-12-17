@@ -1,0 +1,226 @@
+// A PNG reader of this tree's own, on `node:zlib` and nothing else: the eight-byte signature, the chunk
+// walk, IHDR, the concatenated IDAT, `inflateSync`, then the five row filters.
+//
+// The tree's only contact with the format was the eight bytes `shots.js` compares at the door, and the
+// questions a rendered frame has to answer are three: how large it is, how many distinct colors it
+// holds, and whether it varies at all. A red key field and a flat matte both pass a hash check, which is
+// what #20 found by eye.
+//
+// Every refusal is a value - `{ ok: false, reason }` - and never a throw, because a verb that cannot
+// read one image prints a `skip` and goes on to the next: a frame this module does not understand is a
+// sentence on the screen and not a stack trace in the middle of an edition.
+//
+// What it reads is the subset a renderer writes: truecolor (2), palette (3) or truecolor with an alpha
+// channel (6), at 8 bits per channel and not interlaced. Alpha is dropped, because a color is what a
+// person sees and an opaque frame is what a renderer this tool talks to writes; a CRC32 is never
+// checked, because nothing here decides anything by one and a fixture would then have to satisfy a
+// check no verb reads.
+
+import { inflateSync } from 'node:zlib';
+
+import { PNG_MAGIC } from './shots.js';
+
+/** The signature, spelled once: `shots.js` compares these same eight bytes before it writes a file. */
+const SIGNATURE = PNG_MAGIC;
+
+/** IHDR is exactly 13 bytes: two dimensions and five one-byte fields. */
+const IHDR_BYTES = 13;
+
+/** The largest frame this reader inflates, so a header cannot ask for a gigabyte of pixels. */
+const MAX_PIXELS = 4096 * 4096;
+
+/** The bytes per pixel of a frame, which is also the offset a filter reaches back by. */
+function channelsOf(color) {
+  if (color === 3) return 1;
+  return color === 6 ? 4 : 3;
+}
+
+/** Every refusal has this shape, so a caller prints the reason and moves to the next image. */
+const refuse = (reason) => ({ ok: false, reason });
+
+/** The PNG predictor, written out because the spec's own `p` is a number and not a picture. */
+function paeth(left, up, corner) {
+  const at = left + up - corner;
+  const toLeft = Math.abs(at - left);
+  const toUp = Math.abs(at - up);
+  const toCorner = Math.abs(at - corner);
+  if (toLeft <= toUp && toLeft <= toCorner) return left;
+  return toUp <= toCorner ? up : corner;
+}
+
+/**
+ * One chunk at `offset`: its type, its data, and where the next one starts. The length is read before
+ * the data is sliced, so a length that runs past the end of the file is a refusal and not a `RangeError`
+ * thrown from `subarray` in the middle of an edition.
+ */
+function chunkAt(bytes, offset) {
+  if (offset + 8 > bytes.length) return refuse(`the file ends inside a chunk header at byte ${offset}`);
+  const length = bytes.readUInt32BE(offset);
+  const type = bytes.subarray(offset + 4, offset + 8).toString('latin1');
+  const start = offset + 8;
+  const end = start + length;
+  if (end + 4 > bytes.length) {
+    return refuse(`the ${type} chunk at byte ${offset} is ${length} bytes and the file ends first`);
+  }
+  return { ok: true, chunk: { type, data: bytes.subarray(start, end) }, next: end + 4 };
+}
+
+/** Every chunk up to and including IEND. A file that stops first never became a PNG. */
+function chunksOf(bytes) {
+  const found = [];
+  let offset = SIGNATURE.length;
+  while (offset < bytes.length) {
+    const read = chunkAt(bytes, offset);
+    if (read.ok !== true) return read;
+    found.push(read.chunk);
+    offset = read.next;
+    if (read.chunk.type === 'IEND') return { ok: true, chunks: found };
+  }
+  return refuse('the file ends before IEND');
+}
+
+/**
+ * The facts IHDR states, and the frames this reader will not open: a zero side, a frame larger than
+ * `MAX_PIXELS`, a bit depth that is neither 8 nor 16, a colour type that is neither truecolor nor
+ * palette, and an interlaced frame. Each is a frame no renderer this tool talks to writes, so the reader
+ * says so instead of guessing at bytes it has no layout for.
+ */
+function headerOf(bytes) {
+  if (!Buffer.isBuffer(bytes)) return refuse('the bytes are not a buffer this reader walks');
+  if (bytes.length < SIGNATURE.length) {
+    return refuse(`the file is ${bytes.length} bytes and a PNG starts with ${SIGNATURE.length}`);
+  }
+  if (!bytes.subarray(0, SIGNATURE.length).equals(SIGNATURE)) {
+    return refuse('the first eight bytes are not the PNG signature');
+  }
+  const first = chunkAt(bytes, SIGNATURE.length);
+  if (first.ok !== true) return first;
+  const { type, data } = first.chunk;
+  if (type !== 'IHDR') return refuse(`the first chunk is ${type} and a PNG starts with IHDR`);
+  if (data.length !== IHDR_BYTES) return refuse(`IHDR is ${data.length} bytes and it is ${IHDR_BYTES}`);
+  const width = data.readUInt32BE(0);
+  const height = data.readUInt32BE(4);
+  const depth = data[8];
+  const color = data[9];
+  const interlace = data[12];
+  if (width === 0 || height === 0) return refuse(`the frame is ${width}x${height}, and a side of zero is not a frame`);
+  if (width * height > MAX_PIXELS) return refuse(`the frame is ${width}x${height}, larger than this reader opens`);
+  if (depth !== 8) return refuse(`the frame is ${depth} bits per channel and only 8 is read`);
+  if (color !== 2 && color !== 3 && color !== 6) {
+    return refuse(`color type ${color} is not truecolor (2), palette (3) or truecolor with alpha (6)`);
+  }
+  if (interlace !== 0) return refuse('the frame is interlaced, and Adam7 is not read');
+  return { ok: true, width, height, depth, color };
+}
+
+/**
+ * The unfiltered bytes of the image, row by row. Each row names its own filter, so a renderer that
+ * mixed them is read the same as one that used None throughout; a filter byte above 4 is a refusal
+ * rather than a row read with the wrong arithmetic.
+ */
+function unfilter(raw, stride, height, bpp) {
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const start = y * (stride + 1);
+    const filter = raw[start];
+    const row = start + 1;
+    const at = y * stride;
+    const prior = y > 0 ? at - stride : -1;
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= bpp ? out[at + x - bpp] : 0;
+      const up = prior >= 0 ? out[prior + x] : 0;
+      const corner = prior >= 0 && x >= bpp ? out[prior + x - bpp] : 0;
+      const encoded = raw[row + x];
+      let value;
+      if (filter === 0) value = encoded;
+      else if (filter === 1) value = encoded + left;
+      else if (filter === 2) value = encoded + up;
+      else if (filter === 3) value = encoded + ((left + up) >> 1);
+      else if (filter === 4) value = encoded + paeth(left, up, corner);
+      else return refuse(`row ${y} starts with filter ${filter}, and only 0 to 4 are defined`);
+      out[at + x] = value & 0xff;
+    }
+  }
+  return { ok: true, bytes: out };
+}
+
+/**
+ * The size IHDR states. A truncated file answers this much, which is what a sidecar comparison needs
+ * from a frame whose pixels are not readable at all.
+ */
+export function pngSize(bytes) {
+  const head = headerOf(bytes);
+  if (head.ok !== true) return head;
+  return { ok: true, width: head.width, height: head.height };
+}
+
+/**
+ * The whole frame: the two dimensions, the number of distinct colors it holds, and one RGB triple per
+ * pixel in row order, whatever the colour type was. Palette entries are expanded through PLTE, so a
+ * caller never has to know which encoding the renderer chose.
+ */
+export function pngRead(bytes) {
+  const head = headerOf(bytes);
+  if (head.ok !== true) return head;
+  const walk = chunksOf(bytes);
+  if (walk.ok !== true) return walk;
+
+  const parts = walk.chunks.filter((chunk) => chunk.type === 'IDAT');
+  if (parts.length === 0) return refuse('the file holds no IDAT, so there are no pixels to read');
+  const plte = walk.chunks.find((chunk) => chunk.type === 'PLTE');
+  if (head.color === 3 && plte === undefined) return refuse('a palette frame with no PLTE has no colors to name');
+
+  const packed = Buffer.concat(parts.map((part) => part.data));
+  let raw;
+  try {
+    raw = inflateSync(packed);
+  } catch (error) {
+    return refuse(`the IDAT does not inflate: ${error.message}`);
+  }
+
+  const channels = channelsOf(head.color);
+  const stride = head.width * channels;
+  const needed = head.height * (stride + 1);
+  if (raw.length !== needed) {
+    return refuse(`${raw.length} bytes of pixels inflated, and ${head.width}x${head.height} needs ${needed}`);
+  }
+  const flat = unfilter(raw, stride, head.height, channels);
+  if (flat.ok !== true) return flat;
+
+  const palette = plte === undefined ? Buffer.alloc(0) : plte.data;
+  const pixels = Buffer.alloc(head.width * head.height * 3);
+  const seen = new Set();
+  for (let index = 0; index < head.width * head.height; index += 1) {
+    const at = index * channels;
+    let red;
+    let green;
+    let blue;
+    if (head.color === 3) {
+      const entry = flat.bytes[at] * 3;
+      if (entry + 2 >= palette.length) {
+        return refuse(`pixel ${index} names palette entry ${flat.bytes[at]}, and PLTE holds ${palette.length / 3}`);
+      }
+      red = palette[entry];
+      green = palette[entry + 1];
+      blue = palette[entry + 2];
+    } else {
+      // An alpha channel (color 6) is dropped here: a color is what a person sees, and the frame's
+      // opacity is not a fact this tool decides anything by.
+      red = flat.bytes[at];
+      green = flat.bytes[at + 1];
+      blue = flat.bytes[at + 2];
+    }
+    pixels[index * 3] = red;
+    pixels[index * 3 + 1] = green;
+    pixels[index * 3 + 2] = blue;
+    seen.add((red << 16) | (green << 8) | blue);
+  }
+  return { ok: true, width: head.width, height: head.height, colors: seen.size, pixels };
+}
+
+/** How many distinct colors one frame holds, which is the whole of what a flat-frame check needs. */
+export function pngColors(bytes) {
+  const read = pngRead(bytes);
+  if (read.ok !== true) return read;
+  return { ok: true, colors: read.colors };
+}
