@@ -3,7 +3,7 @@
 //
 // It also never guesses. Without `--live` it does not open a socket, and says so on the lines
 // it skipped, because a check that decided nothing is not a pass. A non-commercial profile is
-// a plan error rather than a warning: the image would exist before anyone read the licence.
+// a plan error rather than a warning: the image would exist before anyone read the license.
 
 import { statfsSync } from 'node:fs';
 import { existsSync } from 'node:fs';
@@ -88,7 +88,7 @@ async function modelsCheck(ollama, settings) {
 
 /**
  * Exit codes: 0 nothing missing, 2 the environment is wrong (engine down, card too small,
- * disk full), 3 the plan is wrong (no profile, unparseable JSON, a licence that forbids the
+ * disk full), 3 the plan is wrong (no profile, unparseable JSON, a license that forbids the
  * work). A `warn` never moves the code: it is something to know, not something that stops.
  */
 export async function doctor(options = {}) {

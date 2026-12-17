@@ -205,7 +205,7 @@ export function stepList(state) {
  * `run.start` declared and the highest ordinal seen, so a log that names step 9 has nine steps even
  * if the run never got to say how many it planned.
  */
-function summarise(state) {
+function summarize(state) {
   const seen = Object.keys(state.steps)
     .map(Number)
     .filter((step) => Number.isSafeInteger(step) && step >= 1);
@@ -238,5 +238,5 @@ export function fold(events, carry = emptyState()) {
     if (event === null || typeof event !== 'object' || Array.isArray(event)) continue;
     apply(state, event);
   }
-  return summarise(state);
+  return summarize(state);
 }

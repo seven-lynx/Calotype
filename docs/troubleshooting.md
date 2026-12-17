@@ -1,7 +1,7 @@
 # troubleshooting
 
 Find the code the shell returned, then the sentence the tool printed, then the fix. The sentences
-below are the ones this build can actually emit; each row names the wording you would recognise and
+below are the ones this build can actually emit; each row names the wording you would recognize and
 what it means, so a search for half a line lands here.
 
 The code decides who fixes it. 3 is a file in your project, 2 is the machine, 1 is a check that found
@@ -17,8 +17,8 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `calotype.json is not JSON` | the project file has to be one JSON object, and `doctor` reads it before anything else | fix the file, or delete it and run `calotype init` |
 | `no profile "heavy" (have: klein-4b-fp8)` | the name is the file's stem, and `profiles/heavy.json` is not there | create the profile, or name one of the ones listed |
 | `profile klein-4b-fp8: needs model` | a profile without `model`, `width`, `height`, `steps` and `license` cannot describe a render | add the key; `init` writes a complete one |
-| `unknown licence "mit"` | four licences are known, and each says whether commercial output is allowed | one of apache-2.0, openrail++-m, kommunity-1.0, non-commercial |
-| `not licensed for commercial output` | a non-commercial profile is refused before an image exists, not warned about | choose a profile whose licence permits the work |
+| `unknown license "mit"` | four licenses are known, and each says whether commercial output is allowed | one of apache-2.0, openrail++-m, kommunity-1.0, non-commercial |
+| `not licensed for commercial output` | a non-commercial profile is refused before an image exists, not warned about | choose a profile whose license permits the work |
 | `templates/ holds a, b - name one with --template NAME` | with no flag the project has to be unambiguous, and two templates is a question | name the one you mean |
 | `asks for {{surface}}, and vars/example.csv names: product` | every placeholder is a column of the grid | add the column, or fix the spelling in the template |
 | `count is "0", and a count says how many images each row renders` | `count:` is a whole number from 1 up; zero would be an edition that exits 0 having rendered nothing | write `count: 1`, or remove the line |

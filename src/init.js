@@ -5,7 +5,7 @@
 // wrote is a render that fails after `doctor` said the project was fine.
 //
 // Idempotent: a second run keeps what is there and says so, because `init` is run again by
-// everyone who clones. It overwrites only with `--force`, since a profile carries a licence
+// everyone who clones. It overwrites only with `--force`, since a profile carries a license
 // choice and a template carries wording that took thought.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -54,12 +54,12 @@ function weightFiles(profile) {
 }
 
 /**
- * Apache-2.0, four steps, fits an 8 GiB card: the default has no licence arithmetic in it. No
+ * Apache-2.0, four steps, fits an 8 GiB card: the default has no license arithmetic in it. No
  * `name` key: the profile is called `klein-4b-fp8` because that is what the file is called, and a
  * second copy of the name inside the file is a second thing to keep in step. No `scheduler` key
  * either, and that one was a defect: `graphs/flux2.json` declares no scheduler, so `run` printed
  * `warn klein-4b-fp8.scheduler is "simple" ... declares no scheduler` on every image of every run
- * of a project nobody had edited. A profile `init` writes should be one its own graph can honour.
+ * of a project nobody had edited. A profile `init` writes should be one its own graph can honor.
  */
 const PROFILE = {
   note: 'FLUX.2 klein 4B, Apache-2.0: unrestricted commercial use. Set files to the names your ComfyUI installation has.',

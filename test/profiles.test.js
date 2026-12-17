@@ -1,5 +1,5 @@
 // A profile has one job: describe a render completely enough that the seed, the VRAM warning
-// and the licence line are all derived from the same object. The hash is the part that has to
+// and the license line are all derived from the same object. The hash is the part that has to
 // hold still: two profiles that mean the same thing must hash the same, or a resume decides the
 // work is different when it is not.
 
@@ -32,8 +32,8 @@ test('a step count of zero is not a render', () => {
   assert.throws(() => validateProfile({ ...PROFILE, width: 1024.5 }), /width must be a positive whole number/);
 });
 
-test('an unknown licence is refused by name, not defaulted', () => {
-  assert.throws(() => validateProfile({ ...PROFILE, license: 'cc-by' }), /unknown licence "cc-by"/);
+test('an unknown license is refused by name, not defaulted', () => {
+  assert.throws(() => validateProfile({ ...PROFILE, license: 'cc-by' }), /unknown license "cc-by"/);
 });
 
 test('the hash ignores key order and follows a change that matters', () => {
@@ -84,7 +84,7 @@ test('a comment moves no seed, and neither does anything a human wrote', () => {
   assert.equal(hashProfile({ ...PROFILE, name: 'something-else' }), base);
 });
 
-test('a licence is a licence, not a graph: D1 leaves it out of the seed', () => {
+test('a license is a license, not a graph: D1 leaves it out of the seed', () => {
   const base = hashProfile(PROFILE);
   assert.equal(hashProfile({ ...PROFILE, license: 'non-commercial' }), base);
   assert.notEqual(licenseOf({ license: 'non-commercial' }).ok, licenseOf(PROFILE).ok);
@@ -151,7 +151,7 @@ test('a profile that is not JSON is a named plan error', (t) => {
   assert.throws(() => loadProfile(root, 'broken'), /profile broken is not JSON/);
 });
 
-test('the licence table separates unrestricted, conditional and forbidden', () => {
+test('the license table separates unrestricted, conditional and forbidden', () => {
   assert.equal(licenseOf({ license: 'apache-2.0' }).commercial, true);
   assert.equal(licenseOf({ license: 'kommunity-1.0' }).commercial, 'conditional');
   assert.equal(licenseOf({ license: 'non-commercial' }).ok, false);

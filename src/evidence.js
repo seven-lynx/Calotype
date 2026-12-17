@@ -14,7 +14,7 @@
 //
 // The file is rewritten whole on every invocation, which is what makes it derived: the same log writes
 // the same bytes twice, so a stale export is fixed by rerunning the verb and not by editing a report.
-// `export` refuses a target that already holds files for the opposite reason - it copies the artefacts
+// `export` refuses a target that already holds files for the opposite reason - it copies the artifacts
 // of an edition, and a half-merged copy of those is nobody's edition.
 //
 // `export` is the same fold read as a list of files: the images and the sidecars of the steps the log
@@ -417,7 +417,7 @@ export function verifyEdition(options = {}) {
  */
 const REVIEW_INSTRUCTION =
   'You are shown one image rendered by a text-to-image model, and the prompt it was rendered from. ' +
-  'Describe what the image holds, then say whether every object, material and colour the prompt names is visible in it. ' +
+  'Describe what the image holds, then say whether every object, material and color the prompt names is visible in it. ' +
   'Name anything present that the prompt did not ask for, and anything the prompt asked for that is missing. ' +
   'Describe a fault as what is in the picture, and never write "no", "without", "avoid" or "not". ' +
   'Answer in at most four sentences, with no preamble and no heading.';
@@ -440,7 +440,7 @@ function visionSettings(config) {
 }
 
 /**
- * The two files one done step's review needs, and the refusal when either is not there. The judgement is
+ * The two files one done step's review needs, and the refusal when either is not there. The judgment is
  * `verify`'s and `export`'s - a step the log calls done has its image and its record, so a run that lost one
  * of them is a hole and not a step to skip - and it is made for every image before the first one is sent,
  * so a hole on step three costs no answer. `where` is what the report prints: project-relative with `/`,

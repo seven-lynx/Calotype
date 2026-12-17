@@ -1,7 +1,7 @@
 # Third party notices
 
 calotype ships no bundled code and no model weights. It talks to services the user installs.
-The boundary is the whole point of the notices below: a licence obligation attaches to code
+The boundary is the whole point of the notices below: a license obligation attaches to code
 that is distributed or linked, and neither happens here.
 
 ## ComfyUI (GPL-3.0)
@@ -25,14 +25,14 @@ every other verb works.
 ## Model weights
 
 calotype never redistributes weights. The table below is what `doctor` reports, and it is the
-reason the default profile is the one with no licence arithmetic.
+reason the default profile is the one with no license arithmetic.
 
-| Model | Licence | Commercial use |
+| Model | License | Commercial use |
 |---|---|---|
 | FLUX.2 klein 4B | Apache-2.0 | Yes, unrestricted |
 | Z-Image Turbo | Apache-2.0 | Yes, unrestricted |
 | FLUX.1 [schnell] | Apache-2.0 | Yes, unrestricted |
-| SDXL | CreativeML OpenRAIL++-M | Yes, with the use restrictions in that licence |
+| SDXL | CreativeML OpenRAIL++-M | Yes, with the use restrictions in that license |
 | FLUX 3 Image Klein | FLUX Kommunity License v1.0 | Only under 5M USD gross annual revenue, with content filters and attribution |
 | FLUX.1 [dev] | FLUX.1 [dev] Non-Commercial License | No |
 

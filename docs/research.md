@@ -2,7 +2,7 @@
 
 The evidence the design rests on, with the date it was retrieved and the source it came from.
 This file says why these are the models, that is the engine, and these are the numbers.
-Re-verify before quoting: model licences and Ollama support have both moved inside a year.
+Re-verify before quoting: model licenses and Ollama support have both moved inside a year.
 
 Retrieved 2026-12-02.
 
@@ -24,7 +24,7 @@ version. The desktop app is the server.
 
 ## 2. Model matrix, 8 GiB card
 
-| Model | Licence | Weights | Steps at 1024 | Fits 8 GiB | Speed |
+| Model | License | Weights | Steps at 1024 | Fits 8 GiB | Speed |
 |---|---|---|---|---|---|
 | **FLUX.2 klein 4B** fp8 | Apache-2.0 | 4.1 GB | 4 | yes, fully on card | under 9 s per image on 30-series-class cards |
 | Z-Image Turbo int8 | Apache-2.0 | 6.2 GB | 8 | yes | slower per step than klein |
@@ -37,10 +37,10 @@ Sources: https://heiss-ui.vercel.app/hardware/rtx-3060-ti/ (9 Oct 2026, per-card
 https://bfl.ai/blog/flux-3-image-klein (15 Oct 2026, parameter counts and VRAM), the FLUX.1
 schnell model card (Apache-2.0, "personal, scientific, and commercial purposes").
 
-Default profile is klein 4B because it is the one row with no licence arithmetic and a 4-step
+Default profile is klein 4B because it is the one row with no license arithmetic and a 4-step
 graph that fits an 8 GiB card without streaming.
 
-## 3. Licence detail that has to be quoted, not summarised
+## 3. License detail that has to be quoted, not summarized
 
 FLUX Kommunity License v1.0, as shipped with FLUX 3 Image Klein (`LICENSE.md` in the model repo):
 
@@ -49,10 +49,10 @@ FLUX Kommunity License v1.0, as shipped with FLUX 3 Image Klein (`LICENSE.md` in
 - s.2(a) the commercial grant to use outputs applies **only** to a Qualifying User.
 - s.2(e) requires content filters, and s.2 requires an attribution notice and disclosure where
   the law requires it.
-- Above the threshold: a self-hosted licence from BFL, or their API.
+- Above the threshold: a self-hosted license from BFL, or their API.
 
-FLUX.1 [dev] is under a non-commercial licence. Apache-2.0 (klein 4B, Z-Image Turbo, schnell) has
-no revenue test at all. That is why `profiles.js` carries the licence and `doctor` prints it every
+FLUX.1 [dev] is under a non-commercial license. Apache-2.0 (klein 4B, Z-Image Turbo, schnell) has
+no revenue test at all. That is why `profiles.js` carries the license and `doctor` prints it every
 run, and why `license.ack` is planned as an event rather than a printed banner.
 
 ## 4. ComfyUI endpoints this tool uses
@@ -138,6 +138,6 @@ Three consequences, and one of them is still open.
   README stops saying it cannot.
 - ComfyUI has no semver for its API. `docs/compat.md` exists to pin what was tested, and the run
   manifest records the engine version it ran against.
-- Model licences change. The Kommunity threshold is a term in a document, not a fact about code.
+- Model licenses change. The Kommunity threshold is a term in a document, not a fact about code.
 - Prompting guidance is guidance. BFL rewords its guide, and a 4-step distilled model is not the one
   the guide was written against; §7 cites it as of 2026-12-03 and no further.

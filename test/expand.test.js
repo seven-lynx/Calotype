@@ -2,7 +2,7 @@
 // request body and the first whose answer becomes a file a person edits. Every answer below is a
 // `Response` built here: no port, no model, no GPU. Two shapes are worth pinning - the page, which is
 // a heading per grid row with the longer sentence under it, and the boundary, because `expand` opens
-// no run: a `runs/` directory that appears after one is a defect and not an artefact.
+// no run: a `runs/` directory that appears after one is a defect and not an artifact.
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';

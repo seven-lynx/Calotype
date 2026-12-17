@@ -246,7 +246,7 @@ never an image the log has not heard of.
 | 0 | done. `run` also exits 0 when it paused, and `resume` finishes it |
 | 1 | a check found something: a step failed and the edition has a hole, or `verify` found a digest that disagrees. The `FAIL` line names the step |
 | 2 | the machine: the engine is not there, the card is too small, the disk is full. `doctor --live` is the command that tells those apart |
-| 3 | the project: a file, a flag or a licence is wrong, and nothing was spent finding out |
+| 3 | the project: a file, a flag or a license is wrong, and nothing was spent finding out |
 | 4 | a stop you asked for - a budget ran out, or the run was aborted - and the log is whole, so `calotype resume` finishes it |
 
 `docs/troubleshooting.md` is the same five codes as sentences: find the code the shell returned, then

@@ -36,7 +36,7 @@ const COUNT_WIDTH = 5;
  */
 const INSTRUCTION =
   'Rewrite the prompt you are given as one longer sentence for a text-to-image model. ' +
-  'Keep every object, material, colour and named thing it already has, in the order they appear. ' +
+  'Keep every object, material, color and named thing it already has, in the order they appear. ' +
   'Add only what the scene already implies: the setting, the light, the framing. ' +
   'Describe what is in the frame instead of what to leave out, and never write "no", "without", "avoid" or "not". ' +
   'Answer with the sentence alone, with no preamble and no quotation marks.';

@@ -266,7 +266,7 @@ test('the graph is submitted filled: the prompt, the seed, the size and the prof
 test('a render key the graph declares nowhere is named before the first image', async (t) => {
   const root = await project(t);
   // `init` no longer writes an inert key - a profile it authors has to be one its own graph can
-  // honour - so the project is given one here. The rule under test is that `run` names a render key
+  // honor - so the project is given one here. The rule under test is that `run` names a render key
   // the graph cannot read, not that `init` writes one.
   const file = 'profiles/klein-4b-fp8.json';
   write(root, { [file]: `${JSON.stringify({ ...JSON.parse(read(root, file)), scheduler: 'simple' }, null, 2)}\n` });

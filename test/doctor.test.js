@@ -80,7 +80,7 @@ test('a non-commercial profile stops the run before it starts', async (t) => {
   assert.match(text(result), /^FAIL\s+license\s+non-commercial/m);
 });
 
-test('a conditional licence is a warning that repeats its condition every run', async (t) => {
+test('a conditional license is a warning that repeats its condition every run', async (t) => {
   const root = project(t, {
     'profiles/klein-3.json': `${JSON.stringify({ ...PROFILE, name: 'klein-3', license: 'kommunity-1.0' }, null, 2)}\n`,
   });

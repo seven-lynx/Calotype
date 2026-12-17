@@ -18,7 +18,7 @@ The order BFL recommends:
 1. **Image type and medium** - `high-angle black and white photograph, grainy 35mm film`
 2. **Subject** - `a brushed steel kettle`, and what it is doing
 3. **Setting** - `on a slate counter in a narrow kitchen`
-4. **Light** - source, direction, quality, colour: `soft overcast light from a tall window`
+4. **Light** - source, direction, quality, color: `soft overcast light from a tall window`
 5. **Framing and detail** - `50mm, shallow focus, steam catching the light`
 
 That order is a habit and not a rule. A 21:9 landscape earning its width is a reason to open with the

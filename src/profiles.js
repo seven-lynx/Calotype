@@ -1,11 +1,11 @@
 // A profile is everything a render needs except the prompt: which weight files, what size,
-// how many steps, what that model expects of the card, and what its licence allows. Keeping
-// the licence in the profile is deliberate. The three models worth running in 2026 have three
+// how many steps, what that model expects of the card, and what its license allows. Keeping
+// the license in the profile is deliberate. The three models worth running in 2026 have three
 // different answers to "may I sell this", and an answer that lives in a markdown file nobody
 // opens before a run is not an answer.
 //
 // The hash is what makes a seed reproducible: change a step count and the seed changes with
-// it, which is the honest behaviour, because a different step count is a different graph. Change
+// it, which is the honest behavior, because a different step count is a different graph. Change
 // a comment and nothing moves, which is the other half of the same contract.
 
 import { createHash } from 'node:crypto';
@@ -44,12 +44,12 @@ export const RENDER_KEYS = [
 export const SEED_VERSION = 'seed:v1';
 
 /**
- * What each licence permits, in the words `doctor` prints. `ok: false` is not a warning: a
+ * What each license permits, in the words `doctor` prints. `ok: false` is not a warning: a
  * non-commercial profile is a plan error, and the tool says so before an image exists.
  */
 export const LICENSES = {
   'apache-2.0': { ok: true, commercial: true, note: 'unrestricted commercial use' },
-  'openrail++-m': { ok: true, commercial: true, note: 'commercial use with this licence use restrictions' },
+  'openrail++-m': { ok: true, commercial: true, note: 'commercial use with this license use restrictions' },
   'kommunity-1.0': {
     ok: true,
     commercial: 'conditional',
@@ -84,7 +84,7 @@ export function validateProfile(profile) {
     throw new PlanError(`profile ${profile.name}: cfg must be a number`);
   }
   if (!(profile.license in LICENSES)) {
-    throw new PlanError(`profile ${profile.name}: unknown licence ${JSON.stringify(profile.license)}`);
+    throw new PlanError(`profile ${profile.name}: unknown license ${JSON.stringify(profile.license)}`);
   }
   if (profile.expect !== undefined && typeof profile.expect !== 'object') {
     throw new PlanError(`profile ${profile.name}: expect must be an object`);
@@ -129,7 +129,7 @@ export function hashProfile(profile) {
 }
 
 export function licenseOf(profile) {
-  return LICENSES[profile.license] ?? { ok: false, commercial: false, note: 'unknown licence' };
+  return LICENSES[profile.license] ?? { ok: false, commercial: false, note: 'unknown license' };
 }
 
 /**

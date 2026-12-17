@@ -23,7 +23,7 @@ const renderish = fc
   )
   .map(([keys, values]) => Object.fromEntries(keys.map((key, index) => [key, values[index]])));
 
-/** The half a seed must ignore: prose, bookkeeping, a name, a licence, a nested object. */
+/** The half a seed must ignore: prose, bookkeeping, a name, a license, a nested object. */
 const PROSE = ['note', 'description', 'expect', 'files', 'name', 'license', 'comments'];
 const proseish = fc.dictionary(
   fc.constantFrom(...PROSE),

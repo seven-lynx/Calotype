@@ -10,7 +10,7 @@ The exit codes are the contract with a shell and with CI:
 | 0 | done - nothing was missing, or the run finished | nobody |
 | 1 | a check found something: a step failed, an edition has a hole | the project, or the engine |
 | 2 | the environment: no engine, no disk, no permission | the machine |
-| 3 | the plan: a file, a flag or a licence is wrong | the project |
+| 3 | the plan: a file, a flag or a license is wrong | the project |
 | 4 | a stop - a budget ran out, or the run was aborted - whose log a `resume` finishes | nobody; it is a stop |
 
 A crash in this tool also exits 1, with `FAIL  <message>` and its stack: it is not the operator's
@@ -35,7 +35,7 @@ live in; and appends `runs/` to `.gitignore`. Every line is `wrote` or `kept` an
 about, then `next    calotype doctor`.
 
 It is idempotent, because everyone who clones runs it again: an existing file is kept, and `--force`
-is the only thing that overwrites one. A profile carries a licence choice and a template carries
+is the only thing that overwrites one. A profile carries a license choice and a template carries
 wording that took thought, so neither is replaced by a rerun.
 
 - `--force` - overwrite a file that is already there.
@@ -60,7 +60,7 @@ still exits 0 - a check that decided nothing is not evidence that something work
 - `--profile NAME` - check this profile instead of `defaultProfile` in `calotype.json`.
 - Exits 0 when nothing is missing, 2 when the environment is wrong (engine down, a card smaller than
   the profile's `expect.vramGb`, under 5 GiB free), 3 when the plan is wrong (no profile, a
-  `calotype.json` that is not JSON, a weight file the profile names that is not there, a licence that
+  `calotype.json` that is not JSON, a weight file the profile names that is not there, a license that
   forbids the work). A `warn` never moves the code.
 - Reads. It never writes and never repairs.
 
@@ -184,7 +184,7 @@ and its sidecar, and appends `step.done`. An image is written before the event t
 kill can leave a step the fold calls underway - never an image the log never mentions.
 
 Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
-licence and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
+license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
 rewritten after the loop with the counts the fold reports, and with `endedAt` only for a run the log
 says ended. The output is the warnings, then one `step` line per image as it lands - the step, `done`
 or `fail`, and the `ms` the event recorded for it - then a `stop` line if there was one, then the

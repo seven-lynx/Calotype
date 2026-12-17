@@ -1,5 +1,5 @@
 // init writes five files and one ignore line, and a second run touches none of them. The
-// profile it writes is the licence-clean one: an init that provisions a non-commercial model
+// profile it writes is the license-clean one: an init that provisions a non-commercial model
 // would be a trap for whoever runs the tool next, and the trap would be invisible until a
 // client asked where the image came from.
 
@@ -92,7 +92,7 @@ test('an ignore file without a final newline gains one line, not a joined one', 
 // A render key the shipped graph cannot read moves the seed and changes no node, so `run` names it on
 // every image. When `init` wrote one, the first run of an untouched project was already warning about
 // a file its own author had just written - which is the one warning a fresh project should never see.
-test('the profile init writes carries no render key its own graph cannot honour', (t) => {
+test('the profile init writes carries no render key its own graph cannot honor', (t) => {
   const root = makeRoot();
   t.after(() => remove(root));
   init({ root });

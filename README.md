@@ -51,7 +51,7 @@ calotype run           # render the edition, one image at a time
 
 `doctor` exits 0 when nothing is missing, 2 when the environment is broken (engine down,
 GPU too small, disk full) and 3 when the plan is wrong (no profile, unparseable JSON, a
-licence that forbids commercial output).
+license that forbids commercial output).
 
 [docs/guide.md](docs/guide.md) is that walk with the output each command printed: the same grid,
 rendered on one machine, from `init` to `verify`.
@@ -60,7 +60,7 @@ rendered on one machine, from `init` to `verify`.
 
 ```
 calotype.json          engine url, ComfyUI home, ollama url, default profile
-profiles/*.json        model files, size, steps, licence, expected VRAM
+profiles/*.json        model files, size, steps, license, expected VRAM
 templates/*.md         a prompt family, with frontmatter
 vars/*.csv             the grid a template is expanded over
 prompts/*.md           what expand wrote - one heading per grid row, and the longer sentence
@@ -78,7 +78,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/prompts.md](docs/prompts.md) | how to write the sentence: order, length, positive framing, text to render, and the sources it rests on |
 | [docs/install.md](docs/install.md) | ComfyUI, the weights, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
-| [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and licence matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
+| [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
 
 ## Status
@@ -111,9 +111,9 @@ plan record beside the working tree,
 deliberately not part of this repository: stages, acceptance criteria and the defects in the code
 that exists are working notes, and a public tree carries claims rather than drafts.
 
-## Licence
+## License
 
-MIT for this tool. Model weights carry their own licences, and they differ sharply: FLUX.2
+MIT for this tool. Model weights carry their own licenses, and they differ sharply: FLUX.2
 klein 4B is Apache-2.0, FLUX 3 Image Klein is free for commercial use only below 5M USD
-annual revenue, and FLUX.1 [dev] is non-commercial. `doctor` prints the licence of the
+annual revenue, and FLUX.1 [dev] is non-commercial. `doctor` prints the license of the
 selected profile every time it runs. See `THIRD_PARTY_NOTICES.md`.

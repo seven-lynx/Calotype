@@ -3,14 +3,14 @@
 // file name and the prompt come from `plan`'s own step list, because a run that computed its own
 // seed would agree with the plan until the first time one of them changed.
 //
-// The log is the record and the images are the artefact, in that order: an event is appended before
+// The log is the record and the images are the artifact, in that order: an event is appended before
 // the engine is asked, and `step.done` only after the bytes are on disk. A kill between the two
 // leaves a step the fold calls underway, which `resume` renders again; it cannot leave an image the
 // log never mentions, because the image is written before the event that claims it.
 //
 // Two files are written before the first image: `run.json` and `events.jsonl`. The manifest carries
 // the inputs a person cannot reconstruct later - the template's and the grid's hashes, the profile's
-// hash and licence, the graph's bytes, the engine's version, the weight files - and it is written
+// hash and license, the graph's bytes, the engine's version, the weight files - and it is written
 // again after the loop with the counts the fold reports. The second write exists because a counter
 // in this file would be a second opinion about how many images landed; the fold is the first.
 //
