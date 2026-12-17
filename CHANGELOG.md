@@ -28,6 +28,8 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Changed
 
+- publish `19 of 20` in `docs/platforms.json` and its count badge, because carving `20-verify` moved the fold and the published pair still said `19 of 19`: `doctor` refused the stale count (`docs/platforms.json:2 publishes 19/19; this tree folds 19/20`) and `rundown badge update` wrote both files, because the count is written by the fold and never by hand. `docs/badges/progress.svg` is the renderer's output for the same pair, and `node scripts/badges.mjs --check` reads `ok 2 badge(s) current`.
+
 - publish the plan's count as a rendered badge, because the README's Status section described the tool and never said how far the plan had got: `docs/platforms.json` is the entry, `scripts/badges.mjs` renders `docs/badges/<id>.svg` from it, `.github/workflows/badges.yml` runs the renderer under `--check` on every pull request, and the count is folded from the segment pages that name `Platform: cli` - 19 of 19 - so a reader sees the number without opening the local show, and `doctor` refuses a published pair the clone no longer folds.
 - store `src/state.js`, `docs/guide.md`, `docs/cli.md`, `test/state.test.js` and `test/status.test.js` as LF, because the step that added the `partial` word wrote CRLF over all five and `cfc5a2b` read as a 1250-line rewrite; the tracked tree is LF on disk now, so the next step starts from LF rather than from a working copy git had been carrying as CRLF.
 - store `test/graph.test.js`, `test/plan.test.js` and `test/run.test.js` as LF, because the edit that moved seven pins wrote CRLF over all three and `01abdf4` read as a rewrite.
