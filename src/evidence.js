@@ -31,6 +31,11 @@
 // A pass is `match`, because the bytes on disk are the bytes the record holds and comparing them is the
 // whole of what this verb did; `ok` is `doctor`'s word about the machine, so the level column prints it
 // nowhere and a reader who greps one word gets one meaning.
+// The bytes are also opened, and that is the one thing a hash cannot answer: a frame that came back as
+// one color is a file whose `sha256` is perfectly right - a keying workflow, a dead card, a matte that
+// covered the picture - and a frame whose size is not the `width` and `height` its sidecar records was
+// not the file the run wrote. A codec refusal is a `skip` and not a `FAIL`, because the verb could not
+// read the file, which is not the same as the file being wrong.
 // It writes nothing and appends no event, which is also why a mismatch is exit 1 and not a repair: the
 // file the record describes is on disk, and which of the two is wrong is the operator's call. A file the
 // log calls done and the disk does not hold is a hole and not a skip; a comparison the log cannot make,
@@ -64,6 +69,7 @@ import {
   runCsvPath,
   sidecarPath,
 } from './paths.js';
+import { pngRead } from './png.js';
 import { sha256 } from './shots.js';
 import { emptyState, fold, stepList } from './state.js';
 import { chooseStamp } from './status.js';
@@ -369,6 +375,32 @@ function checkStep(root, stamp, step, digests) {
       where,
       message: `sha256 ${found} is not the ${logged.slice(0, DIGEST_WIDTH)} the log recorded`,
     });
+  }
+
+  // The pixel itself, which is the one question a hash cannot answer: a frame whose bytes never changed
+  // can still be a single color, and a frame at another size is the wrong file wearing the right name.
+  const frame = pngRead(data);
+  if (frame.ok !== true) {
+    checks.push({ level: 'skip', where, message: `could not be read: ${frame.reason}` });
+  } else {
+    if (frame.colors === 1) {
+      checks.push({ level: 'FAIL', where, message: 'is one color, so nothing was drawn' });
+    }
+    if (record !== undefined) {
+      if (!Number.isSafeInteger(record.width) || !Number.isSafeInteger(record.height)) {
+        checks.push({
+          level: 'FAIL',
+          where: sidecarWhere,
+          message: 'records no width and height, so the size of the frame was not compared',
+        });
+      } else if (frame.width !== record.width || frame.height !== record.height) {
+        checks.push({
+          level: 'FAIL',
+          where,
+          message: `is ${frame.width}x${frame.height}, and its sidecar records ${record.width}x${record.height}`,
+        });
+      }
+    }
   }
 
   if (checks.length === 0) checks.push({ level: 'match', where, message: `${data.length} bytes, sha256 ${found}` });

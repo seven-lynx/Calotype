@@ -18,8 +18,10 @@
 // `verify` is the one test group whose fixture cannot lie about a hash. `three()` records `'a'` sixty
 // four times, which is fine for a report that copies the string and useless for a verb that compares
 // it with the bytes, so `painted()` writes the shots through `writeShot` and records the digest it
-// returns - the same call `run.js` makes. The tampering is a flipped byte rather than a shorter file,
-// so the length still agrees and the test can say which of the two records caught it.
+// returns - the same call `run.js` makes. The frames are real PNGs, built by `test/png-fixture.js` at
+// the size their sidecar records, because the verb opens the pixel now and a file that is only the
+// eight-byte signature has nothing in it to read. The tampering is a flipped byte rather than a shorter
+// file, so the length still agrees and the test can say which of the two records caught it.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,6 +34,7 @@ import { imageName } from '../src/naming.js';
 import { eventsPath, imagePath, imagesDir, runDir, sidecarPath } from '../src/paths.js';
 import { PNG_MAGIC, writeShot } from '../src/shots.js';
 import { fakeEngine } from './fake-engine.js';
+import { solid, twoColor } from './png-fixture.js';
 import { fastClock, makeRoot, read, remove, write } from './tree.js';
 
 const noFetch = async () => {
@@ -102,27 +105,36 @@ const THREE_TABLE = [
   '',
 ].join('\n');
 
-/** The shot a run leaves for one row: the bytes under the name it built, and the record beside them. */
-function shot(root, { step, row, seed }, stamp = STAMP) {
+/** The side of every frame this file writes, and the size each sidecar therefore records. */
+const FRAME = 8;
+
+/**
+ * The shot a run leaves for one row: a real frame under the name it built, and the record beside it.
+ * `bytes` is how a test hands the verb a frame the run would not have written - a flat one, a smaller
+ * one, or something a codec cannot read at all - and the digest in the log is still the digest of what
+ * landed on disk, so only the pixel check can see the difference.
+ */
+function shot(root, { step, row, seed }, stamp = STAMP, bytes = null) {
   const name = imageName({ step, row: { name: row }, seed });
   return writeShot({
     root,
     stamp,
     name,
-    bytes: Buffer.concat([PNG_MAGIC, Buffer.from(name, 'utf8')]),
-    record: { name: row, step, seed },
+    bytes: bytes ?? twoColor(FRAME, FRAME, [12, 40, 90], [200, 180, 120]),
+    record: { name: row, step, seed, width: FRAME, height: FRAME },
   });
 }
 
 /**
  * A finished run whose log records the digest of the bytes it wrote, in `run.js`'s order: the shot, then
  * the `step.done` that carries the `sha256` a verifier has to meet. `three()` writes `'a'` sixty four
- * times instead, which is a string no file on disk hashes to.
+ * times instead, which is a string no file on disk hashes to. `bytesFor` replaces one step's frame and
+ * answers `null` for the rest.
  */
-function painted(root, rows = ROWS, stamp = STAMP) {
+function painted(root, rows = ROWS, stamp = STAMP, bytesFor = () => null) {
   const events = [{ type: 'run.start', stamp, planned: ROWS.length }];
   for (const { step, row, seed } of rows) {
-    const { name, sha256: digest } = shot(root, { step, row, seed }, stamp);
+    const { name, sha256: digest } = shot(root, { step, row, seed }, stamp, bytesFor(step));
     events.push({ type: 'step.start', step, seed });
     events.push({ type: 'step.done', step, seed, ms: 1200, image: `${name}.png`, sha256: digest });
   }
@@ -460,6 +472,71 @@ test('verify compares the pixel with the sha256 the log recorded', async (t) => 
     `FAIL  runs/${STAMP}/images/${stem}.png  sha256 ${onDisk.slice(0, 12)} is not the bbbbbbbbbbbb the log recorded`,
   ]);
   assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
+});
+
+test('a frame that came back one color is a FAIL naming it, and the summary counts it', async (t) => {
+  const root = project(t);
+  const flat = solid(FRAME, FRAME, [12, 40, 90]);
+  logged(root, painted(root, ROWS, STAMP, (step) => (step === 2 ? flat : null)));
+
+  const { code, out } = await report(root, ['verify']);
+
+  assert.equal(code, 1, 'a frame with nothing drawn in it is a check that failed');
+  const stem = imageName({ step: 2, row: { name: ROWS[1].row }, seed: ROWS[1].seed });
+  assert.deepEqual(out.filter((line) => line.startsWith('FAIL')), [
+    `FAIL  runs/${STAMP}/images/${stem}.png  is one color, so nothing was drawn`,
+  ]);
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
+});
+
+test('a frame at another size is a FAIL naming both pairs, and one at the recorded size passes', async (t) => {
+  const root = project(t);
+  const smaller = twoColor(FRAME - 2, FRAME - 2, [12, 40, 90], [200, 180, 120]);
+  logged(root, painted(root, ROWS, STAMP, (step) => (step === 3 ? smaller : null)));
+
+  const { code, out } = await report(root, ['verify']);
+
+  assert.equal(code, 1);
+  const stem = imageName({ step: 3, row: { name: ROWS[2].row }, seed: ROWS[2].seed });
+  assert.deepEqual(out.filter((line) => line.startsWith('FAIL')), [
+    `FAIL  runs/${STAMP}/images/${stem}.png  is 6x6, and its sidecar records 8x8`,
+  ]);
+  assert.equal(out.filter((line) => line.startsWith('match')).length, 2, 'the frames at the recorded size still pass');
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
+});
+
+test('a sidecar that records no size is a FAIL, because the frame cannot be compared with it', async (t) => {
+  const root = project(t);
+  logged(root, painted(root));
+  const { step, row, seed } = ROWS[0];
+  const stem = imageName({ step, row: { name: row }, seed });
+  const sidecar = sidecarPath(root, STAMP, stem);
+  const record = JSON.parse(readFileSync(sidecar, 'utf8'));
+  // The two fields only a renderer's own report could fill in, removed: `JSON.stringify` drops them.
+  writeFileSync(sidecar, JSON.stringify({ ...record, width: undefined, height: undefined }));
+
+  const { code, out } = await report(root, ['verify']);
+
+  assert.equal(code, 1);
+  assert.deepEqual(out.filter((line) => line.startsWith('FAIL')), [
+    `FAIL  runs/${STAMP}/images/${stem}.json  records no width and height, so the size of the frame was not compared`,
+  ]);
+});
+
+test('an image the codec cannot read prints skip with its reason, and the run still exits 0', async (t) => {
+  const root = project(t);
+  // An auth proxy answering 200 with a login page is the frame `shots.js` refuses to write; this one is
+  // on disk already, and the verb has to say it could not read it rather than call the file wrong.
+  const junk = Buffer.concat([PNG_MAGIC, Buffer.from('an auth proxy answered', 'utf8')]);
+  logged(root, painted(root, ROWS, STAMP, (step) => (step === 1 ? junk : null)));
+
+  const { code, out } = await report(root, ['verify']);
+
+  assert.equal(code, 0, 'a file that cannot be read is a comparison not made, and not one that failed');
+  const skipped = out.filter((line) => line.startsWith('skip'));
+  assert.equal(skipped.length, 1);
+  assert.match(skipped[0], new RegExp(`^skip {2}runs/${STAMP}/images/[^ ]+\\.png {2}could not be read: `));
+  assert.equal(out.at(-1), 'summary 3 images, 2 match, 0 FAIL, 1 skip');
 });
 
 test('a step the log never calls done is not checked, and a run with nothing done is a skip', async (t) => {

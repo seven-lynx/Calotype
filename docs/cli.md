@@ -336,11 +336,15 @@ and found true - the bytes on disk are the bytes the record holds - and `ok` is 
 the machine, so one word in this tree has one meaning. Each image is compared twice - its `sha256`
 and byte count against the sidecar beside it, and its `sha256` against the digest the `step.done`
 event recorded - and a record that disagrees gets its own line, because a sidecar that moved and a
-log that disagrees are two different faults.
+log that disagrees are two different faults. Then the pixel itself is opened: a frame that holds one
+color is a `FAIL` - no prompt asks for a single-color picture, and a keying workflow, a dead card or a
+matte over the whole frame is what produces one - and a frame whose size is not the `width` and
+`height` its sidecar records is a `FAIL` naming both pairs, because it is not the file the run wrote.
 
-A `skip` is a check that could not be made and not a pass: the log recorded no digest for that
-step, so only the sidecar was compared. A run with no done step prints one `skip` line and exits 0.
-Nothing is written and no socket is opened: the verb reads the PNG, the sidecar and the log.
+A `skip` is a check that could not be made and not a pass: the log recorded no digest for that step,
+so only the sidecar was compared, or the codec could not read the frame and its reason is printed.
+A run with no done step prints one `skip` line and exits 0. Nothing is written and no socket is
+opened: the verb reads the PNG, the sidecar and the log.
 
 - `--run STAMP` - which run. The default is the newest.
 - Exits 0 when every image agrees, 1 when any line is `FAIL` (the edition on disk is not the one

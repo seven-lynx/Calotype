@@ -214,9 +214,11 @@ summary 6 images, 6 match, 0 FAIL, 0 skip
 ```
 
 Every image is compared twice - its digest and byte count against the sidecar beside it, and its
-digest against the one the `step.done` event recorded - and any disagreement exits 1. So `verify`
+digest against the one the `step.done` event recorded - and then opened: a frame that holds one color,
+or one whose size is not the `width` and `height` the sidecar records, exits 1 too. So `verify`
 answers whether the edition on the disk is the edition the log describes, which is a different
-question from whether the pictures are any good, and the one this tool can settle.
+question from whether the pictures are any good - with the one exception a hash cannot see, a frame
+that came back with nothing drawn in it.
 
 ## 6. What a run leaves in `runs/<stamp>/`
 
