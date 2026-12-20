@@ -80,6 +80,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
+| [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes, dated 2026-12-19 |
 
 ## Status
 
@@ -106,7 +107,9 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | `eject` | unloads the models and prints the GiB the engine reports as freed |
 | `help` | the whole surface on one screen |
 
-The npm release is not built and is not promised. What comes next is kept in a local
+The first release is tagged `v0.1.0` and its notes are on the
+[release page](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0). The npm release is not
+built and is not promised. What comes next is kept in a local
 plan record beside the working tree,
 deliberately not part of this repository: stages, acceptance criteria and the defects in the code
 that exists are working notes, and a public tree carries claims rather than drafts.
