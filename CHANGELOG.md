@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Docs
+
+- add community templates: issue templates (bug report and feature request), SECURITY.md, CONTRIBUTING.md and CODE_OF_CONDUCT.md.
+
 ### Changed
 
 - link the v0.1.0 release notes from the README docs table and name the first tag in the status paragraph, so a reader meets the release without opening the changelog first.
