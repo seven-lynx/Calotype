@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Changed
 
+- link the v0.1.0 release notes from the README docs table and name the first tag in the status paragraph, so a reader meets the release without opening the changelog first.
 - date the `[0.1.0]` changelog section at 2026-12-19 and cut `v0.1.0` as the first release, because the version `package.json` and `calotype --version` have carried since 2026-12-03 had no tag and no notes page to read.
 
 ## [0.1.0] - 2026-12-19
