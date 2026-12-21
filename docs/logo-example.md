@@ -59,5 +59,6 @@ calotype verify --run STAMP                    # the bytes against the record
 The seeds are derived from template, row and profile, so re-running the grid re-asks the same four
 questions, and editing a row is how a concept is re-sketched. `critic --logo` answers the picture
 questions the checklist in `src/logo.js` names - is the look flat or photographic, is the text the text -
-and `verify` answers the bytes: size, one shape of frame, nothing blank. A concept earns colour only
-after it survives all four on screen.
+and `verify --logo` answers the pixels: size, nothing blank, one ink, clear edges, the silhouette at
+16px and 64px, the contrast against the ground. A concept earns colour only after it survives all four
+on screen.

@@ -55,8 +55,8 @@ import { readConfig } from './config.js';
 import { EnvironmentError, PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { readEvents } from './journal.js';
+import { LOGO_GATE, LOGO_SCORE, logoChecks, logoReviewInstruction } from './logo.js';
 import { NAME_PATTERN } from './naming.js';
-import { LOGO_GATE, LOGO_SCORE, logoReviewInstruction } from './logo.js';
 import { OllamaError, createOllama } from './ollama.js';
 import {
   CRITIC_MD,
@@ -289,7 +289,7 @@ function bytesAt(file, where) {
  * `naming.js` judges the name the way it does in `sourcesOf`: a log that names a file this tool would not
  * have written is a hole in the record and not a file to go looking for.
  */
-function checkStep(root, stamp, step, digests) {
+function checkStep(root, stamp, step, digests, logo = false) {
   const ordinal = String(step.step).padStart(STEP_WIDTH, '0');
   const stem = stemOf(step.image);
   if (stem === '') {
@@ -381,6 +381,7 @@ function checkStep(root, stamp, step, digests) {
   // The pixel itself, which is the one question a hash cannot answer: a frame whose bytes never changed
   // can still be a single color, and a frame at another size is the wrong file wearing the right name.
   const frame = pngRead(data);
+  const logos = [];
   if (frame.ok !== true) {
     checks.push({ level: 'skip', where, message: `could not be read: ${frame.reason}` });
   } else {
@@ -402,9 +403,20 @@ function checkStep(root, stamp, step, digests) {
         });
       }
     }
+    // `--logo` asks the frame the checklist's png questions after the record's own: the gate findings,
+    // the legibility sizes the frame can be shrunk to, and the contrast. A check that passes arrives as
+    // a `match` naming its measurement, so the screen shows what was measured and not only that nothing
+    // failed; the levels are the verb's and the measuring is `src/logo.js`'s. A frame the codec refused
+    // asked no logo questions at all, because the refusal line is already the finding.
+    if (logo) {
+      for (const item of logoChecks(data)) {
+        logos.push({ level: item.ok ? 'match' : 'FAIL', where, message: `logo ${item.id}: ${item.note}` });
+      }
+    }
   }
 
   if (checks.length === 0) checks.push({ level: 'match', where, message: `${data.length} bytes, sha256 ${found}` });
+  checks.push(...logos);
   return checks;
 }
 
@@ -415,7 +427,7 @@ function checkStep(root, stamp, step, digests) {
  * and `export` were already talking about.
  */
 export function verifyEdition(options = {}) {
-  const { root = process.cwd(), run = '' } = options;
+  const { root = process.cwd(), run = '', logo = false } = options;
   const stamp = chooseStamp(root, run, 'there is nothing to verify yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
   const state = fold(read.events, emptyState(read.warnings));
@@ -434,7 +446,7 @@ export function verifyEdition(options = {}) {
     counts.skip += 1;
   }
   for (const step of done) {
-    const checks = checkStep(root, stamp, step, digests);
+    const checks = checkStep(root, stamp, step, digests, logo);
     for (const check of checks) lines.push(`${check.level.padEnd(LEVEL_WIDTH)}${check.where}  ${check.message}`);
     counts[worstOf(checks)] += 1;
   }

@@ -334,7 +334,7 @@ that looks whole is the failure this verb exists to prevent.
 ## calotype verify
 
 ```powershell
-calotype verify [--run STAMP]
+calotype verify [--run STAMP] [--logo]
 ```
 
 Re-hashes the pixels the log calls done: one line per image, starting `match`, `FAIL` or `skip`, then
@@ -353,7 +353,15 @@ so only the sidecar was compared, or the codec could not read the frame and its 
 A run with no done step prints one `skip` line and exits 0. Nothing is written and no socket is
 opened: the verb reads the PNG, the sidecar and the log.
 
+With `--logo` every frame the codec can read is asked the checklist's png questions too - the gate
+findings from `src/logo.js` (single ink, edge padding), the collapse test at 16px and 64px, and the
+contrast of ink against ground against the WCAG floors - one line per answer, `match` naming what was
+measured when it passes and `FAIL` when it does not. A `FAIL` on any logo line is exit 1 like any
+other: the flag widens what is checked and changes nothing about how the report reads.
+
 - `--run STAMP` - which run. The default is the newest.
+- `--logo` - add the png legs of the checklist - the same rows `src/logo.js` holds and `critic --logo`
+  asks the model about from the other side - to each readable frame.
 - Exits 0 when every image agrees, 1 when any line is `FAIL` (the edition on disk is not the one
   the log recorded), 3 for a stamp that does not exist, 2 when a file cannot be read.
 - Writes nothing.

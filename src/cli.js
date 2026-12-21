@@ -61,6 +61,7 @@ usage
   calotype export [--out DIR]         copy the images the log calls done, and their records
         [--run STAMP]                 (default: the newest run in runs/)
   calotype verify [--run STAMP]       re-hash those images: exit 1 when one disagrees
+        [--logo]                      and read each against the logo checklist
   calotype eject                      unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -301,7 +302,13 @@ export async function main(
       // `sha256` the log recorded. No config, no engine and no clock, for the reason `run.csv` gives -
       // the log and the sidecar are already on disk - and this verb writes nothing at all, because the
       // record of a run is what the run wrote. Exit 1 is the mismatch, and 3 is a run that is not there.
-      const result = verifyEdition({ root, run: typeof opts.run === 'string' ? opts.run : '' });
+      // `--logo` adds the png legs of `src/logo.js` to every frame the codec can read: the same bytes,
+      // asked one more question each.
+      const result = verifyEdition({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        logo: opts.logo === true,
+      });
       printLines(streams.out, result.lines);
       return result.code;
     }

@@ -1,8 +1,9 @@
 // The logo checklist as the tree runs it: the two tables hold every item, the review prompt is built
 // from the `critic` rows and nothing else, and the png gate answers with values on frames the fixture
-// writer paints. `critic --logo` is pinned end to end - the checklist prints before an answer is spent,
-// and the system message is the built instruction - because the research's whole point is that one list
-// decides the review, and a second copy of it is a rubric that drifts from the run it grades.
+// writer paints - including the legibility shrink and the contrast floors `verify --logo` measures.
+// `critic --logo` is pinned end to end - the checklist prints with the report, and the system message
+// is the built instruction - because the research's whole point is that one list decides the review,
+// and a second copy of it is a rubric that drifts from the run it grades.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -11,11 +12,18 @@ import test from 'node:test';
 import { main } from '../src/cli.js';
 import { openJournal } from '../src/journal.js';
 import {
+  CONTRAST_FLOORS,
+  LEGIBILITY_SIZES,
   LOGO_GATE,
   LOGO_SCORE,
   bucketColors,
+  contrastCheck,
+  contrastRatio,
+  logoChecks,
   logoPngGate,
   logoReviewInstruction,
+  luminance,
+  smallSizeReads,
   touchesEdge,
 } from '../src/logo.js';
 import { imageName } from '../src/naming.js';
@@ -162,4 +170,108 @@ test('critic --logo prints the checklist and asks the model the built instructio
   assert.equal(await main(['critic'], { out: () => {}, err: () => {} }, root, { fetch: plainFetch }), 0);
   assert.match(plain[0].messages[0].content, /every object, material and color/);
   assert.doesNotMatch(plain[0].messages[0].content, /flat vector look/);
+});
+
+test("contrastRatio is WCAG's arithmetic: 21 for black on white, 1 for a colour on itself", () => {
+  const BLACK = [0, 0, 0];
+  const WHITE = [255, 255, 255];
+  assert.equal(luminance(WHITE), 1);
+  assert.equal(luminance(BLACK), 0);
+  assert.equal(contrastRatio(BLACK, WHITE), 21);
+  assert.equal(contrastRatio(WHITE, WHITE), 1);
+  assert.equal(contrastRatio(WHITE, BLACK), contrastRatio(BLACK, WHITE), 'the ratio is symmetric');
+});
+
+test('smallSizeReads keeps an inset mark and names a blob as one', () => {
+  const big = insetFrame({ size: 64, inset: 16 });
+  for (const size of LEGIBILITY_SIZES) {
+    const answer = smallSizeReads(big, size);
+    assert.equal(answer.ok, true, `a 64px mark did not read at ${size}: ${answer.note}`);
+  }
+  const blob = smallSizeReads(solid(64, 64, WHITE), 16);
+  assert.equal(blob.ok, false);
+  assert.match(blob.note, /collapses to one colour at 16x16/);
+});
+
+test('a frame too small to shrink is refused the question instead of failing it', () => {
+  const answer = smallSizeReads(insetFrame({ size: 12 }), 16);
+  assert.equal(answer.ok, false);
+  assert.match(answer.note, /larger than the frame/);
+});
+
+test('contrastCheck reads ink against the modal ground and keeps the two floors apart', () => {
+  const sharp = insetFrame({ size: 64, inset: 16, paint: () => [0, 0, 0] });
+  const strong = contrastCheck(sharp);
+  assert.equal(strong.ok, true);
+  assert.match(strong.note, /contrast 21\.00:1/);
+
+  // Mid grey on white: 3.95:1 - clears the 3:1 shape floor, under the 4.5:1 small-element one, and
+  // the note says which side of the line the mark is on.
+  const muddy = insetFrame({ size: 64, inset: 16, paint: () => [128, 128, 128] });
+  const middle = contrastCheck(muddy);
+  assert.equal(middle.ok, true);
+  assert.match(middle.note, /clears the shape floor, under the small-element one/);
+
+  // 160 grey on white is 2.61:1 - a mark a person cannot see at any size is a FAIL, not a score.
+  const faint = insetFrame({ size: 64, inset: 16, paint: () => [160, 160, 160] });
+  const failed = contrastCheck(faint);
+  assert.equal(failed.ok, false);
+  assert.match(failed.note, /contrast 2\.\d\d:1/);
+  assert.ok(CONTRAST_FLOORS.large < CONTRAST_FLOORS.small);
+});
+
+test('logoChecks answers every png leg in print order, and skips sizes the frame cannot give', () => {
+  const ids = logoChecks(insetFrame({ size: 64, inset: 16, paint: () => [0, 0, 0] })).map((item) => item.id);
+  assert.deepEqual(ids, ['single-ink', 'edge', 'small-16', 'small-64', 'contrast']);
+  assert.deepEqual(
+    logoChecks(insetFrame({ size: 12 })).map((item) => item.id),
+    ['single-ink', 'edge', 'contrast'],
+    'a 12px frame was asked a 16px question',
+  );
+  assert.deepEqual(logoChecks(Buffer.from('no png')).map((item) => item.id), ['unreadable']);
+});
+
+test('verify --logo prints the measured answers as match lines, and exits 1 on a faint mark', async (t) => {
+  const stamp = '2026-12-21T13-00-00-000Z';
+  const row = { step: 1, row: 'a fox head built from three triangles', seed: 7 };
+
+  async function verdictFor(paint) {
+    const root = makeRoot();
+    t.after(() => remove(root));
+    write(root, {});
+    const stem = imageName({ ...row, row: { name: row.row } });
+    const { sha256: digest } = writeShot({
+      root,
+      stamp,
+      name: stem,
+      bytes: insetFrame({ size: 64, inset: 16, paint }),
+      record: { name: row.row, step: row.step, seed: row.seed, width: 64, height: 64, prompt: 'a mark', vars: {} },
+    });
+    mkdirSync(runDir(root, stamp), { recursive: true });
+    const journal = openJournal({ file: eventsPath(root, stamp), clock: fastClock() });
+    journal.append({ type: 'run.start', stamp, planned: 1 });
+    journal.append({ type: 'step.start', step: row.step, seed: row.seed });
+    journal.append({ type: 'step.done', step: row.step, seed: row.seed, ms: 900, image: `${stem}.png`, sha256: digest });
+    journal.append({ type: 'run.end' });
+    journal.close();
+
+    const plain = [];
+    assert.equal(await main(['verify'], { out: (l = '') => plain.push(l), err: () => {} }, root), 0);
+    assert.ok(!plain.some((line) => line.includes('logo ')), 'the plain verb printed logo lines it was not asked for');
+
+    const logo = [];
+    const code = await main(['verify', '--logo'], { out: (l = '') => logo.push(l), err: () => {} }, root);
+    return { code, text: logo.join('\n') };
+  }
+
+  const sharp = await verdictFor(() => [0, 0, 0]);
+  assert.equal(sharp.code, 0);
+  assert.match(sharp.text, /^match runs\//m);
+  assert.match(sharp.text, /logo single-ink: 2 colour buckets at 2 raw colors/m);
+  assert.match(sharp.text, /logo small-16: reads at 16x16/m);
+  assert.match(sharp.text, /logo contrast: contrast 21\.00:1/m);
+
+  const faint = await verdictFor(() => [160, 160, 160]);
+  assert.equal(faint.code, 1, 'a mark at 2.61:1 against its ground passed the verb');
+  assert.match(faint.text, /^FAIL {2}runs\/.*logo contrast: contrast 2\.\d\d:1/m);
 });
