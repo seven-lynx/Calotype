@@ -40,8 +40,10 @@ usage
   calotype init [--force]             write calotype.json, a profile, a template and a grid
   calotype doctor [--live]            what is missing before a run
         [--profile NAME]
+        [--accept-license]          the licence line answers terms already read
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        [--accept-license]          price a profile whose licence needs accepting
   calotype expand [--template NAME]   each row's sentence, lengthened by the text model
         [--vars NAME]                 (the same two names plan reads)
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
@@ -54,8 +56,10 @@ usage
         [--max-minutes N]             stop between images when the clock runs out: exit 4, resumable
         [--skip N[,N]]                record those ordinals: neither rendered nor left for resume
         [--dry-run]                   the preflight only: what this run would say and spend, then stop
+        [--accept-license]          record the licence terms as read, in the log
   calotype resume [--run STAMP]       finish the steps a run's log does not call done
                                       (default: the newest run in runs/)
+        [--accept-license]          answer a licence the log does not yet name
   calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
         [--json]                      (default: the newest run in runs/)
   calotype run.csv [--run STAMP]      the same fold as a spreadsheet, written beside the log
@@ -146,6 +150,7 @@ export async function main(
         clock,
         live: opts.live === true,
         profile: typeof opts.profile === 'string' ? opts.profile : '',
+        acceptLicense: opts['accept-license'] === true,
         fetch,
       });
       printLines(streams.out, result.lines);
@@ -161,6 +166,7 @@ export async function main(
         config,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -230,6 +236,9 @@ export async function main(
         // The preflight without the invoice: `run` prints what it would spend and returns before the
         // first write, so the operator reads the answer on the same screen as the flag that asked it.
         dryRun: opts['dry-run'] === true,
+        // The licence answer: `plan` refuses an unaccepted licence, and the run that carries the flag
+        // records the acknowledgement as the log's first event so a `resume` needs no flag.
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -256,6 +265,9 @@ export async function main(
         signals: deps.signals,
         say: deps.say ?? streams.out,
         run: typeof opts.run === 'string' ? opts.run : '',
+        // The same answer, for the case the log does not hold it: a licence edited between the run
+        // and the resume is a refusal the flag settles by recording the acceptance in the log.
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;

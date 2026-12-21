@@ -121,6 +121,7 @@ test('no page names a verb the grammar has not got', () => {
 // failure a person is likely to search for, which is what makes the page load-bearing.
 const FAILURES = [
   ['## exit 3 - the plan is wrong', '--live=yes is not a boolean'],
+  ['## exit 3 - the plan is wrong', 'not licensed for commercial output'],
   ['## exit 3 - the plan is wrong', 'no profile "heavy"'],
   ['## exit 3 - the plan is wrong', 'asks for {{surface}}'],
   ['## exit 3 - the plan is wrong', 'there is nothing to resume'],

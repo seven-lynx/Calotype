@@ -18,7 +18,7 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `no profile "heavy" (have: klein-4b-fp8)` | the name is the file's stem, and `profiles/heavy.json` is not there | create the profile, or name one of the ones listed |
 | `profile klein-4b-fp8: needs model` | a profile without `model`, `width`, `height`, `steps` and `license` cannot describe a render | add the key; `init` writes a complete one |
 | `unknown license "mit"` | four licenses are known, and each says whether commercial output is allowed | one of apache-2.0, openrail++-m, kommunity-1.0, non-commercial |
-| `not licensed for commercial output` | a non-commercial profile is refused before an image exists, not warned about | choose a profile whose license permits the work |
+| `not licensed for commercial output` | a profile whose license the table does not allow is refused before a price prints or an image exists, not warned about | read the terms, then pass `--accept-license` - `plan` prices it, `run` records the acceptance in the log as `license.ack`, and a resume of that run needs no flag |
 | `templates/ holds a, b - name one with --template NAME` | with no flag the project has to be unambiguous, and two templates is a question | name the one you mean |
 | `asks for {{surface}}, and vars/example.csv names: product` | every placeholder is a column of the grid | add the column, or fix the spelling in the template |
 | `count is "0", and a count says how many images each row renders` | `count:` is a whole number from 1 up; zero would be an edition that exits 0 having rendered nothing | write `count: 1`, or remove the line |

@@ -256,7 +256,7 @@ test('plan refuses a flag it does not read instead of ignoring it', async (t) =>
   const root = project(t);
   const { streams, err } = capture();
   assert.equal(await main(['plan', '--nope'], streams, root), 3);
-  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --template, --vars\)/);
+  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --accept-license, --template, --vars\)/);
 });
 
 test('help lists plan, with the flags it reads', async (t) => {

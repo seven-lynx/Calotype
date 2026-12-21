@@ -36,7 +36,10 @@ about, then `next    calotype doctor`.
 
 It is idempotent, because everyone who clones runs it again: an existing file is kept, and `--force`
 is the only thing that overwrites one. A profile carries a license choice and a template carries
-wording that took thought, so neither is replaced by a rerun.
+wording that took thought, so neither is replaced by a rerun. The `license` key is read, not stored:
+a licence the table marks as not permitting commercial output is a plan error in `plan` and a FAIL
+in `doctor` until the operator passes `--accept-license`, and a run started under that flag records
+the acceptance in its log as the `license.ack` event `resume` and `status` read back.
 
 - `--force` - overwrite a file that is already there.
 - Exits 0. A directory it cannot create is not mapped to a code of its own: it reaches the shell as
@@ -46,7 +49,7 @@ wording that took thought, so neither is replaced by a rerun.
 ## calotype doctor
 
 ```powershell
-calotype doctor [--live] [--profile NAME]
+calotype doctor [--live] [--profile NAME] [--accept-license]
 ```
 
 One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url`,
@@ -58,16 +61,19 @@ still exits 0 - a check that decided nothing is not evidence that something work
 
 - `--live` - probe `engine.url` and `ollama.url` over HTTP. Without it no socket is opened at all.
 - `--profile NAME` - check this profile instead of `defaultProfile` in `calotype.json`.
+- `--accept-license` - print the `license` line as an `ok` for terms already read, naming the flag
+  on the line. It answers this call only: `doctor` writes nothing, and the record of an acceptance
+  is the `license.ack` event `calotype run --accept-license` puts in the run's own log.
 - Exits 0 when nothing is missing, 2 when the environment is wrong (engine down, a card smaller than
   the profile's `expect.vramGb`, under 5 GiB free), 3 when the plan is wrong (no profile, a
   `calotype.json` that is not JSON, a weight file the profile names that is not there, a license that
-  forbids the work). A `warn` never moves the code.
+  forbids the work and has not been accepted). A `warn` never moves the code.
 - Reads. It never writes and never repairs.
 
 ## calotype plan
 
 ```powershell
-calotype plan [--template NAME] [--vars NAME]
+calotype plan [--template NAME] [--vars NAME] [--accept-license]
 ```
 
 What the edition would be, priced from three files and no socket: the lint warnings about the
@@ -88,8 +94,12 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   one template; two is a question, and the refusal names both.
 - `--vars NAME` - the stem, with or without `.csv`, under the same rule. A path is refused: `..` in a
   flag is how a verb reads a file nobody in this project wrote.
+- `--accept-license` - price an edition whose profile carries a licence the table does not allow, once
+  the terms are read. Without it the refusal is exit 3 naming the licence and this flag, and no line
+  of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
-  more, a profile that cannot be loaded).
+  more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
+  has not answered).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes.
 
 
@@ -182,7 +192,7 @@ prompt is built from it, and `docs/prompts.md` points at it rather than recopyin
 ## calotype run
 
 ```powershell
-calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run]
+calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run] [--accept-license]
 ```
 
 The edition, one image at a time. It prices the edition exactly as `plan` does, reads the engine
@@ -194,6 +204,10 @@ kill can leave a step the fold calls underway - never an image the log never men
   graph and the weights it names, the card's memory against `expect.vramGb`, the step count the
   flags priced - and stop there. Nothing is written: no `runs/` entry, no log, no manifest, and the
   engine is asked only the read-only `/system_stats` every run already reads.
+- `--accept-license` - record that the terms of a licence the table does not allow have been read, as
+  the log's first event (`license.ack`, naming the licence), and let `plan`'s refusal pass. A run the
+  flag started needs no flag to finish: `resume` reads the acceptance back from the fold. A permitted
+  licence with the flag records nothing - the event says terms were read, and here there were none.
 
 Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
 license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
@@ -229,7 +243,7 @@ report `calotype status` prints.
 ## calotype resume
 
 ```powershell
-calotype resume [--run STAMP]
+calotype resume [--run STAMP] [--accept-license]
 ```
 
 Finishes the edition a run began, rendering only the steps the log does not call `done` or
@@ -242,6 +256,10 @@ one, then the report `calotype status` prints.
 
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`,
   because unlike a template there is one unambiguous answer.
+- `--accept-license` - answer a licence the log does not name: a profile re-licensed between the run
+  and this resume is a fresh refusal, because `license` is no render key and no hash moved. With the
+  flag the resume appends the `license.ack` before its `run.resume`, so the next fold holds the
+  acceptance and needs no flag either.
 - One SIGINT finishes the image in flight and pauses, exactly as it does in `run`: the log ends on
   `run.pause` with `reason: signal`, the code is 0, and the next `resume` renders the rest. A second
   SIGINT aborts (`run.abort`, code 4). A `.pause` file written while a resume runs is answered at the
