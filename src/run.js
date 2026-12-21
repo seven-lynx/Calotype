@@ -61,6 +61,9 @@ export const WAIT_MS = 30 * 60 * 1000;
 /** A weight file is hashed in megabyte pieces: a 4 GB checkpoint is not one `readFileSync`. */
 const CHUNK = 1024 ** 2;
 
+/** The label column every preflight line sits under - the width `plan` prints its report at. */
+const LABEL_WIDTH = 8;
+
 /**
  * `--limit N` renders a prefix of the edition. It arrives as a string because a flag is text, and it
  * is read here as a whole number rather than trusted: a limit of zero is an edition of nothing that
@@ -434,6 +437,7 @@ export async function run(options = {}) {
     limit = '',
     maxMinutes = '',
     skip = '',
+    dryRun = false,
     pollMs = POLL_MS,
     waitMs = WAIT_MS,
     signals = process,
@@ -489,7 +493,26 @@ export async function run(options = {}) {
   // version to record and no card to render on, so it leaves no directory to explain away later.
   const stats = await engine.stats();
 
+  // The weights are read next, and before the first write, because they are the third thing a
+  // `--dry-run` has to answer with and a hashing pass costs the rendering path nothing it did not
+  // already pay - the same files, in the same order, before the same first image.
+  const weights = weightsOf(profile, settings.engine?.home ?? '');
+  lines.push(...weights.lines);
+
   const stamp = runStamp(new Date(clock.now()));
+
+  // `--dry-run` is the preflight without the invoice: every line here is one this sequence had
+  // already collected or now collects through reads that change nothing, and the verb stops while
+  // the tree still holds no `runs/` entry for it. No journal opens, no manifest is written, and the
+  // engine has seen the one `/system_stats` a real run asks before its first image.
+  if (dryRun) {
+    lines.push(...preflightLines({ stamp, graphWhere, hash: hashes.graph, weights, profile, stats, renderable, total, prefix, skipped }));
+    if (say !== null && lines.length > 0) {
+      for (const line of lines.splice(0)) say(line);
+    }
+    return { code: 0, lines, stamp, manifest: null, state: null };
+  }
+
   mkdirSync(runsDir(root), { recursive: true });
   try {
     // Not `recursive`: a stamp that already exists is the answer, and it is a plan error rather than
@@ -503,9 +526,6 @@ export async function run(options = {}) {
     }
     throw new EnvironmentError(`runs/${stamp} cannot be created: ${error.message}`);
   }
-
-  const weights = weightsOf(profile, settings.engine?.home ?? '');
-  lines.push(...weights.lines);
 
   // Everything this run says before its first image - the template's and the graph's findings, a
   // `--limit` past the edition, the weights - goes out here, in the order it was collected, and only
@@ -644,6 +664,50 @@ export async function run(options = {}) {
     manifest: finished.manifest,
     state: finished.report.state,
   };
+}
+
+/**
+ * The six lines a `--dry-run` answers with: the stamp it would use, the graph and the weights it
+ * names, what the card said against what the profile expects, and the step count the flags priced.
+ * `doctor --live` holds the same VRAM arithmetic - free memory before total, the same "streams from
+ * system RAM" sentence - because two wordings of one finding are two chances to disagree, and this
+ * is the check the operator runs between `plan` and a spent evening.
+ */
+function preflightLines({ stamp, graphWhere, hash, weights, profile, stats, renderable, total, prefix, skipped }) {
+  const lines = [];
+  lines.push(`${'stamp'.padEnd(LABEL_WIDTH)}${stamp} - the run this would be, not written`);
+  lines.push(`${'graph'.padEnd(LABEL_WIDTH)}${graphWhere} ${short(hash)}`);
+  const names = weights.weights.map((weight) => weight.file);
+  lines.push(`${'weights'.padEnd(LABEL_WIDTH)}${names.length === 0 ? 'the profile names no files' : names.join(', ')}`);
+
+  const wants = Number(profile?.expect?.vramGb ?? 0);
+  const expectation = wants > 0 ? ` - ${profile.name} expects about ${wants} GiB` : '';
+  const totalBytes = Number(stats?.vramTotal ?? 0);
+  const freeBytes = Number(stats?.vramFree ?? 0);
+  if (totalBytes > 0) {
+    // The budget is the free memory a driver falls back on before the card is full, the way
+    // `doctor` reads it: a profile that fits on the card and not in what is left of it streams too.
+    const budget = freeBytes > 0 ? freeBytes : totalBytes;
+    const streams = wants > 0 && wants > budget / GIB ? ', so part of it will stream from system RAM' : '';
+    lines.push(`${'vram'.padEnd(LABEL_WIDTH)}${gibOf(totalBytes)} GiB total, ${gibOf(freeBytes)} GiB free${expectation}${streams}`);
+  } else {
+    lines.push(`${'vram'.padEnd(LABEL_WIDTH)}the engine reported no device memory${expectation}`);
+  }
+
+  const priced = [];
+  if (prefix < total) priced.push(`--limit ${prefix}`);
+  if (skipped.length > 0) priced.push(`--skip ${skipped.join(',')}`);
+  const why = priced.length === 0 ? 'the whole edition' : priced.join(', ');
+  lines.push(`${'images'.padEnd(LABEL_WIDTH)}${renderable.length} of ${total} steps - ${why}`);
+  lines.push(`${'writes'.padEnd(LABEL_WIDTH)}nothing - this stopped before the first image`);
+  return lines;
+}
+
+const GIB = 1024 ** 3;
+
+/** One decimal, because nobody plans an evening around a byte count. */
+function gibOf(bytes) {
+  return (bytes / GIB).toFixed(1);
 }
 
 /** The stem `plan`'s flags take, out of the `templates/NAME.md` a manifest recorded. */

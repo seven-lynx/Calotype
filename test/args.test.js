@@ -75,6 +75,17 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual([...BOOLEANS].sort(), ['force', 'help', 'json', 'live', 'logo', 'version']);
 });
 
+test('--dry-run is a boolean of run, and its name is its value', () => {
+  // A boolean named here is what keeps `run --dry-run` honest: the verb reads the flag, not
+  // the next word, and `--dry-run=false` coerces instead of turning into a render nobody asked for.
+  assert.ok(VERB_FLAGS.run.booleans.includes('dry-run'), 'run does not declare --dry-run');
+  assert.deepEqual([...booleanNames('run')].sort(), ['dry-run', 'help', 'version']);
+  assert.deepEqual(
+    coerceBooleans(parseArgs(['run', '--dry-run'], booleanNames('run')).opts, booleanNames('run')),
+    { 'dry-run': true },
+  );
+});
+
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));
