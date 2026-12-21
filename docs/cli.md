@@ -175,7 +175,7 @@ and changes no status, and `calotype verify` is still the verb that compares byt
 ## calotype run
 
 ```powershell
-calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]]
+calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run]
 ```
 
 The edition, one image at a time. It prices the edition exactly as `plan` does, reads the engine
@@ -199,6 +199,17 @@ report `calotype status` prints.
   step column. Whole ordinals from 1 up, inside the edition - a skip past it is exit 3 naming the
   count - and a list that leaves nothing to render is the same empty pass `--limit 0` refuses.
 - `--template`, `--vars` - the same choice `plan` makes, from the same files.
+- `--dry-run` - print the preflight and stop before the first render. The output is the lines a real
+  run says before its first image - the template's and the graph's findings, a `--limit` past the
+  edition, any weight file that is not under `engine.home` - then a report block: `lint`, the graph
+  file with its hash, the weight files named and whether each is present, the profile's VRAM
+  expectation against what `/system_stats` reports, the exact step count after `--limit` and
+  `--skip`, and the `stamp` a run started now would open its directory under. Nothing is written:
+  no `runs/` entry, no journal, no submit - the engine sees only the read-only `/system_stats` a run
+  asks before its first image anyway, and the weight files are stat-ed, not hashed. It exits 0 when a
+  run would have started, and 2 or 3 for exactly the refusals the real preflight makes: an
+  unreachable engine, a bad flag, an edition the skips emptied. The point is to read what a run would
+  say without spending a stamp on finding out (issue #29).
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause`, the code is 0, and
   `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A file named
   `.pause` in the run's own directory does the same from outside the process, because a second process
@@ -212,7 +223,8 @@ report `calotype status` prints.
   finishes it).
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
-  not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
+  not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact. With
+  `--dry-run` it writes none of them and opens none of them.
 
 ## calotype resume
 

@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Added
+
+- `calotype run --dry-run` prints the verb's own preflight - the findings, the graph and the weights it names, the VRAM expectation, the exact step count and the stamp - and stops before the first image: no directory, no journal, no render (issue #29).
+
 ### Docs
 
 - add community templates: issue templates (bug report and feature request), SECURITY.md, CONTRIBUTING.md and CODE_OF_CONDUCT.md.

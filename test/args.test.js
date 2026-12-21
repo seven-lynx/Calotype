@@ -72,7 +72,7 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
   assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['critic', 'doctor', 'eject', 'expand', 'export', 'help', 'init', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
-  assert.deepEqual([...BOOLEANS].sort(), ['force', 'help', 'json', 'live', 'version']);
+  assert.deepEqual([...BOOLEANS].sort(), ['dry-run', 'force', 'help', 'json', 'live', 'version']);
 });
 
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {
@@ -86,6 +86,20 @@ test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   const { streams, err } = capture();
   assert.equal(await main(['resume', '--skip', '2'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
   assert.match(err.join('\n'), /--skip is a flag of run, not of resume/);
+});
+
+// `--dry-run` is run's own preflight (issue #29): a boolean, so `--dry-run init` cannot read `init`
+// as its value, and refused by name on the verbs that do not have a preflight to print.
+test('--dry-run is a boolean flag of run, and plan is told whose it is', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+
+  assert.ok(VERB_FLAGS.run.booleans.includes('dry-run'), 'run does not declare --dry-run');
+  assert.ok(BOOLEANS.has('dry-run'), '--dry-run must parse as a boolean, not swallow the next word');
+  const { streams, err } = capture();
+  assert.equal(await main(['plan', '--dry-run'], streams, root), 3);
+  assert.match(err.join('\n'), /--dry-run is a flag of run, not of plan/);
 });
 
 test('coerceBooleans leaves a flag the verb does not read as text', () => {

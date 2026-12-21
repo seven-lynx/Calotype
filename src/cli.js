@@ -52,6 +52,8 @@ usage
         [--limit N]                   a prefix of the edition - one row before the whole grid
         [--max-minutes N]             stop between images when the clock runs out: exit 4, resumable
         [--skip N[,N]]                record those ordinals: neither rendered nor left for resume
+        [--dry-run]                   the preflight only: findings, graph, weights, VRAM, steps,
+                                      stamp - no directory, no journal, no image
   calotype resume [--run STAMP]       finish the steps a run's log does not call done
                                       (default: the newest run in runs/)
   calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
@@ -223,6 +225,10 @@ export async function main(
         // its first image, so the decision is in the log `resume` and `status` read - not a flag
         // that a second verb would have to be told again.
         skip: typeof opts.skip === 'string' ? opts.skip : '',
+        // The preflight and nothing else: `run` returns its own first lines - findings, graph,
+        // weights, VRAM, step count, stamp - before it opens a directory, so an operator reads what
+        // a run would say without spending a render on it (issue #29).
+        dryRun: opts['dry-run'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;

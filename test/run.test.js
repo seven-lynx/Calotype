@@ -20,6 +20,7 @@ import { run, resume } from '../src/run.js';
 import { PNG_MAGIC, sha256 } from '../src/shots.js';
 import { emptyState, fold } from '../src/state.js';
 import { PROFILE, fastClock, makeRoot, read, remove, write } from './tree.js';
+import { downEngine, fakeEngine } from './fake-engine.js';
 
 /** The seeds and prompts `init`'s own template and grid resolve to, pinned by `test/plan.test.js`. */
 const FIRST_SEED = 699181577982742;
@@ -693,4 +694,107 @@ test('an engine that finishes an edition started on another one is named, and th
   // The version is the one the run began on: an upgrade between two halves is the machine's business,
   // and rewriting the record would hide that the edition has two of them (D8).
   assert.equal(JSON.parse(readFileSync(runJsonPath(root, stamp), 'utf8')).engine.version, '0.3.60');
+});
+
+// `--dry-run` is run's own preflight, printed before the stamp is spent (issue #29). What the tests
+// below hold: the same finding lines a real run says before its first image, the block that names
+// the graph, the weights, the VRAM expectation, the exact step count and the stamp - and the two
+// things it does not do: open a directory, and submit a prompt.
+test('run --dry-run prints the preflight, spends one read-only call, and writes nothing', async (t) => {
+  const root = await project(t);
+  const { code, out, err, engine, view } = await render(root, ['run', '--dry-run'], { engine: fakeEngine() });
+  assert.equal(code, 0);
+  assert.deepEqual(err, []);
+
+  const text = out.join('\n');
+  // The finding a real run prints above its first image, and the count of it: the init template has
+  // one lint warning, and the block reports it rather than repeating it.
+  assert.match(text, /warn {2}templates\/smoke\.md:6: "no text overlays"/);
+  assert.match(text, /^lint {4}1 finding\(s\) above - the lines a run prints before its first image$/m);
+  assert.match(text, /^graph {3}graphs\/flux2\.json - sha256 [0-9a-f]{12}$/m);
+  assert.match(text, /^weights 3 files named, and engine\.home is empty, so none can be opened$/m);
+  assert.match(text, /^vram {4}8\.0 GiB total, 7\.0 GiB free - klein-4b-fp8 expects about 5 GiB, which the card answers$/m);
+  assert.match(text, /^steps {3}2 of 2 would render - the whole edition$/m);
+  assert.match(text, /^stamp {3}runs\/\d{4}-\d{2}-\d{2}T[\d-]+Z - the directory a run started now would open$/m);
+  assert.match(text, /^dry-run nothing was written, no journal was opened, no image was rendered$/m);
+
+  // One read-only call, no submit, no `/view`, and no `runs/` at all - the whole claim of the flag.
+  assert.equal(engine.calls.stats, 1);
+  assert.equal(engine.calls.submit, 0);
+  assert.equal(view.urls.length, 0);
+  assert.equal(existsSync(runsDir(root)), false);
+});
+
+test('a dry-run counts exactly the steps the run would render: after --limit and after --skip', async (t) => {
+  const root = await project(t);
+
+  const limited = await render(root, ['run', '--dry-run', '--limit', '1']);
+  assert.equal(limited.code, 0);
+  assert.match(limited.out.join('\n'), /^steps {3}1 of 2 would render - after --limit 1$/m);
+
+  const skipped = await render(root, ['run', '--dry-run', '--skip', '2']);
+  assert.equal(skipped.code, 0);
+  assert.match(skipped.out.join('\n'), /^steps {3}1 of 2 would render - after --skip 2$/m);
+
+  const both = await render(root, ['run', '--dry-run', '--limit', '2', '--skip', '1']);
+  assert.equal(both.code, 0);
+  assert.match(both.out.join('\n'), /^steps {3}1 of 2 would render - after --skip 1$/m);
+  assert.equal(existsSync(runsDir(root)), false);
+});
+
+test('a dry-run names each weight file present or missing, and hashes none of them', async (t) => {
+  const root = await project(t);
+  const config = JSON.parse(read(root, 'calotype.json'));
+  config.engine.home = path.join(root, 'comfy');
+  write(root, {
+    'calotype.json': `${JSON.stringify(config, null, 2)}\n`,
+    'comfy/models/vae/flux2-vae.safetensors': 'not-a-checkpoint',
+  });
+
+  const { code, out } = await render(root, ['run', '--dry-run']);
+  assert.equal(code, 0);
+  const text = out.join('\n');
+  // The same warning a real run prints about the files it cannot open - twice, one per gap.
+  assert.match(text, /warn {2}weight models\/diffusion_models\/flux-2-klein-4b-fp8\.safetensors is not under engine\.home/);
+  assert.match(text, /warn {2}weight models\/text_encoders\/qwen_3_4b\.safetensors is not under engine\.home/);
+  assert.match(
+    text,
+    /^weights 3 files under .*comfy: 1 present \(0\.0 MiB\), missing: models\/diffusion_models\/flux-2-klein-4b-fp8\.safetensors, models\/text_encoders\/qwen_3_4b\.safetensors$/m,
+  );
+  assert.equal(existsSync(runsDir(root)), false);
+});
+
+test('a dry-run reads the card the way doctor does: a tight free figure says streaming', async (t) => {
+  const root = await project(t);
+  const GIB = 1024 ** 3;
+  const engine = scriptedEngine();
+  engine.stats = async () => ({ version: '0.3.60', devices: [], vramTotal: 6 * GIB, vramFree: 4 * GIB });
+
+  const { code, out } = await render(root, ['run', '--dry-run'], { engine });
+  assert.equal(code, 0);
+  assert.match(
+    out.join('\n'),
+    /^vram {4}6\.0 GiB total, 4\.0 GiB free - klein-4b-fp8 expects about 5 GiB, so part of it will stream from system RAM$/m,
+  );
+});
+
+test('a dry-run refuses the same flags a run refuses, before it asks the engine anything', async (t) => {
+  const root = await project(t);
+  const { code, err, engine } = await render(root, ['run', '--dry-run', '--limit', '0']);
+  assert.equal(code, 3);
+  assert.match(err.join('\n'), /--limit is "0"/);
+  assert.equal(engine.calls.stats, 0, 'a bad flag is a plan error, not a question for the card');
+  assert.equal(existsSync(runsDir(root)), false);
+
+  const emptied = await render(root, ['run', '--dry-run', '--skip', '1,2']);
+  assert.equal(emptied.code, 3);
+  assert.match(emptied.err.join('\n'), /leaves 0 of 2 steps to render/);
+});
+
+test('a dry-run on a machine with no engine exits 2 and leaves no runs directory', async (t) => {
+  const root = await project(t);
+  const { code, err } = await render(root, ['run', '--dry-run'], { engine: downEngine() });
+  assert.equal(code, 2);
+  assert.match(err.join('\n'), /engine unreachable at .*\/system_stats/);
+  assert.equal(existsSync(runsDir(root)), false);
 });

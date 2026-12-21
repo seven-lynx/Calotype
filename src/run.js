@@ -3,6 +3,12 @@
 // file name and the prompt come from `plan`'s own step list, because a run that computed its own
 // seed would agree with the plan until the first time one of them changed.
 //
+// `--dry-run` is the preflight without the render (issue #29): the edition is priced, the graph and
+// the weights are named, `/system_stats` is read - every call `run` already made before its first
+// image - and the verb returns before `runs/<stamp>` exists. One preflight, two ways to ask for it:
+// a dry-run that re-derived any of these numbers would be the second opinion this file exists to
+// avoid, which is the disagreement the operator was spending a stamp to discover.
+//
 // The log is the record and the images are the artifact, in that order: an event is appended before
 // the engine is asked, and `step.done` only after the bytes are on disk. A kill between the two
 // leaves a step the fold calls underway, which `resume` renders again; it cannot leave an image the
@@ -153,8 +159,12 @@ function digestOf(file) {
  * An empty `engine.home` is recorded the same way and reported by nobody: `doctor` already says
  * `skip weights - engine.home is empty`, and that is the verb whose answer it is. A home that is set
  * and a file that is missing is this run's to warn about, because the path it was given is wrong.
+ *
+ * `digest` is off only for `--dry-run`: a preflight that hashed a 4 GB checkpoint to say the file
+ * is there would spend minutes on the question `statSync` answers in one call, and the dry-run
+ * manifest is no manifest at all - nothing is written, so nothing has to carry a hash.
  */
-function weightsOf(profile, home) {
+function weightsOf(profile, home, digest = true) {
   const files = Array.isArray(profile.files) ? profile.files : [];
   const lines = [];
   if (files.length === 0) return { weights: [], lines };
@@ -170,7 +180,7 @@ function weightsOf(profile, home) {
       lines.push(`warn  weight ${file} is not under engine.home, so run.json records it without a hash`);
       return { file, sha256: null, bytes: null };
     }
-    return { file, sha256: digestOf(full), bytes: size };
+    return { file, sha256: digest ? digestOf(full) : null, bytes: size };
   });
   return { weights, lines };
 }
@@ -198,6 +208,89 @@ function inertWarnings(loaded, profile, graphWhere) {
       `warn  ${profile.name}.${key} is ${JSON.stringify(profile[key])}, and ${graphWhere} declares no ${key} - ` +
       'the key moves the seed and nothing else, so two values of it render one graph',
   );
+}
+
+/** A GiB, and the label column width - the dry-run block is a report in `plan`'s shape, not a warning. */
+const PREFLIGHT_GIB = 1024 ** 3;
+const PREFLIGHT_WIDTH = 8;
+
+function preflightLine(label, text) {
+  return `${label.padEnd(PREFLIGHT_WIDTH)}${text}`;
+}
+
+/**
+ * The block `--dry-run` prints after the findings: the graph and the weights it names, the VRAM
+ * expectation against what the card reports, the exact step count the loop would render, and the
+ * stamp the directory would carry. Every input is one the real path already read - the findings
+ * above, the same `weightsOf`, the same `engine.stats()` - because the whole point of issue #29 is
+ * that the operator can see run's own first lines before spending a render on them, not a second
+ * preflight that could disagree with the first.
+ *
+ * The VRAM sentence is `doctor`'s: the budget is the smaller of free and total, because a driver
+ * turns the sysmem fallback on when free memory runs out and not when the total does. The weight
+ * count is `statSync`'s, not a hash: the preflight asks whether the files are there, and a 4 GB
+ * checkpoint answered in milliseconds is what makes the verb cheap enough to reach for.
+ */
+function preflightLines({ findings, profile, graphWhere, graphHash, stats, home, weights, total, prefix, skipped, renderable, stamp }) {
+  const out = [''];
+  out.push(
+    preflightLine(
+      'lint',
+      findings === 0
+        ? 'no findings - the template, the graph, the flags and the weights read clean'
+        : `${findings} finding(s) above - the lines a run prints before its first image`,
+    ),
+  );
+  out.push(preflightLine('graph', `${graphWhere} - sha256 ${graphHash}`));
+
+  const named = weights.length;
+  if (named === 0) {
+    out.push(preflightLine('weights', 'the profile names no weight files'));
+  } else if (home === '') {
+    out.push(preflightLine('weights', `${named} files named, and engine.home is empty, so none can be opened`));
+  } else {
+    const present = weights.filter((entry) => entry.bytes !== null);
+    const missing = weights.filter((entry) => entry.bytes === null).map((entry) => entry.file);
+    const bytes = present.reduce((sum, entry) => sum + entry.bytes, 0);
+    const size = bytes >= PREFLIGHT_GIB
+      ? `${(bytes / PREFLIGHT_GIB).toFixed(1)} GiB`
+      : `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+    const head = `${named} files under ${home}: ${present.length} present (${size})`;
+    out.push(preflightLine('weights', missing.length === 0 ? head : `${head}, missing: ${missing.join(', ')}`));
+  }
+
+  const wants = Number(profile.expect?.vramGb ?? 0);
+  const cardTotal = Number(stats?.vramTotal ?? 0);
+  const cardFree = Number(stats?.vramFree ?? 0);
+  if (cardTotal <= 0) {
+    out.push(
+      preflightLine('vram', `the engine reported no device memory${wants > 0 ? ` - ${profile.name} expects about ${wants} GiB` : ''}`),
+    );
+  } else {
+    const gib = (bytes) => (bytes / PREFLIGHT_GIB).toFixed(1);
+    const budget = cardFree > 0 ? cardFree : cardTotal;
+    const card = `${gib(cardTotal)} GiB total, ${gib(cardFree)} GiB free`;
+    if (wants > 0 && wants > budget / PREFLIGHT_GIB) {
+      out.push(preflightLine('vram', `${card} - ${profile.name} expects about ${wants} GiB, so part of it will stream from system RAM`));
+    } else if (wants > 0) {
+      out.push(preflightLine('vram', `${card} - ${profile.name} expects about ${wants} GiB, which the card answers`));
+    } else {
+      out.push(preflightLine('vram', `${card} - the profile does not say expect.vramGb`));
+    }
+  }
+
+  const asks = [];
+  if (prefix < total) asks.push(`--limit ${prefix}`);
+  if (skipped.length > 0) asks.push(`--skip ${skipped.join(',')}`);
+  out.push(
+    preflightLine(
+      'steps',
+      `${renderable} of ${total} would render${asks.length > 0 ? ` - after ${asks.join(' and ')}` : ' - the whole edition'}`,
+    ),
+  );
+  out.push(preflightLine('stamp', `runs/${stamp} - the directory a run started now would open`));
+  out.push(preflightLine('dry-run', 'nothing was written, no journal was opened, no image was rendered'));
+  return out;
 }
 
 /**
@@ -421,6 +514,10 @@ function finish({ root, stamp, manifest, clock }) {
  * summary and a later `calotype status` are one implementation, because two of them would disagree
  * the first time an event was added to one. The code is 0 when the fold counted no failure and 1
  * when it did - an edition with a hole in it is a check that found something.
+ *
+ * With `dryRun`, the return stops short of the manifest: `{ code, lines, stamp, dryRun }`, the lines
+ * being the same findings and the block issue #29 asks for, and the engine having seen only the
+ * read-only `/system_stats` a real run asks before its first image anyway.
  */
 export async function run(options = {}) {
   const {
@@ -438,6 +535,7 @@ export async function run(options = {}) {
     waitMs = WAIT_MS,
     signals = process,
     say = null,
+    dryRun = false,
   } = options;
 
   // A run without an engine is a bug in the caller and not a project error: there is no file the
@@ -490,6 +588,32 @@ export async function run(options = {}) {
   const stats = await engine.stats();
 
   const stamp = runStamp(new Date(clock.now()));
+
+  // `--dry-run` stops here, before `runs/<stamp>` exists and before the journal opens: the edition is
+  // priced, the graph loaded, the flags read and the card asked - the calls a real run makes before
+  // its first image anyway - and the answer is what that run would have said. The weight files are
+  // stat-ed, not hashed: presence is the preflight's question, and gigabytes of hashing is a render's.
+  if (dryRun) {
+    const home = settings.engine?.home ?? '';
+    const weights = weightsOf(profile, home, false);
+    lines.push(...weights.lines);
+    lines.push(...preflightLines({
+      findings: lines.length,
+      profile,
+      graphWhere,
+      graphHash: short(hashes.graph),
+      stats,
+      home,
+      weights: weights.weights,
+      total,
+      prefix,
+      skipped,
+      renderable: renderable.length,
+      stamp,
+    }));
+    return { code: 0, lines, stamp, dryRun: true };
+  }
+
   mkdirSync(runsDir(root), { recursive: true });
   try {
     // Not `recursive`: a stamp that already exists is the answer, and it is a plan error rather than
