@@ -51,7 +51,7 @@ export function parseArgs(argv, booleans = new Set()) {
 }
 
 /** The flags that never take a value. Every one of them is documented in `USAGE`. */
-export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'logo']);
+export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'logo', 'accept-license']);
 
 /**
  * The flags each verb reads. A verb that is not listed reads nothing but the global `help` and
@@ -60,10 +60,14 @@ export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'lo
  */
 export const VERB_FLAGS = {
   init: { booleans: ['force'], values: [] },
-  doctor: { booleans: ['live'], values: ['profile'] },
-  // `plan` declares no booleans and two values, so `plan --nope` is refused rather than read and
+  // `--accept-license` is the answer to the refusal `plan` throws for a licence the table does not
+  // allow; `doctor` reads it because it is the verb that meets that licence before the operator
+  // types the second command, and it lifts the FAIL line the same way - a check that refuses
+  // without naming the flag that proceeds is the dead end (issue #6).
+  doctor: { booleans: ['live', 'accept-license'], values: ['profile'] },
+  // `plan` declares one boolean and two values, so `plan --nope` is refused rather than read and
   // forgotten: a verb that ignores a flag is a verb that reported on a project nobody asked about.
-  plan: { booleans: [], values: ['template', 'vars'] },
+  plan: { booleans: ['accept-license'], values: ['template', 'vars'] },
   // `expand` asks the sidecar for one longer sentence per grid row, so it reads the two names `plan`
   // reads - the same edition, chosen the same way - and `--out`, which is where the page lands when
   // `prompts/<template>--<vars>.md` is not the place the person wants it. No `--limit` and no
@@ -96,11 +100,12 @@ export const VERB_FLAGS = {
   // costs the images it rendered and not the night. `--skip` takes ordinals - a comma list, because
   // `parseArgs` keeps the last writing of a repeated flag - and records them as a decision the fold
   // reads back; `resume` declares none, because a skip is a decision and not a second run's choice.
-  run: { booleans: ['dry-run'], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
-  // `resume` finishes the edition a run's own manifest names, so the one flag it reads is which run:
-  // `--template`, `--vars` and `--limit` do not appear here, because a resume that re-chose the
-  // edition would be a second run under the first run's stamp (D2).
-  resume: { booleans: [], values: ['run'] },
+  run: { booleans: ['dry-run', 'accept-license'], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
+  // `resume` finishes the edition a run's own manifest names, so the flags it reads are which run,
+  // and the same acceptance the run was started on for the log that has no ack in it (a licence
+  // edited between the two verbs). `--template`, `--vars` and `--limit` do not appear here, because
+  // a resume that re-chose the edition would be a second run under the first run's stamp (D2).
+  resume: { booleans: ['accept-license'], values: ['run'] },
   // `eject` asks the engine for one thing and reads one number back, so it reads no flags at all -
   // and the empty row is what makes `eject --live` say whose flag that is instead of ignoring it.
   eject: { booleans: [], values: [] },

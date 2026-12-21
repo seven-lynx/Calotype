@@ -133,3 +133,35 @@ test('run --dry-run crosses the dispatcher whole: the preflight prints and runs/
   assert.equal(engine.calls.submit, 0);
   assert.equal(existsSync(path.join(root, 'runs')), false);
 });
+
+test('the licence refusal crosses the dispatcher whole, and the flag answers it', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const file = 'profiles/klein-4b-fp8.json';
+  write(root, {
+    [file]: `${JSON.stringify({ ...JSON.parse(read(root, file)), license: 'non-commercial' }, null, 2)}\n`,
+  });
+
+  // `plan` prices nothing and `doctor` bills nothing until the terms are read: the refusal is the
+  // whole answer at exit 3, and the engine never hears that a run was considered.
+  const refused = capture();
+  assert.equal(await main(['plan'], refused.streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(refused.err.join('\n'), /--accept-license/);
+
+  const priced = capture();
+  assert.equal(await main(['plan', '--accept-license'], priced.streams, root, { engine: fakeEngine(), fetch: noFetch }), 0);
+  assert.match(priced.out.join('\n'), /^plan    templates\/smoke\.md/m);
+
+  // The same crossing for the two verbs that spend something: a dry-run refuses without the flag
+  // and answers with it, and the card is asked in neither case.
+  const engine = fakeEngine();
+  const dry = capture();
+  assert.equal(await main(['run', '--dry-run'], dry.streams, root, { engine, fetch: noFetch }), 3);
+  assert.equal(engine.calls.stats, 0);
+
+  const billed = capture();
+  assert.equal(await main(['run', '--dry-run', '--accept-license'], billed.streams, root, { engine, fetch: noFetch }), 0);
+  assert.match(billed.out.join('\n'), /^writes {2}nothing/m);
+  assert.equal(existsSync(path.join(root, 'runs')), false);
+});

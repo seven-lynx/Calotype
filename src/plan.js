@@ -18,7 +18,7 @@ import { readConfig } from './config.js';
 import { PlanError } from './errors.js';
 import { imageName } from './naming.js';
 import { TEMPLATES_DIR, VARS_DIR, templatesDir, varsDir } from './paths.js';
-import { loadProfile } from './profiles.js';
+import { loadProfile, licenseOf } from './profiles.js';
 import { lintPrompt, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { fillTemplate, parseTemplate } from './template.js';
@@ -198,7 +198,14 @@ function diskOf(profile, images) {
  * bytes, so nothing here depends on the clock, the machine, or where the project sits on disk.
  */
 export function plan(options = {}) {
-  const { root = process.cwd(), config = null, template = '', vars = '' } = options;
+  const {
+    root = process.cwd(),
+    config = null,
+    template = '',
+    vars = '',
+    acceptLicense = false,
+    licenseAck = '',
+  } = options;
   const settings = config ?? readConfig(root);
 
   const source = choose({ dir: templatesDir(root), kind: 'template', name: template });
@@ -211,6 +218,20 @@ export function plan(options = {}) {
     );
   }
   const loaded = loadProfile(root, profileName);
+
+  // A licence the table says is not `ok` is a refusal before an image exists, not a warning beside
+  // the price - the sentence in `profiles.js` about `license` is this line. Two answers lift it, and
+  // they are different acts: `acceptLicense` is the operator reading the terms on this call, and
+  // `licenseAck` is the tool repeating one a journal already holds (`resume` folds it from the run's
+  // own log). An ack that names another licence is not this licence's ack: the key moved after the
+  // run was logged, and the terms accepted are not the terms in front of the operator now.
+  const license = licenseOf(loaded);
+  if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
+    throw new PlanError(
+      `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
+        'read the terms, then pass --accept-license to record that you did',
+    );
+  }
 
   const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
   const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });

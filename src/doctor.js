@@ -99,6 +99,7 @@ export async function doctor(options = {}) {
     clock = realClock(),
     live = false,
     profile = '',
+    acceptLicense = false,
     fetch = globalThis.fetch,
   } = options;
 
@@ -121,8 +122,13 @@ export async function doctor(options = {}) {
   }
 
   if (loaded) {
+    // The refusal `plan` throws is decided from the same table, so the line answers it the same way:
+    // without the flag the check FAILs and names the flag, because a bill of health nobody can move
+    // past is the dead end issue #6 records; with it the line says what was accepted, by what, and
+    // that the terms are the operator's read and not this tool's opinion.
     const license = licenseOf(loaded);
-    if (!license.ok) add('FAIL', 'license', `${loaded.license} - ${license.note}`, 'plan');
+    if (!license.ok && acceptLicense === true) add('ok', 'license', `${loaded.license} - ${license.note}, accepted by --accept-license`);
+    else if (!license.ok) add('FAIL', 'license', `${loaded.license} - ${license.note} - pass --accept-license once the terms are read`, 'plan');
     else if (license.commercial === 'conditional') add('warn', 'license', `${loaded.license} - ${license.note}`, 'plan');
     else add('ok', 'license', `${loaded.license} - ${license.note}`);
   }

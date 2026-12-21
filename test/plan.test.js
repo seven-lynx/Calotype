@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { main } from '../src/cli.js';
+import { PlanError } from '../src/errors.js';
+import { plan } from '../src/plan.js';
 import { fakeEngine } from './fake-engine.js';
 import { PROJECT, PROFILE, makeRoot, remove, write } from './tree.js';
 
@@ -254,7 +256,7 @@ test('plan refuses a flag it does not read instead of ignoring it', async (t) =>
   const root = project(t);
   const { streams, err } = capture();
   assert.equal(await main(['plan', '--nope'], streams, root), 3);
-  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --template, --vars\)/);
+  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --accept-license, --template, --vars\)/);
 });
 
 test('help lists plan, with the flags it reads', async (t) => {
@@ -263,4 +265,43 @@ test('help lists plan, with the flags it reads', async (t) => {
   const text = out.join('\n');
   assert.match(text, /^  calotype plan \[--template NAME\]     what the edition would be/m);
   assert.match(text, /^ {8}\[--vars NAME\] {17}\(default: the only template and grid in the project\)$/m);
+});
+
+// #6: the fold knows `license.ack` and `doctor` treats a non-commercial licence as fatal, and no
+// verb wrote the acknowledgement. The refusal starts in `plan`, which is where `run` and `resume`
+// already reach the profile, and it names the flag that answers it.
+
+const DEV = { ...PROFILE, name: 'dev', license: 'non-commercial' };
+const DEV_PROJECT = {
+  'profiles/dev.json': `${JSON.stringify(DEV, null, 2)}\n`,
+  'templates/dev.md': '---\nprofile: dev\n---\na cup on a desk\n',
+};
+
+test('plan refuses a non-commercial profile before it prices the edition', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan', '--template', 'dev'], streams, root), 3);
+  // Nothing of the report prints: the refusal is the whole answer, and an edition priced under a
+  // licence nobody read is a number the operator would plan around anyway.
+  assert.deepEqual(out, []);
+  const said = err.join('\n');
+  assert.match(said, /profile dev: license "non-commercial" is not licensed for commercial output/);
+  assert.match(said, /--accept-license/);
+});
+
+test('acceptLicense prices the edition an unallowed licence could not', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  assert.throws(() => plan({ root, template: 'dev' }), PlanError);
+  const priced = plan({ root, template: 'dev', acceptLicense: true });
+  assert.equal(priced.code, 0);
+  assert.equal(priced.steps.length, 1);
+  // The seeds are the edition's, not the acknowledgement's: accepting terms moves no number.
+  const plain = plan({ root, template: 'dev', licenseAck: 'non-commercial' });
+  assert.deepEqual(plain.steps.map((step) => step.seed), priced.steps.map((step) => step.seed));
+});
+
+test('a licence ack names this licence or it answers nothing', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  assert.throws(() => plan({ root, template: 'dev', licenseAck: 'apache-2.0' }), PlanError);
+  assert.doesNotThrow(() => plan({ root, template: 'dev', licenseAck: 'non-commercial' }));
 });

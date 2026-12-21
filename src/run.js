@@ -38,7 +38,7 @@ import { graph, graphFor } from './graph.js';
 import { localIso, openJournal, readEvents } from './journal.js';
 import { EVENTS_FILE, GRAPHS_DIR, PAUSE_FILE, PROFILES_DIR, RUNS_DIR, RUN_JSON, eventsPath, pausePath, runDir, runJsonPath, runStamp, runsDir } from './paths.js';
 import { plan } from './plan.js';
-import { renderSubset } from './profiles.js';
+import { licenseOf, renderSubset } from './profiles.js';
 import { warningLines } from './prompt.js';
 import { fetchView, sha256, writeShot } from './shots.js';
 import { emptyState, fold } from './state.js';
@@ -438,6 +438,7 @@ export async function run(options = {}) {
     maxMinutes = '',
     skip = '',
     dryRun = false,
+    acceptLicense = false,
     pollMs = POLL_MS,
     waitMs = WAIT_MS,
     signals = process,
@@ -451,7 +452,7 @@ export async function run(options = {}) {
   }
 
   const settings = config ?? readConfig(root);
-  const edition = plan({ root, config: settings, template, vars });
+  const edition = plan({ root, config: settings, template, vars, acceptLicense });
   const profile = edition.profile;
   const loaded = graphFor(root, profile);
   const graphWhere = `${GRAPHS_DIR}/${loaded.family}.json`;
@@ -585,6 +586,13 @@ export async function run(options = {}) {
   let failure = null;
   let stopped = null;
   try {
+    // The acceptance that got this run past `plan`'s refusal belongs in the log the fold reads:
+    // first, because it precedes the run it authorises, and naming the licence, because a profile
+    // edited to another one since is a refusal `resume` has to meet again. A permitted licence with
+    // the flag records nothing - the event says terms were read, and there were none to read here.
+    if (acceptLicense === true && !licenseOf(profile).ok) {
+      journal.append({ type: 'license.ack', license: profile.license });
+    }
     journal.append({ type: 'run.start', stamp, planned: total });
     // Before the loop and in step order, because the log is read back as a sequence: a skip written
     // after the render would read as a decision made after the fact.
@@ -842,6 +850,7 @@ export async function resume(options = {}) {
     waitMs = WAIT_MS,
     signals = process,
     say = null,
+    acceptLicense = false,
   } = options;
 
   if (engine === null || typeof engine.submit !== 'function' || typeof engine.history !== 'function') {
@@ -861,6 +870,12 @@ export async function resume(options = {}) {
     config: settings,
     template: stemOfFile(manifest.template.file, '.md'),
     vars: stemOfFile(manifest.vars.file, '.csv'),
+    // The run the flag started does not need the flag again: the acceptance is in the log this verb
+    // folds, and `plan` lifts a licence the journal already names. An ack of another licence - a
+    // profile whose key moved between the two verbs - is no answer, which is the same rule `plan`
+    // holds on a per-call ack.
+    licenseAck: state.run.licenseAck,
+    acceptLicense,
   });
   const profile = edition.profile;
   const loaded = graphFor(root, profile);
@@ -942,6 +957,11 @@ export async function resume(options = {}) {
     // D3's file is the stop this verb answers, so it is read and removed here: a `.pause` left on
     // disk would stop the resume at its first boundary and no run would ever get past image one.
     clearSentinel(pausePath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${PAUSE_FILE}` });
+    // The flag answers a refusal this resume met because the log held no ack: recorded above the
+    // `run.resume` line, so the next fold reads the acceptance from the journal and needs no flag.
+    if (acceptLicense === true && !licenseOf(profile).ok && state.run.licenseAck !== profile.license) {
+      journal.append({ type: 'license.ack', license: profile.license });
+    }
     journal.append({ type: 'run.resume', stamp, remaining: remaining.length });
     for (const [index, step] of remaining.entries()) {
       const outcome = await renderStep(context, step);
