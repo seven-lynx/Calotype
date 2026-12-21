@@ -17,8 +17,14 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Added
+
+- measure the small-size and contrast legs of the logo checklist, because a mark's real test is a favicon and not a 1024px preview: `pngScale` in `src/png.js` shrinks a frame by box means and refuses to enlarge, and `src/logo.js` answers the silhouette question at 16px and 64px and reads the ink against its modal ground with WCAG's own arithmetic - under 3:1 is a FAIL, between the floors passes with the shortfall named - all of it printed by `calotype verify --logo` as one `match` line per measurement, so the pixels the record already vouches for are now also asked what they look like shrunk (`test/logo.test.js` and `test/png.test.js`: 9 new tests - 449 in the suite against 440 before - and the e2e exits 1 on a 2.61:1 grey mark where the same frame at 21.00:1 exits 0).
+- grade logo concepts from one checklist instead of prose, because the research split the judgement into gate and score and nothing in the tree held either: `src/logo.js` carries the six gate items and eight score items as named rows with their cheapest judge (`png`, `critic` or `human`), implements the png checks `verify` has not got - single-ink by colour bucket so anti-aliased edges still read flat, and the canvas-edge padding check - and `calotype critic --logo` builds its system message from the `critic` rows and prints the checklist before the first image is sent, so the reviews read under the rubric that produced them (`test/logo.test.js`: 9 pass - the photographic fixture fails single-ink at 50 colour buckets where a flat inset mark passes at 2, and a frame inked to the canvas edge fails the padding check by its own finding).
+
 ### Docs
 
+- write the logo recipe into `docs/prompts.md` and land `docs/logo-example.md` beside it with the template and grid inline, because FLUX is photographic by default and a flat mark has to be asked for as one: medium first, one idea per row, black ink before colour, the reversed row last, and the grid as the concept axes.
 - add community templates: issue templates (bug report and feature request), SECURITY.md, CONTRIBUTING.md and CODE_OF_CONDUCT.md.
 
 ### Changed

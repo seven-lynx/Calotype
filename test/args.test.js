@@ -72,7 +72,7 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
   assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['critic', 'doctor', 'eject', 'expand', 'export', 'help', 'init', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
-  assert.deepEqual([...BOOLEANS].sort(), ['force', 'help', 'json', 'live', 'version']);
+  assert.deepEqual([...BOOLEANS].sort(), ['force', 'help', 'json', 'live', 'logo', 'version']);
 });
 
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {

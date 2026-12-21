@@ -135,7 +135,7 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
 ## calotype critic
 
 ```powershell
-calotype critic [--run STAMP]
+calotype critic [--run STAMP] [--logo]
 ```
 
 The images a run's log calls done, read back by the model `ollama.visionModel` names - `qwen3-vl:8b` by
@@ -159,8 +159,15 @@ what the frame holds, name what the prompt asked for and is missing, and describ
 the picture instead of what to leave out. It is a reading and not a check - the review refuses nothing
 and changes no status, and `calotype verify` is still the verb that compares bytes.
 
+With `--logo` the review is asked against the logo checklist instead: `src/logo.js` holds the gate items
+and the score items, each named by its judge, and the report prints the rows above the reviews, so the
+answers read under the rubric that produced them. The checklist is one source - the verb prints it, the
+prompt is built from it, and `docs/prompts.md` points at it rather than recopying it.
+
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`, the
   same choice `status`, `run.csv`, `export` and `verify` make.
+- `--logo` - ask each image the logo checklist instead of the prompt match: the `critic` items of
+  `src/logo.js`, one sentence each, built into the system message by `logoReviewInstruction`.
 - Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all) or 3 (no `runs/`, a stamp
   that is not there, a `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step
   whose image or sidecar is missing, a sidecar that records no prompt).
@@ -327,7 +334,7 @@ that looks whole is the failure this verb exists to prevent.
 ## calotype verify
 
 ```powershell
-calotype verify [--run STAMP]
+calotype verify [--run STAMP] [--logo]
 ```
 
 Re-hashes the pixels the log calls done: one line per image, starting `match`, `FAIL` or `skip`, then
@@ -346,7 +353,15 @@ so only the sidecar was compared, or the codec could not read the frame and its 
 A run with no done step prints one `skip` line and exits 0. Nothing is written and no socket is
 opened: the verb reads the PNG, the sidecar and the log.
 
+With `--logo` every frame the codec can read is asked the checklist's png questions too - the gate
+findings from `src/logo.js` (single ink, edge padding), the collapse test at 16px and 64px, and the
+contrast of ink against ground against the WCAG floors - one line per answer, `match` naming what was
+measured when it passes and `FAIL` when it does not. A `FAIL` on any logo line is exit 1 like any
+other: the flag widens what is checked and changes nothing about how the report reads.
+
 - `--run STAMP` - which run. The default is the newest.
+- `--logo` - add the png legs of the checklist - the same rows `src/logo.js` holds and `critic --logo`
+  asks the model about from the other side - to each readable frame.
 - Exits 0 when every image agrees, 1 when any line is `FAIL` (the edition on disk is not the one
   the log recorded), 3 for a stamp that does not exist, 2 when a file cannot be read.
 - Writes nothing.
