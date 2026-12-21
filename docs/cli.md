@@ -182,13 +182,18 @@ prompt is built from it, and `docs/prompts.md` points at it rather than recopyin
 ## calotype run
 
 ```powershell
-calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]]
+calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run]
 ```
 
 The edition, one image at a time. It prices the edition exactly as `plan` does, reads the engine
 once, then for each step appends `step.start`, submits the graph, polls `/history`, writes the PNG
 and its sidecar, and appends `step.done`. An image is written before the event that claims it, so a
 kill can leave a step the fold calls underway - never an image the log never mentions.
+
+- `--dry-run` - print the preflight `run` makes before its first image - the stamp it would use, the
+  graph and the weights it names, the card's memory against `expect.vramGb`, the step count the
+  flags priced - and stop there. Nothing is written: no `runs/` entry, no log, no manifest, and the
+  engine is asked only the read-only `/system_stats` every run already reads.
 
 Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
 license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
