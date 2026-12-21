@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Fixed
+
+- keep every critic answer already bought when a later image fails, because the page was written once after the last vision call and one 5xx at minute 22 discarded the whole review: `reviewEdition` wrote `runs/<stamp>/critic.md`'s header before the first call and rewrote the page through `writeAtomic` after each answer, so a failure at exit 2 leaves the sections answered so far, and `test/critic.test.js` proves the header is on disk during the first call and a second-call 500 leaves the first section and the run's full image count.
+
 ### Added
 
 - put `--accept-license` on every verb that meets the licence refusal, because the record of an acceptance the operator cannot type is a dead end with a fold behind it: the flag parses on `plan`, `run`, `resume` and `doctor` (and is refused, by name, on the nine verbs that read no licence), `calotype help` names it on each verb's block, `doctor` turns its licence FAIL into an ok line that says which flag moved it, and `docs/cli.md` and `docs/troubleshooting.md` answer the refusal under the exit code that carries it (`test/args.test.js`, `test/cli.test.js`, `test/doctor.test.js`, `test/docs.test.js`: 2 new tests - the dispatcher carries plan's refusal at exit 3 and the dry-run answers it with the flag, and a permitted profile prints the same bill with and without it - 466 in the suite against 464).

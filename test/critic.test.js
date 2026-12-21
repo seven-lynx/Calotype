@@ -171,7 +171,7 @@ test('a run with nothing done prints skip, exits 0 and writes no page', async (t
   assert.equal(existsSync(criticPath(root, STAMP)), false, 'a page with no section was written');
 });
 
-test('a sidecar that is down exits 2, and the review writes nothing', async (t) => {
+test('a sidecar that is down exits 2 and leaves the header with no section', async (t) => {
   const root = project(t);
   painted(root);
   const { streams, err } = capture();
@@ -180,7 +180,32 @@ test('a sidecar that is down exits 2, and the review writes nothing', async (t) 
   };
   assert.equal(await main(['critic'], streams, root, { fetch: down }), 2);
   assert.match(err.join('\n'), /^FAIL {2}ollama unreachable at http:\/\/127\.0\.0\.1:11434\/api\/chat: fetch failed$/m);
-  assert.equal(existsSync(criticPath(root, STAMP)), false, 'a review that never answered left a page');
+  assert.equal(read(root, `runs/${STAMP}/critic.md`), `# runs/${STAMP}/ at qwen3-vl:8b - 2 images\n`);
+});
+
+test('a failure after one answer keeps that section and the header full count', async (t) => {
+  const root = project(t);
+  painted(root);
+  let before = '';
+  const fetch = async (url, init = {}) => {
+    const body = JSON.parse(init.body);
+    if (before === '') before = existsSync(criticPath(root, STAMP)) ? read(root, `runs/${STAMP}/critic.md`) : '(missing)';
+    if (body.messages.at(-1).content === ROWS[0].prompt) {
+      return new Response(JSON.stringify({ message: { role: 'assistant', content: 'Reviewed: first' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response('{"error":"model gone"}', { status: 500 });
+  };
+  const { streams, err } = capture();
+  assert.equal(await main(['critic'], streams, root, { fetch }), 2);
+  assert.equal(before, `# runs/${STAMP}/ at qwen3-vl:8b - 2 images\n`, 'the header was not on disk before the first call');
+  const page = read(root, `runs/${STAMP}/critic.md`);
+  assert.match(page, /^# runs\/.+ at qwen3-vl:8b - 2 images$/m);
+  assert.ok(page.includes('## 0001 a matte black coffee tumbler\n\n> a matte black coffee tumbler on an oak desk\n\nReviewed: first\n'));
+  assert.doesNotMatch(page, /^## 0002 /m);
+  assert.match(err.join('\n'), /ollama answered 500 at \/api\/chat/);
 });
 
 test('a sidecar that answered 500, or answered nothing at all, exits 2 too', async (t) => {
@@ -191,12 +216,13 @@ test('a sidecar that answered 500, or answered nothing at all, exits 2 too', asy
   const refused = async () => new Response('{"error":"model not found"}', { status: 500 });
   assert.equal(await main(['critic'], failing.streams, root, { fetch: refused }), 2);
   assert.match(failing.err.join('\n'), /ollama answered 500 at \/api\/chat/);
+  assert.doesNotMatch(read(root, `runs/${STAMP}/critic.md`), /^## /m);
 
   const silent = capture();
   const nothing = async () => new Response(JSON.stringify({ message: { role: 'assistant', content: '' } }), { status: 200 });
   assert.equal(await main(['critic'], silent.streams, root, { fetch: nothing }), 2);
   assert.match(silent.err.join('\n'), /no message content/);
-  assert.equal(existsSync(criticPath(root, STAMP)), false);
+  assert.doesNotMatch(read(root, `runs/${STAMP}/critic.md`), /^## /m);
 });
 
 test('the model is ollama.visionModel, and the url beside it survives the merge', async (t) => {

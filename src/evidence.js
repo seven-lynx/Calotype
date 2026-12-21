@@ -570,8 +570,8 @@ function recordedPrompt(files, stamp) {
  * `expand` gives - the page is meant to be edited, and a person reads one picture against the sentence that
  * made it. The quote is what tells the two apart, so the review is the model's words and never this file's.
  */
-function renderReview({ stamp, model, reviews }) {
-  const images = `${reviews.length} ${reviews.length === 1 ? 'image' : 'images'}`;
+function renderReview({ stamp, model, total, reviews }) {
+  const images = `${total} ${total === 1 ? 'image' : 'images'}`;
   const lines = [`# ${RUNS_DIR}/${stamp}/ at ${model} - ${images}`, ''];
   for (const review of reviews) {
     lines.push(`## ${review.ordinal} ${review.name}`, '', `> ${review.prompt}`, '', review.review, '');
@@ -634,6 +634,13 @@ export async function reviewEdition(options = {}) {
   const ollama = createOllama({ baseUrl: url, fetch });
   const instruction = logo ? logoReviewInstruction() : REVIEW_INSTRUCTION;
 
+  // The page is a draft that survives a failure: the header lands before the first call, and each
+  // answer rewrites the whole file atomically so the sections already bought are on disk when a later
+  // call exits 2. The header counts the run's images, so a partial page still names its edition.
+  const total = planned.length;
+  const writePage = (reviews) => writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, total, reviews }));
+  writePage([]);
+
   const reviews = [];
   for (const one of planned) {
     const answer = await ollama.chat({
@@ -654,9 +661,8 @@ export async function reviewEdition(options = {}) {
       );
     }
     reviews.push({ ...one, review });
+    writePage(reviews);
   }
-
-  writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, reviews }));
 
   return { code: 0, lines: [...pre, ...reviewReport({ stamp, model, reviews })], file: criticPath(root, stamp), images: reviews.length };
 }
