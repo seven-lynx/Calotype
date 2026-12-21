@@ -52,11 +52,12 @@ the letter A built from two mirrored wedges,flat geometric logo mark,black ink,s
 calotype plan --template logo --vars logo      # the price: rows, seeds, minutes
 calotype run --template logo --vars logo --limit 1   # one row before the whole grid is spent
 calotype run --template logo --vars logo
-calotype critic --run STAMP                    # the model reads each frame back
+calotype critic --run STAMP --logo             # the logo checklist, one sentence per item
 calotype verify --run STAMP                    # the bytes against the record
 ```
 
 The seeds are derived from template, row and profile, so re-running the grid re-asks the same four
-questions, and editing a row is how a concept is re-sketched. `critic` answers the picture questions -
-is the look flat or photographic, is the text the text - and `verify` answers the bytes: size, one
-shape of frame, nothing blank. A concept earns colour only after it survives all four on screen.
+questions, and editing a row is how a concept is re-sketched. `critic --logo` answers the picture
+questions the checklist in `src/logo.js` names - is the look flat or photographic, is the text the text -
+and `verify` answers the bytes: size, one shape of frame, nothing blank. A concept earns colour only
+after it survives all four on screen.

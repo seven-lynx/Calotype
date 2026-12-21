@@ -56,6 +56,7 @@ import { EnvironmentError, PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { readEvents } from './journal.js';
 import { NAME_PATTERN } from './naming.js';
+import { LOGO_GATE, LOGO_SCORE, logoReviewInstruction } from './logo.js';
 import { OllamaError, createOllama } from './ollama.js';
 import {
   CRITIC_MD,
@@ -458,6 +459,20 @@ const REVIEW_INSTRUCTION =
   'Answer in at most four sentences, with no preamble and no heading.';
 
 /**
+ * The headline lines `critic --logo` prints above its report: the gate items first, then the score
+ * items, each named by its `id` and its judge - the same rows `src/logo.js` holds and the page's
+ * reviews answer. They print above the `read` lines so a person meets the rubric and the answers in
+ * one screen, which is the whole reason the checklist is data: the report and the prompt read the
+ * same table.
+ */
+function checklistHeadlines() {
+  const lines = [];
+  for (const item of LOGO_GATE) lines.push(`gate  ${item.judge} ${item.id}: ${item.says}`);
+  for (const item of LOGO_SCORE) lines.push(`score ${item.judge} ${item.id}: ${item.says}`);
+  return lines;
+}
+
+/**
  * The two settings a review cannot be made up without, each refused by the key that sets it. `config.js`
  * fills both, so this fires on a `calotype.json` that emptied one - and a verb about to send an image to a
  * model should name the line to edit rather than send `/api/chat` an empty model name.
@@ -575,7 +590,7 @@ function reviewReport({ stamp, model, reviews }) {
  * claiming a review happened.
  */
 export async function reviewEdition(options = {}) {
-  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '' } = options;
+  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '', logo = false } = options;
 
   const stamp = chooseStamp(root, run, 'there is nothing to review yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
@@ -584,6 +599,10 @@ export async function reviewEdition(options = {}) {
 
   const lines = [];
   for (const warning of state.warnings) lines.push(`warn  ${warning.message}`);
+  // The checklist rides at the head of the report: the gate is what the images were read against,
+  // and a page of reviews under a rubric nobody printed is a grade without its key.
+  const pre = logo ? checklistHeadlines() : [];
+  lines.push(...pre);
   if (done.length === 0) {
     const where = `${RUNS_DIR}/${stamp}/`;
     lines.push(`${'skip'.padEnd(LEVEL_WIDTH)}${where}  no step is done, so there is no image to review`);
@@ -601,13 +620,14 @@ export async function reviewEdition(options = {}) {
   // Built the way `expand` builds it and left on the client's slow default deadline: reading a 1024 px image
   // is a generation, and a probe's timeout would fail every honest answer.
   const ollama = createOllama({ baseUrl: url, fetch });
+  const instruction = logo ? logoReviewInstruction() : REVIEW_INSTRUCTION;
 
   const reviews = [];
   for (const one of planned) {
     const answer = await ollama.chat({
       model,
       messages: [
-        { role: 'system', content: REVIEW_INSTRUCTION },
+        { role: 'system', content: instruction },
         // Ollama's own vision field, so nothing here translates a message for it.
         { role: 'user', content: one.prompt, images: [readFileSync(one.image).toString('base64')] },
       ],
@@ -626,5 +646,5 @@ export async function reviewEdition(options = {}) {
 
   writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, reviews }));
 
-  return { code: 0, lines: reviewReport({ stamp, model, reviews }), file: criticPath(root, stamp), images: reviews.length };
+  return { code: 0, lines: [...pre, ...reviewReport({ stamp, model, reviews })], file: criticPath(root, stamp), images: reviews.length };
 }

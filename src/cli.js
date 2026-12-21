@@ -47,6 +47,7 @@ usage
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
   calotype critic [--run STAMP]       the images the log calls done, read back by the vision model
                                       (default: the newest run in runs/)
+        [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
         [--limit N]                   a prefix of the edition - one row before the whole grid
@@ -190,6 +191,7 @@ export async function main(
         config: readConfig(root),
         fetch: deps.fetch ?? globalThis.fetch,
         run: typeof opts.run === 'string' ? opts.run : '',
+        logo: opts.logo === true,
       });
       printLines(streams.out, result.lines);
       return result.code;

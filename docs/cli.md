@@ -135,7 +135,7 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
 ## calotype critic
 
 ```powershell
-calotype critic [--run STAMP]
+calotype critic [--run STAMP] [--logo]
 ```
 
 The images a run's log calls done, read back by the model `ollama.visionModel` names - `qwen3-vl:8b` by
@@ -159,8 +159,15 @@ what the frame holds, name what the prompt asked for and is missing, and describ
 the picture instead of what to leave out. It is a reading and not a check - the review refuses nothing
 and changes no status, and `calotype verify` is still the verb that compares bytes.
 
+With `--logo` the review is asked against the logo checklist instead: `src/logo.js` holds the gate items
+and the score items, each named by its judge, and the report prints the rows above the reviews, so the
+answers read under the rubric that produced them. The checklist is one source - the verb prints it, the
+prompt is built from it, and `docs/prompts.md` points at it rather than recopying it.
+
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`, the
   same choice `status`, `run.csv`, `export` and `verify` make.
+- `--logo` - ask each image the logo checklist instead of the prompt match: the `critic` items of
+  `src/logo.js`, one sentence each, built into the system message by `logoReviewInstruction`.
 - Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all) or 3 (no `runs/`, a stamp
   that is not there, a `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step
   whose image or sidecar is missing, a sidecar that records no prompt).

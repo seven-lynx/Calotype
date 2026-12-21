@@ -129,7 +129,9 @@ The rest of the strategy fits on this page:
   dark. The seed is derived from template, row and profile, so the same row is the same concept in
   next week's re-run and a changed row is a new one - editing the grid is sketching.
 
-[docs/logo-example.md](logo-example.md) is this recipe as a copyable template and grid.
+[docs/logo-example.md](logo-example.md) is this recipe as a copyable template and grid. The questions the
+edition is read back against live in one place: `src/logo.js` holds the gate and score checklist, and
+`calotype critic --logo` builds its review prompt from those rows rather than from a second copy.
 
 ## Where this comes from
 

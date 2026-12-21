@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Added
+
+- grade logo concepts from one checklist instead of prose, because the research split the judgement into gate and score and nothing in the tree held either: `src/logo.js` carries the six gate items and eight score items as named rows with their cheapest judge (`png`, `critic` or `human`), implements the png checks `verify` has not got - single-ink by colour bucket so anti-aliased edges still read flat, and the canvas-edge padding check - and `calotype critic --logo` builds its system message from the `critic` rows and prints the checklist before the first image is sent, so the reviews read under the rubric that produced them (`test/logo.test.js`: 9 pass - the photographic fixture fails single-ink at 50 colour buckets where a flat inset mark passes at 2, and a frame inked to the canvas edge fails the padding check by its own finding).
+
 ### Docs
 
 - write the logo recipe into `docs/prompts.md` and land `docs/logo-example.md` beside it with the template and grid inline, because FLUX is photographic by default and a flat mark has to be asked for as one: medium first, one idea per row, black ink before colour, the reversed row last, and the grid as the concept axes.

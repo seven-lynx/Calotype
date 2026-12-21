@@ -51,7 +51,7 @@ export function parseArgs(argv, booleans = new Set()) {
 }
 
 /** The flags that never take a value. Every one of them is documented in `USAGE`. */
-export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json']);
+export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'logo']);
 
 /**
  * The flags each verb reads. A verb that is not listed reads nothing but the global `help` and
@@ -69,11 +69,12 @@ export const VERB_FLAGS = {
   // `prompts/<template>--<vars>.md` is not the place the person wants it. No `--limit` and no
   // `--count`: a count is how many images a row renders, and this verb writes one sentence per row.
   expand: { booleans: [], values: ['template', 'vars', 'out'] },
-  // `critic` asks the sidecar's vision model to read back the images a run's log calls done, so the one
-  // flag it reads is which run - the same stamp `verify` takes and for the same reason. No `--out`: the
-  // review belongs beside the log it reads, because a review in the operator's own directory is a file
-  // nothing beside the run will ever open again.
-  critic: { booleans: [], values: ['run'] },
+  // `critic` asks the sidecar's vision model to read back the images a run's log calls done, so the flags
+  // it reads are which run - the same stamp `verify` takes and for the same reason - and `--logo`, which
+  // swaps the review instruction for the checklist `src/logo.js` carries: the same pictures, the questions
+  // a logo has to answer. No `--out`: the review belongs beside the log it reads, because a review in the
+  // operator's own directory is a file nothing beside the run will ever open again.
+  critic: { booleans: ['logo'], values: ['run'] },
   // A document and a table are two renderings of one report, so `--json` is a boolean beside them
   // and not a third verb; `--run` names one run out of the ones in `runs/`.
   status: { booleans: ['json'], values: ['run'] },
