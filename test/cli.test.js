@@ -3,6 +3,8 @@
 // `main` itself, with a captured stream, so the contract is checked rather than described.
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { BOOLEANS, main, parseArgs, VERSION } from '../src/cli.js';
@@ -110,4 +112,24 @@ test('a broken calotype.json is a plan error at the CLI boundary', async (t) => 
   const { streams, err } = capture();
   assert.equal(await main(['doctor'], streams, root), 3);
   assert.match(err.join('\n'), /FAIL\s+calotype\.json is not JSON/);
+});
+
+test('run --dry-run crosses the dispatcher whole: the preflight prints and runs/ stays absent', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  // The project `init` writes, the same one `test/run.test.js` renders against: a run prices an
+  // edition, and the edition needs its graph, which the doctor fixture alone does not carry.
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const engine = fakeEngine();
+  const { streams, out } = capture();
+
+  assert.equal(await main(['run', '--dry-run'], streams, root, { engine, fetch: noFetch }), 0);
+  const text = out.join('\n');
+  assert.match(text, /^stamp {3}\d{4}-\d{2}-\d{2}T.*not written$/m);
+  assert.match(text, /^writes {2}nothing - this stopped before the first image$/m);
+  // The one read the verb makes is the one a real run makes before its first image, and nothing else:
+  // no submit, and the `runs/` directory `run` mkdirs before it writes a manifest never appears.
+  assert.equal(engine.calls.stats, 1);
+  assert.equal(engine.calls.submit, 0);
+  assert.equal(existsSync(path.join(root, 'runs')), false);
 });

@@ -96,7 +96,7 @@ export const VERB_FLAGS = {
   // costs the images it rendered and not the night. `--skip` takes ordinals - a comma list, because
   // `parseArgs` keeps the last writing of a repeated flag - and records them as a decision the fold
   // reads back; `resume` declares none, because a skip is a decision and not a second run's choice.
-  run: { booleans: [], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
+  run: { booleans: ['dry-run'], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
   // `resume` finishes the edition a run's own manifest names, so the one flag it reads is which run:
   // `--template`, `--vars` and `--limit` do not appear here, because a resume that re-chose the
   // edition would be a second run under the first run's stamp (D2).
