@@ -57,10 +57,10 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `runs/<stamp> cannot be created` | the directory cannot be written: permissions, a read-only drive, no space | fix the path or the drive |
 | `runs/<stamp>/images/0002__...png cannot be read: EACCES: permission denied` | the file is there and the machine will not hand it over, so `verify` reports the machine rather than a bad image | fix the permission or the drive, then run it again |
 | `not a verb: runn` | the first word is not a verb | `calotype help` |
-| `ollama unreachable at http://127.0.0.1:11434/api/chat: fetch failed` | Ollama is not running, and `expand` and `critic` are the verbs that need it - `doctor --live` only probes it | start Ollama, then `ollama pull` the model the verb names (see `install.md`) |
-| `ollama answered 500 at /api/chat` | the sidecar is up and refused; the body usually says `model not found` | `ollama pull` the model `ollama.textModel` or `ollama.visionModel` names, or point the key at one you have |
+| `ollama unreachable at http://127.0.0.1:11434/api/chat: fetch failed` | Ollama is not running, and `expand` and `critic` are the verbs that need it - `doctor --live` only probes it; a critic run that fails mid-review keeps the sections already answered in `runs/<stamp>/critic.md` | start Ollama, then `ollama pull` the model the verb names (see `install.md`), then rerun the verb |
+| `ollama answered 500 at /api/chat` | the sidecar is up and refused; the body usually says `model not found`, and a critic run that fails mid-review keeps the sections already answered in `runs/<stamp>/critic.md` | `ollama pull` the model `ollama.textModel` or `ollama.visionModel` names, or point the key at one you have, then rerun the verb - the page is rewritten from the first image |
 | `ollama answered the row at vars/example.csv:2 (oak desk) with an empty sentence` | the model answered with whitespace, and a heading with nothing under it is not a prompt | run it again, or name a larger `ollama.textModel` |
-| `ollama answered the image at runs/<stamp>/images/0002__...png with an empty review` | the model answered with whitespace, and a heading with nothing under it is not a review | run it again, or pull the vision model: `ollama pull qwen3-vl:8b` |
+| `ollama answered the image at runs/<stamp>/images/0002__...png with an empty review` | the model answered with whitespace, and a heading with nothing under it is not a review; sections already answered stay in `runs/<stamp>/critic.md` | run it again, or pull the vision model: `ollama pull qwen3-vl:8b` |
 
 ## exit 1 - a check found something
 

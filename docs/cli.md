@@ -149,8 +149,8 @@ calotype critic [--run STAMP] [--logo]
 ```
 
 The images a run's log calls done, read back by the model `ollama.visionModel` names - `qwen3-vl:8b` by
-default - each shown the sentence its own sidecar recorded. One vision call per image, and then one
-page:
+default - each shown the sentence its own sidecar recorded. One vision call per image, with the page
+written as the answers arrive:
 
 ```
 critic  runs/2026-12-02T14-31-08-123Z/ at qwen3-vl:8b - 2 images
@@ -162,7 +162,10 @@ wrote   runs/2026-12-02T14-31-08-123Z/critic.md
 The page is `# runs/<stamp>/ at qwen3-vl:8b - 2 images`, then one `## <step> <row>` heading per image,
 the sentence the image was rendered from quoted under the heading, and the review under the quote. It is
 a draft to read beside the pictures: the heading and the quote are the record's, the review is the
-model's, and the prompt it argues with is the one in the sidecar.
+model's, and the prompt it argues with is the one in the sidecar. The header lands before the first
+call and the page is rewritten after every answer, so a failure at exit 2 keeps the sections already
+answered on disk; the header counts the run's images, and a rerun replaces the page from the first
+image.
 
 The instruction the model is given is `prompts.md` in five sentences, read from the other side: describe
 what the frame holds, name what the prompt asked for and is missing, and describe a fault as what is in
@@ -178,9 +181,10 @@ prompt is built from it, and `docs/prompts.md` points at it rather than recopyin
   same choice `status`, `run.csv`, `export` and `verify` make.
 - `--logo` - ask each image the logo checklist instead of the prompt match: the `critic` items of
   `src/logo.js`, one sentence each, built into the system message by `logoReviewInstruction`.
-- Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all) or 3 (no `runs/`, a stamp
-  that is not there, a `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step
-  whose image or sidecar is missing, a sidecar that records no prompt).
+- Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all - a failure mid-review
+  leaves the sections already answered in `critic.md`) or 3 (no `runs/`, a stamp that is not there, a
+  `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step whose image or sidecar
+  is missing, a sidecar that records no prompt).
 - A run with no step done prints `skip` and exits 0, and writes no page: there is no image to read, and
   a page with no section is a file claiming a review happened.
 - Writes `runs/<stamp>/critic.md` and nothing else. It opens no run and appends no event, so the log
