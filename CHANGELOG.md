@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- write the logo recipe into `docs/prompts.md` and land `docs/logo-example.md` beside it with the template and grid inline, because FLUX is photographic by default and a flat mark has to be asked for as one: medium first, one idea per row, black ink before colour, the reversed row last, and the grid as the concept axes.
 - add community templates: issue templates (bug report and feature request), SECURITY.md, CONTRIBUTING.md and CODE_OF_CONDUCT.md.
 
 ### Changed
