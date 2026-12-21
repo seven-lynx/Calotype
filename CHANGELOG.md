@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- add docs/user-guide.md, the full human guide - concepts, every verb and flag, formats, workflows, limits and a proof appendix - and link it from the README docs table.
 - add community templates: issue templates (bug report and feature request), SECURITY.md, CONTRIBUTING.md and CODE_OF_CONDUCT.md.
 
 ### Changed
