@@ -805,3 +805,106 @@ test('an engine that finishes an edition started on another one is named, and th
   // and rewriting the record would hide that the edition has two of them (D8).
   assert.equal(JSON.parse(readFileSync(runJsonPath(root, stamp), 'utf8')).engine.version, '0.3.60');
 });
+
+// #6: the `license.ack` the fold already reads needs a writer, and the writer is the verb that got
+// past `plan`'s refusal on the strength of the flag. The CLI half lands with the flag in step 03;
+// these drive `run()` and `resume()` across the same seams the dispatcher hands them.
+
+/** The init project's own profile, re-licensed: `license` is no render key, so the hash holds. */
+function nonCommercial(root) {
+  const file = 'profiles/klein-4b-fp8.json';
+  write(root, {
+    [file]: `${JSON.stringify({ ...JSON.parse(read(root, file)), license: 'non-commercial' }, null, 2)}\n`,
+  });
+}
+
+test('a non-commercial run is refused before the engine is asked and no directory exists', async (t) => {
+  const root = await project(t);
+  nonCommercial(root);
+  const first = await render(root, ['run'], { engine: scriptedEngine() });
+  assert.equal(first.code, 3);
+  assert.match(first.err.join('\n'), /license "non-commercial" is not licensed for commercial output/);
+  assert.equal(existsSync(runsDir(root)), false, 'a refusal leaves no run directory');
+  assert.equal(first.engine.calls.stats, 0, 'the refusal is before the card is asked');
+});
+
+test('the flag runs the edition, and the ack is the first line of the log', async (t) => {
+  const root = await project(t);
+  nonCommercial(root);
+  const { code } = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
+  assert.equal(code, 0);
+
+  const stamp = onlyStamp(root);
+  const log = readEvents(eventsPath(root, stamp));
+  assert.equal(log.events[0].type, 'license.ack');
+  assert.equal(log.events[0].license, 'non-commercial');
+  assert.equal(log.events[1].type, 'run.start');
+  // The fold half the issue said was already tested: the event this verb wrote is the one `state.js`
+  // turns back into the acknowledgement, so a resume reads the record and not a wish.
+  const state = fold(log.events, emptyState(log.warnings));
+  assert.equal(state.run.licenseAck, 'non-commercial');
+});
+
+test('a resume of an acked run needs no flag, because the log holds the acceptance', async (t) => {
+  const root = await project(t);
+  nonCommercial(root);
+  await run({
+    root,
+    engine: scriptedEngine({ die: (step) => step === 2 }),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  }).catch(() => {
+    // The kill exits 2 through the engine seam; the first image and the ack are already on disk.
+  });
+  const stamp = onlyStamp(root);
+
+  const resumed = await render(root, ['resume'], { engine: scriptedEngine() });
+  assert.equal(resumed.code, 0);
+  const shots = readdirSync(path.join(imagesDir(root, stamp))).filter((name) => name.endsWith('.png'));
+  assert.equal(shots.length, 2, 'the edition finished without a second acceptance');
+});
+
+test('a licence that moved under a finished run is refused until the resume records it', async (t) => {
+  const root = await project(t);
+  await render(root, ['run', '--limit', '1'], { engine: scriptedEngine() });
+  const stamp = onlyStamp(root);
+  nonCommercial(root);
+
+  // The licence is not a render key, so no hash moved and `checkEdition` stays silent - the refusal
+  // belongs to the fold, and the fold holds no ack for a licence the run never had to answer.
+  const cold = await render(root, ['resume'], { engine: scriptedEngine() });
+  assert.equal(cold.code, 3);
+  assert.equal(readEvents(eventsPath(root, stamp)).events.some((event) => event.type === 'license.ack'), false);
+
+  const accepted = await resume({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
+  assert.equal(accepted.code, 0);
+  const types = readEvents(eventsPath(root, stamp)).events.map((event) => event.type);
+  assert.ok(types.indexOf('license.ack') < types.indexOf('run.resume'), 'the ack precedes the resume it authorises');
+});
+
+test('the flag on a permitted licence records no acceptance, because there were no terms to read', async (t) => {
+  const root = await project(t);
+  const { code } = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
+  assert.equal(code, 0);
+  const types = readEvents(eventsPath(root, onlyStamp(root))).events.map((event) => event.type);
+  assert.equal(types.includes('license.ack'), false);
+});
