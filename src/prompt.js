@@ -6,14 +6,18 @@
 // can do - a quality tag, a vague adjective - and a style opened by an artist's name where the style
 // belongs.
 //
-// Every finding is a warning. A lint that failed a plan would be this file claiming to know what a
-// good picture is, and a plan is a price: it says what an edition costs, not whether it is worth it.
-// What a lint can do is name the line a person has to go and edit, which is why it is given the
-// body's first line rather than guessing at it.
+// Every finding is a warning unless the template's frontmatter acknowledges it: an accepted finding
+// keeps its place and prints as `accepted`, so the record shows a decision rather than an oversight.
+// A lint that failed a plan would be this file claiming to know what a good picture is, and a plan
+// is a price: it says what an edition costs, not whether it is worth it. What a lint can do is name
+// the line a person has to go and edit, which is why it is given the body's first line rather than
+// guessing at it.
 //
 // Nothing here opens a file, reads a clock or asks an engine: the body `template.js` already parsed
 // and the word range `plan.js` already resolved go in, findings come out. That is what lets the
 // suite lint the template `init` writes with no project on disk.
+
+import { PlanError } from './errors.js';
 
 /**
  * Named by its absence. The word boundary either side is what keeps `know`, `north` and `notable`
@@ -41,6 +45,9 @@ const LONG = 80;
 
 /** Past this word, the text to render arrives after the model has decided what the picture is. */
 const LATE_TEXT = 12;
+
+/** Every code `lintPrompt` can emit, and the vocabulary a template's `lint:` key accepts. */
+export const LINT_CODES = ['negative', 'quality-tag', 'vague', 'filler', 'length', 'text-order', 'text-shaped'];
 
 /**
  * Longer than this, a single quoted word is where a small checkpoint starts dropping letters:
@@ -92,10 +99,63 @@ export function quotedRuns(body, { bodyLine = 1 } = {}) {
 /**
  * The findings as the lines a verb prints. `plan` and `run` both come through here so that the
  * `warn  file:line: ` prefix has one implementation: two verbs printing the same finding differently
- * would be two opinions about one template, and the operator would have to pick one.
+ * would be two opinions about one template, and the operator would have to pick one. An accepted
+ * finding prints as `accepted  ` and keeps its place, so the record shows the choice.
  */
 export function warningLines(findings) {
-  return (findings ?? []).map((finding) => `warn  ${finding.where}:${finding.line}: ${finding.message}`);
+  return (findings ?? []).map((finding) => {
+    const level = finding.level === 'accepted' ? 'accepted' : 'warn';
+    return `${level}  ${finding.where}:${finding.line}: ${finding.message}`;
+  });
+}
+
+/**
+ * The template's `lint:` frontmatter value: a comma-separated list of finding codes to accept, or
+ * `length=<N>` to widen the long band to N words. The flat frontmatter parser leaves the value a
+ * string, so the grammar lives here beside the codes it names, and a typo is a plan error rather
+ * than an acknowledgment that silently did nothing.
+ */
+export function parseLintMeta(value, { where = 'template' } = {}) {
+  const settings = { accept: [], long: LONG };
+  if (value === undefined || value === null) return settings;
+  const text = String(value).trim();
+  if (text === '') return settings;
+  for (const raw of text.split(',')) {
+    const entry = raw.trim();
+    if (entry === '') {
+      throw new PlanError(
+        `${where}: lint has an empty entry - give comma-separated finding codes, or length=<N> to widen the long band`,
+      );
+    }
+    const eq = entry.indexOf('=');
+    if (eq === -1) {
+      if (!LINT_CODES.includes(entry)) {
+        throw new PlanError(
+          `${where}: lint ${JSON.stringify(entry)} is not a finding code - one of ${LINT_CODES.join(', ')}, or length=<N> to widen the long band`,
+        );
+      }
+      if (!settings.accept.includes(entry)) settings.accept.push(entry);
+      continue;
+    }
+    const key = entry.slice(0, eq).trim();
+    const arg = entry.slice(eq + 1).trim();
+    if (key !== 'length') {
+      throw new PlanError(
+        `${where}: lint ${JSON.stringify(entry)} - only length=<N> takes a value, and a bare code accepts that finding`,
+      );
+    }
+    if (!/^\d+$/.test(arg)) {
+      throw new PlanError(`${where}: lint length=${JSON.stringify(arg)} is not a whole number of words`);
+    }
+    const wide = Number(arg);
+    if (!Number.isSafeInteger(wide) || wide <= LONG) {
+      throw new PlanError(
+        `${where}: lint length=${arg} does not widen the ${LONG}-word long band - give a whole number above ${LONG}`,
+      );
+    }
+    settings.long = wide;
+  }
+  return settings;
 }
 
 /**
@@ -103,10 +163,14 @@ export function warningLines(findings) {
  *
  * `words` is the filled prompts' narrowest and widest row, and it is optional: a caller linting a
  * body with no grid in hand gets every rule but the length one. A rule that matches nothing adds
- * nothing - there is no `ok` finding, because a check that decided nothing is never a pass.
+ * nothing - there is no `ok` finding, because a check that decided nothing is never a pass. `accept`
+ * names codes the template acknowledged, whose findings keep their place with `level: 'accepted'`,
+ * and `long` is the widened long band `parseLintMeta` read.
  */
-export function lintPrompt(body, { where = 'template', bodyLine = 1, words = null } = {}) {
+export function lintPrompt(body, { where = 'template', bodyLine = 1, words = null, accept = [], long = LONG } = {}) {
   const text = String(body ?? '');
+  const accepted = new Set(accept);
+  const longBand = Number.isFinite(long) && long > LONG ? long : LONG;
   const runs = quotedRuns(text, { bodyLine });
   const quotations = runs.map((run) => ({ from: run.at, to: run.at + run.quoted.length }));
   const findings = [];
@@ -166,11 +230,11 @@ export function lintPrompt(body, { where = 'template', bodyLine = 1, words = nul
       `prompts run ${rangeOf({ min, max })} words, under the ${SHORT} a short prompt needs - ` +
         'FLUX is left to invent the subject',
     );
-  } else if (min !== null && max !== null && min > LONG) {
+  } else if (min !== null && max !== null && min > longBand) {
     finding(
       'length',
       0,
-      `prompts run ${rangeOf({ min, max })} words, past the ${LONG} a long prompt needs - ` +
+      `prompts run ${rangeOf({ min, max })} words, past the ${longBand} a long prompt needs - ` +
         'every clause should name something the frame shows',
     );
   }
@@ -201,5 +265,8 @@ export function lintPrompt(body, { where = 'template', bodyLine = 1, words = nul
   }
 
   findings.sort((a, b) => a.line - b.line || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+  for (const item of findings) {
+    if (accepted.has(item.code)) item.level = 'accepted';
+  }
   return findings;
 }
