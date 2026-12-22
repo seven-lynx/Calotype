@@ -16,6 +16,10 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--live is a flag of doctor, not of eject` | every verb reads only the flags it declares, so a flag of another verb is refused by name | move the flag to that verb |
 | `calotype.json is not JSON` | the project file has to be one JSON object, and `doctor` reads it before anything else | fix the file, or delete it and run `calotype init` |
 | `no profile "heavy" (have: klein-4b-fp8)` | the name is the file's stem, and `profiles/heavy.json` is not there | create the profile, or name one of the ones listed |
+| `profile klein-4b-fp8: names no graph - add "graph": "flux2"` | a profile has to name the graph file `run` fills, and `graph` reads the same pointer | add `"graph": "<family>"` to the profile |
+| `no graph "flux9" (have: flux2)` | the profile's `graph` names a file `graphs/` does not hold | name a graph in the list, or create `graphs/<name>.json` |
+| `graphs/flux2.json is not JSON: ...` | the graph file is not one JSON object, so `graph` and `run` cannot read the node chain | fix the JSON, or restore the shipped graph with `calotype init --force` |
+| `graphs/flux2.json: requires FluxGuidance, and no node in this graph is a FluxGuidance` | the graph claims a class_type its nodes do not carry, so the family cannot render without it | restore the node, or remove the claim from `requires` |
 | `profile klein-4b-fp8: needs model` | a profile without `model`, `width`, `height`, `steps` and `license` cannot describe a render | add the key; `init` writes a complete one |
 | `unknown license "mit"` | four licenses are known, and each says whether commercial output is allowed | one of apache-2.0, openrail++-m, kommunity-1.0, non-commercial |
 | `not licensed for commercial output` | a profile whose license the table does not allow is refused before a price prints or an image exists, not warned about | read the terms, then pass `--accept-license` - `plan` prices it, `run` records the acceptance in the log as `license.ack`, and a resume of that run needs no flag |

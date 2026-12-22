@@ -54,6 +54,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- answer the graph verb's exit-3 refusals in `docs/troubleshooting.md` and name it in `docs/user-guide.md`'s command reference, because `calotype graph` had a `docs/cli.md` section but no failure rows for a profile with no graph or a graph that is not JSON (#7): four rows under exit 3 name the profile pointer, the missing file, a parse failure and a `requires` claim the nodes do not carry, the user guide describes the printed tables, and `test/docs.test.js` pins the section and the failure rows (1 new test - 49 pass in that file).
 - name the critic's visible-text sentence on its page and in the prompt guide, because `docs/cli.md` still described a five-sentence instruction and `docs/prompts.md` gave text advice without saying the critic reads it back (#22): the critic section says six sentences and quotes the comparison, the Text to render section names the check, and `test/docs.test.js` adds one test pinning the page wording.
 - answer the `export --out` refusal inside `runs/` on `docs/cli.md` and under exit 3 in `docs/troubleshooting.md`, quoting the sentence the verb prints and naming a directory outside `runs/`, and pin both the section and the exit-3 row in `test/docs.test.js` (#3).
 - answer the grid selector's refusals under exit 3 in `docs/troubleshooting.md`, describe `--select` and `--from` in `docs/user-guide.md` and `docs/guide.md`, and pin the `--from`-from-the-top-of-the-grid interaction for `plan`, `expand` and `run` in `test/docs.test.js` (#9).
