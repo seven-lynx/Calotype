@@ -238,6 +238,47 @@ test('a run with no say answers with the lines it always did, and no step line a
   assert.match(result.lines.join('\n'), /^status\s+done$/m);
 });
 
+test('a repeated template and vars pair renders one stamp, one journal and sidecars naming each pair', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'templates/lockup.md':
+      '---\nprofile: klein-4b-fp8\nnegative: text, logo\n---\n{{product}} lockup on {{surface}}\n',
+  });
+  const result = await render(root, [
+    'run',
+    '--template', 'smoke', '--vars', 'example',
+    '--template', 'lockup', '--vars', 'example',
+  ]);
+  assert.equal(result.code, 0, result.out.join('\n') + result.err.join('\n'));
+  assert.equal(result.engine.calls.submits.length, 4, 'two pairs over two rows render four steps');
+
+  const stamp = onlyStamp(root);
+  const { manifest, state } = manifestAndState(root, stamp);
+  assert.deepEqual(manifest.counts, { planned: 4, done: 4, failed: 0, skipped: 0 });
+  assert.equal(state.counts.planned, 4);
+  assert.equal(manifest.template.file, 'templates/smoke.md');
+  assert.equal(manifest.vars.steps, 4);
+  assert.equal(manifest.editions.length, 2);
+  assert.equal(manifest.editions[0].template.file, 'templates/smoke.md');
+  assert.equal(manifest.editions[1].template.file, 'templates/lockup.md');
+  assert.notEqual(manifest.editions[0].template.sha256, manifest.editions[1].template.sha256);
+  assert.equal(manifest.editions[0].vars.steps, 2);
+  assert.equal(manifest.editions[1].vars.steps, 2);
+  assert.equal(manifest.editions[0].vars.sha256, manifest.editions[1].vars.sha256);
+
+  const dir = imagesDir(root, stamp);
+  const sidecars = shots(root, stamp).sidecars.map((name) =>
+    JSON.parse(readFileSync(path.join(dir, name), 'utf8')),
+  );
+  assert.equal(sidecars.length, 4);
+  const byStep = [...sidecars].sort((left, right) => left.step - right.step);
+  assert.equal(byStep[0].template.file, 'templates/smoke.md');
+  assert.equal(byStep[0].negative, 'text, watermark, logo, extra fingers');
+  assert.equal(byStep[2].template.file, 'templates/lockup.md');
+  assert.equal(byStep[2].negative, 'text, logo');
+  assert.equal(byStep[2].template.sha256, manifest.editions[1].template.sha256);
+});
+
 test('the sidecar beside an image is the record of that image, and its sha256 is the bytes on disk', async (t) => {
   const root = await project(t);
   await render(root, ['run', '--limit', '1']);

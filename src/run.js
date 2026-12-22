@@ -161,11 +161,11 @@ function inertWarnings(loaded, profile, graphWhere) {
  * left out on purpose, so `graph()` names it - `has no negative, and the graph reads it at
  * negative.text` is a better sentence than one this file would have to write a second time.
  */
-function valuesFor({ loaded, step, edition, profile }) {
+function valuesFor({ loaded, step, profile }) {
   const pool = {
     ...profile,
     prompt: step.prompt,
-    negative: String(edition.template.meta?.negative ?? ''),
+    negative: String(step.negative ?? ''),
     seed: step.seed,
   };
   const values = {};
@@ -279,6 +279,8 @@ async function renderStep(context, step) {
       bytes: view.bytes,
       record: {
         ...context.shared,
+        template: context.templates[step.edition] ?? context.shared.template,
+        negative: String(step.negative ?? ''),
         name: step.rowName,
         step: step.step,
         seed: step.seed,
@@ -333,11 +335,14 @@ function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, en
     waitMs,
     graphWhere: manifest.graph.file,
     baseUrl: String(engine.baseUrl ?? manifest.engine?.url ?? ''),
-    // What every sidecar of the edition says about the edition: the four files a render read, minus
-    // the one per step.
+    // The template descriptor of each pair in the edition, in the order the manifest recorded them:
+    // a sidecar names the pair that drew its own step rather than the first pair of the edition.
+    templates: (Array.isArray(manifest.editions) ? manifest.editions : [{ template: manifest.template }]).map(
+      (entry) => entry.template,
+    ),
+    // What every sidecar of the edition says about the edition: the files a render read, minus the
+    // ones that belong to one step's own template pair.
     shared: {
-      negative: String(edition.template.meta?.negative ?? ''),
-      template: manifest.template,
       profile: profile.name,
       profileHash: profile.hash,
       graph: manifest.graph,
@@ -411,8 +416,10 @@ export async function run(options = {}) {
   const loaded = graphFor(root, profile);
   const graphWhere = `${GRAPHS_DIR}/${loaded.family}.json`;
   const hashes = {
-    template: sha256(readFileSync(edition.template.file)),
-    vars: sha256(readFileSync(edition.grid.file)),
+    editions: edition.editions.map((pair) => ({
+      template: sha256(readFileSync(pair.template.file)),
+      vars: sha256(readFileSync(pair.grid.file)),
+    })),
     // The file's own bytes, not the parsed object: a graph whose node values changed is a different
     // render input, and this is the number `resume` compares to know it is not the same edition.
     graph: sha256(readFileSync(loaded.file, 'utf8')),
@@ -493,22 +500,27 @@ export async function run(options = {}) {
     spoke = true;
   }
 
+  const pairEntries = edition.editions.map((pair, index) => ({
+    template: { file: pair.template.where, sha256: hashes.editions[index].template },
+    vars: {
+      file: pair.grid.where,
+      sha256: hashes.editions[index].vars,
+      steps: edition.steps.filter((step) => step.edition === index).length,
+      // The selector is part of the edition a resume re-plans: without it a selected run would
+      // disagree with the full grid's count and resume would refuse the edition it began.
+      select: String(select ?? '').trim(),
+      from: String(from ?? '').trim(),
+    },
+  }));
   const manifest = {
     version: RUN_JSON_VERSION,
     tool: TOOL,
     stamp,
     startedAt: localIso(clock.now()),
     endedAt: null,
-    template: { file: edition.template.where, sha256: hashes.template },
-    vars: {
-      file: edition.grid.where,
-      sha256: hashes.vars,
-      steps: total,
-      // The selector is part of the edition a resume re-plans: without it a selected run would
-      // disagree with the full grid's count and resume would refuse the edition it began.
-      select: String(select ?? '').trim(),
-      from: String(from ?? '').trim(),
-    },
+    template: pairEntries[0].template,
+    vars: { ...pairEntries[0].vars, steps: total },
+    editions: pairEntries,
     // The budget the operator gave, in whole minutes, or null when none was set: a reader of the
     // directory can tell a stopped edition was stopped on the clock without reconstructing the argv.
     maxMinutes: budget === null ? null : budget.minutes,

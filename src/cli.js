@@ -275,8 +275,8 @@ export async function main(
         // is reached, so the default lives here and not in `run`: a caller that hands in no `say` -
         // the suite asking for a report - still gets one array of lines at the end.
         say: deps.say ?? streams.out,
-        template: typeof opts.template === 'string' ? opts.template : '',
-        vars: typeof opts.vars === 'string' ? opts.vars : '',
+        template: opts.template ?? '',
+        vars: opts.vars ?? '',
         select: typeof opts.select === 'string' ? opts.select : '',
         from: typeof opts.from === 'string' ? opts.from : '',
         limit: typeof opts.limit === 'string' ? opts.limit : '',
