@@ -298,10 +298,11 @@ kill can leave a step the fold calls underway - never an image the log never men
   flag started needs no flag to finish: `resume` reads the acceptance back from the fold. A permitted
   licence with the flag records nothing - the event says terms were read, and here there were none.
 
-Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
-license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
-rewritten after the loop with the counts the fold reports, and with `endedAt` only for a run the log
-says ended. The output is the warnings - the same `warn` and `accepted` lint lines `plan` prints
+Two files land before the first image: `run.json` (the four inputs with their hashes, `maxMinutes` -
+the whole-minute budget `--max-minutes` named, or `null` - the profile's license and render hash, the
+engine's version, the weight files) and `events.jsonl`. `run.json` is rewritten after the loop with
+the counts the fold reports, and with `endedAt` only for a run the log says ended. The output is the
+warnings - the same `warn` and `accepted` lint lines `plan` prints
 (`prompts.md`) - then one `step` line per image as it lands - the step, `done`
 or `fail`, and the `ms` the event recorded for it - then a `stop` line if there was one, then the
 report `calotype status` prints.
@@ -314,20 +315,22 @@ report `calotype status` prints.
   `--select` the selection is intersected with that tail, and an empty intersection is exit 3.
 - `--limit N` - render a prefix of the edition. A whole number from 1 up; more than the edition holds
   warns and renders all of it.
-- `--max-minutes N` - stop at the first image boundary past the budget. Whole minutes from 1 up.
+- `--max-minutes N` - stop at the first image boundary past the budget. Whole minutes from 1 up,
+  recorded as `maxMinutes` in `run.json`.
 - `--skip N[,N]` - record those ordinals as steps you have decided against. The `step.skip` events are
   appended before the first image, so a step the log calls `skipped` is neither rendered by this run
   nor left for `calotype resume`: it is its own count in `counts` and its own word in the `status`
   step column. Whole ordinals from 1 up, inside the edition - a skip past it is exit 3 naming the
   count - and a list that leaves nothing to render is the same empty pass `--limit 0` refuses.
 - `--template`, `--vars` - the same choice `plan` makes, from the same files.
-- One SIGINT finishes the image in flight and pauses: the log ends on `run.pause`, the code is 0, and
-  `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A file named
-  `.pause` in the run's own directory does the same from outside the process, because a second process
-  cannot signal a running render on Windows: there is no `pause` verb, and the sentinel is the only
-  handle from outside. A stop that arrives while the last image renders is no stop at all: the edition
-  is rendered, so the log ends on `run.end`, no `stop` line is printed, and the code is what the counts
-  earned - there is nothing left for a `resume` to render.
+- One SIGINT finishes the image in flight and pauses: the log ends on `run.pause` with `reason` and
+  `after` (`signal`, `sentinel` or `budget`; a budget stop also carries the budget's `minutes`), the
+  code is 0, and `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A
+  file named `.pause` in the run's own directory does the same from outside the process, because a
+  second process cannot signal a running render on Windows: there is no `pause` verb, and the sentinel
+  is the only handle from outside. A stop that arrives while the last image renders is no stop at
+  all: the edition is rendered, so the log ends on `run.end`, no `stop` line is printed, and the code
+  is what the counts earned - there is nothing left for a `resume` to render.
 - Exits 0 (finished, or paused), 1 (a step failed and the edition has a hole), 2 (the engine is not
   there - it is asked before the directory is created, so a run that cannot happen leaves nothing
   behind), 3 (the plan is wrong), 4 (aborted, or out of budget: the log is whole and a `resume`
@@ -393,13 +396,21 @@ when the run ended over an edition it did not finish, which is the log a `run --
 `paused` outranks that ending, because a `resume` that is stopped continues a log a `--limit` already
 closed: the pause is the state the next `resume` answers, and `partial` there would name no verb.
 
+When the last stop is unanswered - the status is `paused` or `aborted` - the head carries a `stop`
+line naming why (`the 1-minute budget ran out after 2 steps`, `paused on SIGINT after 2 steps`,
+`paused on the .pause file in the run's directory after 2 steps`, or `aborted on SIGINT after 2
+steps`) and an `elapsed` line in minutes from the log's timestamps for the active segment. A stop a
+resume answered prints neither, because the status word already says the edition moved past it.
+
 A failed step also prints a `FAIL` line with the reason the engine recorded, and a damaged log prints
 `warn` lines: the final line torn by a kill is dropped with a warning, an earlier line that is not an
 event is named as an edit, and a `seq` that goes backwards is reported rather than guessed at. Every
 one of those still exits 0, because the report was made.
 
 - `--run STAMP` - which run. The default is the newest.
-- `--json` - the same report as a document with its own `version`, for a script rather than a reader.
+- `--json` - the same report as a document with its own `version`, carrying `stop` (the folded stop
+  object: `type`, `reason`, `after`, `minutes`, `ts` and `elapsedMs`, or `null`) and the same
+  `elapsedMs` at the top level, for a script rather than a reader.
 - Exits 0, or 3 for a stamp that does not exist (the refusal lists the ones that do), or 2 when
   `runs/` cannot be read.
 - Reads one file. No config, no engine, no clock, so `status` reports on a run and never on the

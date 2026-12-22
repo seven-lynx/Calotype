@@ -111,6 +111,7 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `stop  paused on the .pause file in the run's directory` | something outside the process asked for the same stop, from a host that cannot send it a signal | `calotype resume` renders the rest |
 | `stop  the 30-minute budget ran out after 4 of 6 images` | `--max-minutes` was read at an image boundary, and the log stayed whole | `calotype resume` renders the rest |
 | `stop  aborted on SIGINT after 4 of 6 images` | a second Ctrl-C means stop now - in `run` or in `resume` - and the log is whole all the same | `calotype resume` renders the rest |
+| `stop  the 1-minute budget ran out after 2 steps` beside `elapsed 1.0 min` | `calotype status` reads the stop's reason and budget minutes from the log's `run.pause` and the elapsed minutes from the timestamps of the segment that stopped; a resume that answers the stop prints neither | `calotype resume` renders the rest |
 
 The one stop this table cannot list is the one that prints no `stop` line at all, because it exits 0: a
 Ctrl-C that lands while the last image of a `run`, or the last remaining one of a `resume`, is
