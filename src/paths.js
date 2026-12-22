@@ -82,6 +82,19 @@ export function sidecarPath(root, stamp, name) {
   return path.join(imagesDir(root, stamp), `${name}.json`);
 }
 
+/**
+ * The matted copy of one image: RGBA, beside the original and never over it, so the hash a run
+ * recorded still describes the bytes it wrote.
+ */
+export function rgbaPath(root, stamp, name) {
+  return path.join(imagesDir(root, stamp), `${name}.rgba.png`);
+}
+
+/** The matte pass's record for one image, beside the sidecar whose pixels it keyed. */
+export function mattePath(root, stamp, name) {
+  return path.join(imagesDir(root, stamp), `${name}.matte.json`);
+}
+
 export function configPath(root = process.cwd()) {
   return path.join(root, CONFIG_FILE);
 }
