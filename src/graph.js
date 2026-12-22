@@ -37,6 +37,84 @@ function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isClassType(value) {
+  return typeof value === 'string' && value !== '';
+}
+
+/** A node link in API format: `[nodeId, outputSlot]`. */
+function isLink(value) {
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && Number.isSafeInteger(value[1]) && value[1] >= 0;
+}
+
+/**
+ * The optional `references` block: what a graph needs before `graph()` can chain reference images
+ * into its conditioning. It names the conditioning link a reference chain replaces (`target`), the
+ * class that loads one path (`load`), the class that turns the loaded image into a latent beside its
+ * own other inputs (`encode`), and the class that attaches one latent to the conditioning (`attach`).
+ * A graph without the block supports no references, and `graph()` refuses a template that names any.
+ */
+function referencesSpec(parsed, { file }) {
+  const raw = parsed.references;
+  if (raw === undefined) return null;
+  if (!isObject(raw)) {
+    throw new PlanError(`${file}: references has to be an object naming limit, target, load, encode and attach`);
+  }
+  const limit = raw.limit === undefined ? 10 : raw.limit;
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new PlanError(`${file}: references.limit is ${JSON.stringify(raw.limit)} - a reference limit is a whole number from 1 up`);
+  }
+  const target = raw.target;
+  if (!isObject(target) || typeof target.node !== 'string' || typeof target.input !== 'string') {
+    throw new PlanError(`${file}: references.target names the node and input a reference chain replaces, as { node, input }`);
+  }
+  if (!isObject(parsed.graph[target.node])) {
+    throw new PlanError(`${file}: references.target.node ${JSON.stringify(target.node)} is not a node in this graph (have: ${nodeIds(parsed.graph)})`);
+  }
+  if (!Object.hasOwn(parsed.graph[target.node].inputs, target.input)) {
+    throw new PlanError(
+      `${file}: references.target fills ${target.node}.${target.input}, and ${target.node} (${parsed.graph[target.node].class_type}) has no input ${target.input}`,
+    );
+  }
+  const original = parsed.graph[target.node].inputs[target.input];
+  if (!isLink(original)) {
+    throw new PlanError(`${file}: references.target ${target.node}.${target.input} is not a link the reference chain can replace`);
+  }
+  if (!isObject(parsed.graph[original[0]])) {
+    throw new PlanError(`${file}: references.target ${target.node}.${target.input} links node ${original[0]}, and there is no node ${original[0]} (have: ${nodeIds(parsed.graph)})`);
+  }
+  const load = raw.load;
+  if (!isObject(load) || !isClassType(load.class_type) || !isClassType(load.input)) {
+    throw new PlanError(`${file}: references.load names the node class that loads one reference and the input that takes its path, as { class_type, input }`);
+  }
+  const encode = raw.encode;
+  if (!isObject(encode) || !isClassType(encode.class_type)) {
+    throw new PlanError(`${file}: references.encode names the node class that encodes one reference, as { class_type, inputs? }`);
+  }
+  const encodeInputs = encode.inputs === undefined ? {} : encode.inputs;
+  if (!isObject(encodeInputs)) {
+    throw new PlanError(`${file}: references.encode.inputs has to be an object of the encode node's other inputs`);
+  }
+  if (Object.hasOwn(encodeInputs, 'pixels')) {
+    throw new PlanError(`${file}: references.encode.inputs names pixels, and the builder supplies the link to each loaded reference there`);
+  }
+  for (const [input, value] of Object.entries(encodeInputs)) {
+    if (isLink(value) && !isObject(parsed.graph[value[0]])) {
+      throw new PlanError(`${file}: references.encode.inputs.${input} links node ${value[0]}, and there is no node ${value[0]} (have: ${nodeIds(parsed.graph)})`);
+    }
+  }
+  const attach = raw.attach;
+  if (!isObject(attach) || !isClassType(attach.class_type)) {
+    throw new PlanError(`${file}: references.attach names the node class that chains one reference onto the conditioning, as { class_type }`);
+  }
+  return {
+    limit,
+    target: { node: target.node, input: target.input },
+    load: { class_type: load.class_type, input: load.input },
+    encode: { class_type: encode.class_type, inputs: encodeInputs },
+    attach: { class_type: attach.class_type },
+  };
+}
+
 /** The nodes under a name, for a refusal that lists what the file does have. */
 function nodeIds(graph) {
   return Object.keys(graph).join(', ');
@@ -132,6 +210,7 @@ export function parseGraph(parsed, { file = 'graph' } = {}) {
     family: parsed.family,
     requires: [...requires],
     declare: targets,
+    references: referencesSpec(parsed, { file }),
     graph: parsed.graph,
     file,
   };
@@ -201,8 +280,9 @@ export function graphFor(root = process.cwd(), profile = {}) {
 export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
   const out = structuredClone(loaded.graph);
   const declared = Object.keys(loaded.declare).sort();
+  const { references, ...rest } = values;
 
-  for (const key of Object.keys(values)) {
+  for (const key of Object.keys(rest)) {
     if (!Object.hasOwn(loaded.declare, key)) {
       throw new PlanError(
         `${where} supplies ${key}, and the graph declares no placeholder for it (declares: ${declared.join(', ') || 'nothing'})`,
@@ -211,7 +291,7 @@ export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
   }
 
   for (const key of declared) {
-    const value = values[key];
+    const value = rest[key];
     const [first] = loaded.declare[key];
     if (value === undefined || value === null) {
       throw new PlanError(
@@ -228,6 +308,54 @@ export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
         );
       }
       out[node].inputs[input] = value;
+    }
+  }
+
+  if (references !== undefined && references !== null) {
+    if (!Array.isArray(references)) {
+      throw new PlanError(`${where}: references is ${JSON.stringify(references)}, and a reference list is an array of paths`);
+    }
+    if (references.length > 0) {
+      if (loaded.references === null) {
+        throw new PlanError(
+          `${where} supplies references, and the graph declares no references block - a graph without reference support refuses reference images`,
+        );
+      }
+      if (references.length > loaded.references.limit) {
+        throw new PlanError(
+          `${where}: ${references.length} reference images, and the graph takes at most ${loaded.references.limit}`,
+        );
+      }
+      const spec = loaded.references;
+      let link = out[spec.target.node].inputs[spec.target.input];
+      references.forEach((reference, index) => {
+        if (typeof reference !== 'string' || reference === '') {
+          throw new PlanError(`${where}: reference ${index + 1} is ${JSON.stringify(reference)}, and a reference is a path`);
+        }
+        const n = index + 1;
+        const ids = [
+          `reference_load_${n}`,
+          `reference_encode_${n}`,
+          `reference_attach_${n}`,
+        ];
+        for (const id of ids) {
+          if (Object.hasOwn(out, id)) {
+            throw new PlanError(`${where}: reference node id ${id} is already in the graph - the builder cannot add a second node of one id`);
+          }
+        }
+        const [loadId, encodeId, attachId] = ids;
+        out[loadId] = { class_type: spec.load.class_type, inputs: { [spec.load.input]: reference } };
+        out[encodeId] = {
+          class_type: spec.encode.class_type,
+          inputs: { ...structuredClone(spec.encode.inputs), pixels: [loadId, 0] },
+        };
+        out[attachId] = {
+          class_type: spec.attach.class_type,
+          inputs: { conditioning: [...link], latent: [encodeId, 0] },
+        };
+        link = [attachId, 0];
+      });
+      out[spec.target.node].inputs[spec.target.input] = link;
     }
   }
 

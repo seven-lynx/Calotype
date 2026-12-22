@@ -139,6 +139,26 @@ test('the init edition renders two images and two sidecars, and the manifest cou
   );
 });
 
+test('a template with references submits reference nodes and records them on the sidecar', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'refs/logo.png': 'logo bytes',
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\nreferences: refs/logo.png\n---\n' +
+      '{{product}} on {{surface}}, soft window light, 35mm film, shallow focus\n',
+  });
+  const { code, engine } = await render(root, ['run', '--limit', '1']);
+  assert.equal(code, 0);
+  const submitted = engine.calls.submits[0];
+  assert.equal(submitted.reference_load_1.inputs.image, 'refs/logo.png');
+  assert.equal(submitted.reference_attach_1.class_type, 'ReferenceLatent');
+  assert.deepEqual(submitted.guider.inputs.positive, ['reference_attach_1', 0]);
+
+  const stamp = onlyStamp(root);
+  const sidecar = JSON.parse(readFileSync(path.join(imagesDir(root, stamp), shots(root, stamp).sidecars[0]), 'utf8'));
+  assert.deepEqual(sidecar.references, ['refs/logo.png']);
+});
+
 test('a run prints an accepted lint finding above the step lines', async (t) => {
   const root = await project(t);
   const body = '{{product}} on {{surface}}, ' + 'soft window light, '.repeat(40) + 'shallow focus\n';

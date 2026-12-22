@@ -172,6 +172,10 @@ function valuesFor({ loaded, step, profile }) {
   for (const key of Object.keys(loaded.declare)) {
     if (pool[key] !== undefined) values[key] = pool[key];
   }
+  // References are not a declared placeholder: a graph that supports them builds its own load,
+  // encode and attach nodes from the path list. An empty list is left out so a graph without a
+  // references block still renders an edition whose template names none.
+  if (Array.isArray(step.references) && step.references.length > 0) values.references = step.references;
   return values;
 }
 
@@ -322,6 +326,7 @@ async function renderStep(context, step) {
         ...context.shared,
         template: context.templates[step.edition] ?? context.shared.template,
         negative: String(step.negative ?? ''),
+        ...(Array.isArray(step.references) && step.references.length > 0 ? { references: step.references } : {}),
         name: step.rowName,
         step: step.step,
         seed: step.seed,

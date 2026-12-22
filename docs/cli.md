@@ -144,6 +144,14 @@ declared placeholder none of them supplies, which is the refusal `run` meets at 
 `node` table is every node the graph will submit, with the profile's values written in and the rest
 left as `{{placeholder}}`; the graph's own literals and links print as they stand.
 
+A graph file may carry a `references` block naming the conditioning link a reference chain replaces
+(`target`), the class that loads one path (`load`), the class that encodes it beside its other
+inputs (`encode`), the class that chains it onto the conditioning (`attach`), and `limit` (default
+10). `graphs/flux2.json` supports up to 10 reference images this way: each path adds a
+`reference_load_N` (`LoadImage`), `reference_encode_N` (`VAEEncode`) and `reference_attach_N`
+(`ReferenceLatent`) node before the target link. A graph without the block refuses a template that
+names references.
+
 - `PROFILE` - the profile stem, with or without `.json`. With no argument it is `defaultProfile` in
   `calotype.json`.
 - Exits 0, or 3 for a profile that cannot be loaded, a profile whose `graph` names no file, or a
@@ -200,6 +208,13 @@ comparison a grid exists for, not an accident to collapse.
   each edition's `cross` descriptor carries the second grid's file, columns and rows. A column name
   both grids declare, a `cross:` naming no grid, and a `cross:` naming the same grid as `--vars` exit
   3.
+- `references: PATH[,PATH]` - a template's frontmatter key naming reference image files under the
+  project root: comma-separated, relative, with no drive and no `..`. `plan` checks each is a file,
+  records the list on every step and edition, and prints a `refs` line; the profile's graph must
+  carry a `references` block or the plan exits 3 saying the graph has no reference support, and a
+  list longer than the graph's limit is refused at exit 3. The shipped `graphs/flux2.json` supports
+  up to 10 reference images on FLUX.2 klein 4B (Apache-2.0); FLUX.2 and FLUX.1 dev variants are
+  non-commercial, so commercial reference work stays on the klein model.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
   written in, and a name no row carries is exit 3 naming the flag. A grid holding two rows of one
@@ -388,6 +403,9 @@ report `calotype status` prints.
 - A template's `cross:` grid is part of the same flat edition: `run` hashes it, records
   `vars.cross: {file, sha256}` on each pair's `editions` entry (the top-level `vars` inherits the
   first pair), and each sidecar carries the combined row name and merged `vars`.
+- A template's `references:` list is passed to the graph builder, which adds one load/encode/attach
+  chain per path (`reference_load_N`, `reference_encode_N`, `reference_attach_N`) before the
+  conditioning target; the step's sidecar records `references` when the template names any.
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause` with `reason` and
   `after` (`signal`, `sentinel` or `budget`; a budget stop also carries the budget's `minutes`), the
   code is 0, and `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A

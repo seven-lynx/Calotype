@@ -12,7 +12,7 @@ import { main } from '../src/cli.js';
 import { PlanError } from '../src/errors.js';
 import { plan } from '../src/plan.js';
 import { fakeEngine } from './fake-engine.js';
-import { CONFIG, PROJECT, PROFILE, makeRoot, remove, write } from './tree.js';
+import { CONFIG, PROJECT, PROFILE, makeRoot, read, remove, write } from './tree.js';
 
 const noFetch = async () => {
   throw new TypeError('fetch failed');
@@ -240,6 +240,69 @@ test('editing a column the template never renders leaves every seed unchanged', 
   const after = capture();
   assert.equal(await main(['plan'], after.streams, root), 0);
   assert.deepEqual(table(after.out).map(([, value]) => value), seeds);
+});
+
+test('a template references list is recorded on every plan step and in the report', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  write(root, {
+    'refs/logo.png': 'logo bytes',
+    'refs/style.png': 'style bytes',
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\nreferences: refs/logo.png, refs/style.png\n---\n' +
+      '{{product}} on {{surface}}, soft window light, 35mm film, shallow focus, gentle shadows\n',
+  });
+  const priced = plan({ root });
+  assert.equal(priced.code, 0);
+  assert.deepEqual(
+    priced.steps.map((step) => step.references),
+    [
+      ['refs/logo.png', 'refs/style.png'],
+      ['refs/logo.png', 'refs/style.png'],
+    ],
+  );
+  assert.deepEqual(priced.editions[0].template.references, ['refs/logo.png', 'refs/style.png']);
+
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  assert.match(out.join('\n'), /^refs {4}refs\/logo\.png, refs\/style\.png$/m);
+});
+
+test('references against a graph without a references block are refused clearly', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const graphBody = JSON.parse(read(root, 'graphs/flux2.json'));
+  delete graphBody.references;
+  write(root, {
+    'graphs/flux2.json': `${JSON.stringify(graphBody, null, 2)}\n`,
+    'refs/logo.png': 'logo bytes',
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\nreferences: refs/logo.png\n---\n' +
+      '{{product}} on {{surface}}, soft window light, 35mm film, shallow focus\n',
+  });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.deepEqual(out, []);
+  assert.match(
+    err.join('\n'),
+    /references names 1 image\(s\), and graphs\/flux2\.json declares no references block - a graph without reference support refuses reference images/,
+  );
+});
+
+test('a reference path that is not a file under the project is refused at plan time', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  write(root, {
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\nreferences: refs/missing.png\n---\n' +
+      '{{product}} on {{surface}}, soft window light, 35mm film, shallow focus\n',
+  });
+  const { streams, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.match(err.join('\n'), /templates\/smoke\.md: reference "refs\/missing\.png" is not a file under this project/);
 });
 
 test('a count of three multiplies the steps and leaves the first image where it was', async (t) => {
