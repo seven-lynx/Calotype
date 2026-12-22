@@ -22,6 +22,7 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `templates/ holds a, b - name one with --template NAME` | with no flag the project has to be unambiguous, and two templates is a question | name the one you mean |
 | `asks for {{surface}}, and vars/example.csv names: product` | every placeholder is a column of the grid | add the column, or fix the spelling in the template |
 | `count is "0", and a count says how many images each row renders` | `count:` is a whole number from 1 up; zero would be an edition that exits 0 having rendered nothing | write `count: 1`, or remove the line |
+| `lint "lenght" is not a finding code` | a template's `lint:` frontmatter accepts finding codes or `length=<N>` to widen the long band, and any other entry is a typo | use one of the lint codes, or `length=140` to widen the long band above 80 |
 | `--limit is "0"` | a limit renders a prefix: a whole number from 1 up, or no flag at all | drop the flag, or use `--limit 1` |
 | `--max-minutes is "0"` | a budget is whole minutes from 1 up | `--max-minutes 30`, or no flag |
 | `--skip is "abc"` | a skip names ordinals: whole numbers from 1 up, separated by commas, or no flag at all | `--skip 2`, `--skip 2,4`, or drop the flag |

@@ -134,6 +134,7 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', '--run takes a stamp, not a path'],
   ['## exit 3 - the plan is wrong', 'export needs --out DIR'],
   ['## exit 3 - the plan is wrong', 'is never merged into half of one'],
+  ['## exit 3 - the plan is wrong', 'is not a finding code'],
   ['## exit 3 - the plan is wrong', 'is a file, and export copies into a directory'],
   ['## exit 3 - the plan is wrong', 'export copies a whole edition or none of it'],
   ['## exit 3 - the plan is wrong', 'resolves inside runs/'],
@@ -272,6 +273,18 @@ test('docs/prompts.md carries the measured wordmark evidence and the text-shaped
     'docs/prompts.md does not record the hyphenated form that rendered correctly',
   );
   assert.match(body, /text-shaped/, 'docs/prompts.md does not name the text-shaped lint rule');
+});
+
+// #27: a template acknowledges a lint finding in its frontmatter, and an accepted finding prints
+// once as `accepted` in both plan and run.
+test('docs/prompts.md and docs/cli.md describe the lint frontmatter acknowledgment', () => {
+  const prompts = page('prompts.md');
+  assert.match(prompts, /`lint:`/, 'docs/prompts.md does not name the lint frontmatter key');
+  assert.match(prompts, /lint: length=140/, 'docs/prompts.md does not show the widened band form');
+  assert.match(prompts, /`accepted  file:line: ...`/, 'docs/prompts.md does not say an accepted finding prints as accepted');
+  const planBody = section(page('cli.md'), '## calotype plan');
+  assert.match(planBody, /lint:/, 'docs/cli.md plan does not name the template lint key');
+  assert.match(planBody, /accepted/, 'docs/cli.md plan does not name the accepted lint line');
 });
 
 test('the calotype plan section names the text lines for quoted runs', () => {
