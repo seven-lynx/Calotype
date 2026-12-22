@@ -122,6 +122,31 @@ test('doctor --json prints one parseable document and the same exit code', async
   assert.equal(document.reports[0].profile, 'klein-4b-fp8');
 });
 
+test('doctor --all-profiles prints one block per profile', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const extra = { ...PROFILE, name: 'second' };
+  write(root, { ...PROJECT, 'profiles/second.json': `${JSON.stringify(extra, null, 2)}\n` });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['doctor', '--all-profiles'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 0, err.join('\n'));
+  const lines = out.join('\n');
+  assert.equal(lines.match(/^summary\s+/gm).length, 2);
+  assert.match(lines, /^ok\s+profile\s+second/m);
+  assert.match(lines, /^ok\s+profile\s+klein-4b-fp8/m);
+});
+
+test('doctor refuses --all-profiles with --profile', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, err } = capture();
+  assert.equal(await main(['doctor', '--all-profiles', '--profile', 'klein-4b-fp8'], streams, root, {
+    engine: fakeEngine(),
+    fetch: noFetch,
+  }), 3);
+  assert.match(err.join('\n'), /--all-profiles and --profile NAME cannot both be given - pick one/);
+});
+
 test('a broken calotype.json is a plan error at the CLI boundary', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));

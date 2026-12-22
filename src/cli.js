@@ -170,6 +170,9 @@ export async function main(
     }
 
     if (verb === 'doctor') {
+      if (opts['all-profiles'] === true && typeof opts.profile === 'string') {
+        throw new PlanError('--all-profiles and --profile NAME cannot both be given - pick one');
+      }
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
       const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
@@ -182,6 +185,7 @@ export async function main(
         profile: typeof opts.profile === 'string' ? opts.profile : '',
         acceptLicense: opts['accept-license'] === true,
         json: opts.json === true,
+        allProfiles: opts['all-profiles'] === true,
         fetch,
       });
       printLines(streams.out, result.lines);

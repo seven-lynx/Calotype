@@ -63,6 +63,41 @@ test('--json carries the same exit code the text report returns', async (t) => {
   assert.equal(document.reports[0].code, 3);
 });
 
+test('--all-profiles checks every profile and exits with the worst code', async (t) => {
+  const root = project(t, {
+    'profiles/clean.json': `${JSON.stringify({ ...PROFILE, name: 'clean' }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...PROFILE, name: 'dev', license: 'non-commercial' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true });
+  assert.equal(result.code, 3);
+  assert.deepEqual(result.reports.map((report) => report.profile), ['clean', 'dev', 'klein-4b-fp8']);
+  assert.match(text(result), /^ok\s+profile\s+clean/m);
+  assert.match(text(result), /^FAIL\s+license\s+non-commercial/m);
+  assert.match(text(result), /^summary\s+4 ok, 0 warn, 1 FAIL, 3 skip$/m);
+  assert.equal(result.summary.fail, 1);
+});
+
+test('--all-profiles --json lists every report and keeps the aggregate code', async (t) => {
+  const root = project(t, {
+    'profiles/clean.json': `${JSON.stringify({ ...PROFILE, name: 'clean' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true, json: true });
+  assert.equal(result.code, 0);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.reports.length, 2);
+  assert.deepEqual(document.reports.map((report) => report.profile), ['clean', 'klein-4b-fp8']);
+  assert.equal(document.code, 0);
+});
+
+test('--all-profiles with no profiles is a plan FAIL naming init', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true });
+  assert.equal(result.code, 3);
+  assert.match(text(result), /^FAIL\s+profile\s+no profiles in profiles\/ - run `calotype init`$/m);
+  assert.deepEqual(result.reports.map((report) => report.profile), [null]);
+});
+
 test('live, a healthy engine reports its version and its memory', async (t) => {
   const root = project(t);
   const result = await doctor({ root, engine: fakeEngine(), live: true, fetch: noFetch });

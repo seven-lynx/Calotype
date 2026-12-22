@@ -12,7 +12,7 @@ import path from 'node:path';
 import { realClock } from './clock.js';
 import { readConfig } from './config.js';
 import { createOllama } from './ollama.js';
-import { licenseOf, loadProfile } from './profiles.js';
+import { licenseOf, listProfiles, loadProfile } from './profiles.js';
 
 const LABEL_WIDTH = 9;
 const GIB = 1024 ** 3;
@@ -105,29 +105,15 @@ async function modelsCheck(ollama, settings) {
  * disk full), 3 the plan is wrong (no profile, unparseable JSON, a license that forbids the
  * work). A `warn` never moves the code: it is something to know, not something that stops.
  */
-export async function doctor(options = {}) {
-  const {
-    root = process.cwd(),
-    config = null,
-    engine = null,
-    clock = realClock(),
-    live = false,
-    profile = '',
-    acceptLicense = false,
-    fetch = globalThis.fetch,
-    json = false,
-  } = options;
-
+async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, wanted) {
   const checks = [];
   const add = (level, label, message, scope = 'environment') => {
     checks.push({ level, label, message, scope });
   };
 
-  const settings = config ?? readConfig(root);
   if (settings.found === false) add('warn', 'project', 'no calotype.json - run `calotype init`');
   else add('ok', 'project', settings.file);
 
-  const wanted = profile || settings.defaultProfile || '';
   let loaded = null;
   try {
     loaded = loadProfile(root, wanted);
@@ -225,20 +211,63 @@ export async function doctor(options = {}) {
 
   const code = codeOf(checks);
   const summary = summaryOf(checks);
-  const report = { profile: wanted, code, summary, checks };
-  const reports = [report];
+  return { report: { profile: wanted, code, summary, checks }, loaded };
+}
+
+function summaryLine(checks) {
+  const fails = checks.filter((check) => check.level === 'FAIL').length;
+  const warns = checks.filter((check) => check.level === 'warn').length;
+  const skips = checks.filter((check) => check.level === 'skip').length;
+  return (
+    `summary  ${checks.length - fails - warns - skips} ok, ${warns} warn, ` +
+    `${fails} FAIL, ${skips} skip`
+  );
+}
+
+export async function doctor(options = {}) {
+  const {
+    root = process.cwd(),
+    config = null,
+    engine = null,
+    clock = realClock(),
+    live = false,
+    profile = '',
+    acceptLicense = false,
+    fetch = globalThis.fetch,
+    json = false,
+    allProfiles = false,
+  } = options;
+
+  const settings = config ?? readConfig(root);
+  const names = allProfiles ? listProfiles(root) : [profile || settings.defaultProfile || ''];
+  const reports = [];
+  let first = null;
+  if (allProfiles && names.length === 0) {
+    const checks = [
+      { level: 'FAIL', label: 'profile', message: 'no profiles in profiles/ - run `calotype init`', scope: 'plan' },
+    ];
+    reports.push({ profile: null, code: codeOf(checks), summary: summaryOf(checks), checks });
+  } else {
+    for (const name of names) {
+      const { report, loaded } = await checkOne({ root, settings, engine, live, acceptLicense, fetch }, name);
+      reports.push(report);
+      if (first === null) first = loaded;
+    }
+  }
+
+  const checks = reports.flatMap((report) => report.checks);
+  const code = codeOf(checks);
+  const summary = summaryOf(checks);
   if (json) {
     const document = { version: REPORT_VERSION, code, summary, reports };
-    return { code, checks, lines: JSON.stringify(document, null, 2).split('\n'), reports, profile: loaded };
+    return { code, checks, lines: JSON.stringify(document, null, 2).split('\n'), reports, summary, profile: first };
   }
-  const fails = checks.filter((check) => check.level === 'FAIL');
-  const warns = checks.filter((check) => check.level === 'warn');
-  const skips = checks.filter((check) => check.level === 'skip');
-  const lines = format(checks);
-  lines.push('');
-  lines.push(
-    `summary  ${checks.length - fails.length - warns.length - skips.length} ok, ${warns.length} warn, ` +
-      `${fails.length} FAIL, ${skips.length} skip`,
-  );
-  return { code, checks, lines, reports, profile: loaded };
+  const lines = [];
+  for (const [index, report] of reports.entries()) {
+    if (index > 0) lines.push('');
+    lines.push(...format(report.checks));
+    lines.push('');
+    lines.push(summaryLine(report.checks));
+  }
+  return { code, checks, lines, reports, summary, profile: first };
 }
