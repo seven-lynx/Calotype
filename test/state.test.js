@@ -119,6 +119,73 @@ test('a pause holds until a resume, and a resume is not a second report', () => 
   assert.equal(ended.nextSeq, 6);
 });
 
+test('a budget pause records its reason, after, minutes and elapsed from the segment', () => {
+  const state = fold([
+    { seq: 1, ts: '2026-12-02T14:00:00.000-05:00', type: 'run.start', planned: 5 },
+    { seq: 2, ts: '2026-12-02T14:00:30.000-05:00', type: 'step.done', step: 1 },
+    { seq: 3, ts: '2026-12-02T14:01:00.000-05:00', type: 'step.done', step: 2 },
+    { seq: 4, ts: '2026-12-02T14:01:00.000-05:00', type: 'run.pause', reason: 'budget', after: 2, minutes: 1 },
+  ]);
+
+  assert.equal(state.run.paused, true);
+  assert.deepEqual(state.run.stop, {
+    type: 'pause',
+    reason: 'budget',
+    after: 2,
+    minutes: 1,
+    ts: '2026-12-02T14:01:00.000-05:00',
+    elapsedMs: 60_000,
+  });
+});
+
+test('a signal pause and an abort carry their type, and elapsed runs from the last resume', () => {
+  const paused = fold([
+    { seq: 1, ts: '2026-12-02T14:00:00.000-05:00', type: 'run.start', planned: 3 },
+    { seq: 2, ts: '2026-12-02T14:00:20.000-05:00', type: 'run.pause', reason: 'signal', after: 1 },
+  ]);
+  assert.deepEqual(paused.run.stop, {
+    type: 'pause',
+    reason: 'signal',
+    after: 1,
+    minutes: null,
+    ts: '2026-12-02T14:00:20.000-05:00',
+    elapsedMs: 20_000,
+  });
+
+  const aborted = fold(
+    [
+      { seq: 3, ts: '2026-12-02T15:00:00.000-05:00', type: 'run.resume' },
+      { seq: 4, ts: '2026-12-02T15:00:40.000-05:00', type: 'run.abort', reason: 'signal', after: 1 },
+    ],
+    paused,
+  );
+  assert.equal(aborted.run.paused, false);
+  assert.equal(aborted.run.aborted, true);
+  assert.deepEqual(aborted.run.stop, {
+    type: 'abort',
+    reason: 'signal',
+    after: 1,
+    minutes: null,
+    ts: '2026-12-02T15:00:40.000-05:00',
+    elapsedMs: 40_000,
+  });
+});
+
+test('a stop with no stamped events still folds, with its unmeasured fields null', () => {
+  const state = fold([
+    { seq: 1, type: 'run.start', planned: 1 },
+    { seq: 2, type: 'run.pause', reason: 'sentinel' },
+  ]);
+  assert.deepEqual(state.run.stop, {
+    type: 'pause',
+    reason: 'sentinel',
+    after: null,
+    minutes: null,
+    ts: '',
+    elapsedMs: null,
+  });
+});
+
 test('an edition closed over pending steps is partial, not done', () => {
   const limited = fold([
     { seq: 1, type: 'run.start', planned: 6 },

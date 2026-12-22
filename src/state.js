@@ -35,6 +35,11 @@ export function emptyState(warnings = []) {
       stamp: '',
       startedAt: '',
       endedAt: '',
+      // The ts the active segment began (run.start or run.resume), so a stop's elapsed is measured
+      // from the process that was running and not from an earlier one a resume answered.
+      segmentAt: '',
+      // The last run.pause or run.abort the log names, or null: what stopped it and how long in.
+      stop: null,
       planned: 0,
       licenseAck: '',
     },
@@ -51,7 +56,7 @@ function copy(state) {
   const steps = {};
   for (const [key, step] of Object.entries(state.steps)) steps[key] = { ...step };
   return {
-    run: { ...state.run },
+    run: { ...state.run, stop: state.run.stop === null ? null : { ...state.run.stop } },
     steps,
     counts: { ...state.counts },
     lastSeq: state.lastSeq,
@@ -95,6 +100,31 @@ function checkSeq(state, event) {
   if (event.seq + 1 > state.nextSeq) state.nextSeq = event.seq + 1;
 }
 
+/** Milliseconds from one local ISO timestamp to another, or null when either cannot be read. */
+function elapsedBetween(from, to) {
+  if (typeof from !== 'string' || typeof to !== 'string' || from === '' || to === '') return null;
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  return end - start;
+}
+
+/**
+ * The stop a `run.pause` or `run.abort` recorded, in one shape whether the event is complete or
+ * not: a synthetic log without timestamps still folds to a stop, with the unmeasured fields null.
+ */
+function stopOf(type, event, since) {
+  const at = typeof event.ts === 'string' ? event.ts : '';
+  return {
+    type,
+    reason: typeof event.reason === 'string' ? event.reason : '',
+    after: Number.isSafeInteger(event.after) && event.after >= 0 ? event.after : null,
+    minutes: Number.isFinite(event.minutes) && event.minutes > 0 ? event.minutes : null,
+    ts: at,
+    elapsedMs: elapsedBetween(since, at),
+  };
+}
+
 /**
  * One event onto the state. A type this tool does not know is skipped rather than refused: the log
  * may be newer than the reader, and a resumed run must not stop on a line it cannot place.
@@ -106,7 +136,10 @@ function apply(state, event) {
   if (type === 'run.start') {
     state.run.started = true;
     if (typeof event.stamp === 'string') state.run.stamp = event.stamp;
-    if (typeof event.ts === 'string') state.run.startedAt = event.ts;
+    if (typeof event.ts === 'string') {
+      state.run.startedAt = event.ts;
+      state.run.segmentAt = event.ts;
+    }
     // Monotonic, and not last-wins like the fields beside it: `planned` decides which steps exist,
     // and a number that could shrink would make the fold of a log depend on where it was cut - the
     // first fold would have invented step 2 and the second could not un-invent it. A run's plan does
@@ -119,16 +152,19 @@ function apply(state, event) {
   if (type === 'run.resume') {
     state.run.started = true;
     state.run.resumes += 1;
+    if (typeof event.ts === 'string') state.run.segmentAt = event.ts;
     // A resume is the answer to a pause: the run is running again and the sentinel (D3) was read.
     state.run.paused = false;
     return;
   }
   if (type === 'run.pause') {
     state.run.paused = true;
+    state.run.stop = stopOf('pause', event, state.run.segmentAt);
     return;
   }
   if (type === 'run.abort') {
     state.run.aborted = true;
+    state.run.stop = stopOf('abort', event, state.run.segmentAt);
     return;
   }
   if (type === 'run.end') {

@@ -173,6 +173,7 @@ const FAILURES = [
   ['## exit 4 - a stop you asked for', 'paused on SIGINT'],
   ['## exit 4 - a stop you asked for', 'budget ran out'],
   ['## exit 4 - a stop you asked for', 'aborted on SIGINT'],
+  ['## exit 4 - a stop you asked for', 'elapsed 1.0 min'],
 ];
 
 test('docs/troubleshooting.md answers each failure under its own exit code', () => {
@@ -447,6 +448,21 @@ test('docs/user-guide.md and docs/guide.md name contact, its two files and its r
   const trouble = page('troubleshooting.md');
   assert.match(trouble, /is not a whole number from 32 to 512/, 'docs/troubleshooting.md does not answer a bad size');
   assert.match(trouble, /contact records the profile/, 'docs/troubleshooting.md does not answer a missing manifest');
+});
+
+test('the run and status sections name the manifest budget, the stop line and elapsed minutes', () => {
+  const runBody = section(page('cli.md'), '## calotype run');
+  assert.match(runBody, /maxMinutes/, 'docs/cli.md run does not name the manifest budget');
+  assert.match(runBody, /reason/, 'docs/cli.md run does not name the stop event reason');
+  const body = section(page('cli.md'), '## calotype status');
+  assert.match(body, /stop/, 'docs/cli.md status does not name the stop line');
+  assert.match(body, /elapsed/, 'docs/cli.md status does not name the elapsed line');
+  assert.match(body, /elapsedMs/, 'docs/cli.md status does not name the JSON elapsedMs field');
+  assert.match(
+    page('troubleshooting.md'),
+    /elapsed 1\.0 min/,
+    'docs/troubleshooting.md does not answer the status stop line under exit 4',
+  );
 });
 
 

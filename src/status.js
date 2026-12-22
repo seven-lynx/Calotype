@@ -10,7 +10,7 @@
 import { readdirSync } from 'node:fs';
 
 import { EnvironmentError, PlanError } from './errors.js';
-import { EVENTS_FILE, RUNS_DIR, eventsPath, runsDir } from './paths.js';
+import { EVENTS_FILE, PAUSE_FILE, RUNS_DIR, eventsPath, runsDir } from './paths.js';
 import { readEvents } from './journal.js';
 import { emptyState, fold, runStatus, stepList } from './state.js';
 
@@ -87,6 +87,29 @@ function countLine(counts) {
 }
 
 /**
+ * What stopped the run, in the words the stop line uses: the budget with its minutes, the signal,
+ * the sentinel file, or an abort. `after` is the count the stop event recorded, when it had one.
+ */
+function stopSentence(stop) {
+  const after =
+    stop.after === null ? '' : ` after ${stop.after} step${stop.after === 1 ? '' : 's'}`;
+  if (stop.type === 'abort') return `aborted on SIGINT${after}`;
+  if (stop.reason === 'budget') {
+    const size = stop.minutes === null ? 'the ' : `the ${stop.minutes}-minute `;
+    return `${size}budget ran out${after}`;
+  }
+  if (stop.reason === 'sentinel') {
+    return `paused on the ${PAUSE_FILE} file in the run's directory${after}`;
+  }
+  return `paused on SIGINT${after}`;
+}
+
+/** Minutes with one decimal, the precision `plan` prints its priced minutes at. */
+function elapsedLine(ms) {
+  return `${(ms / 60_000).toFixed(1)} min`;
+}
+
+/**
  * `{ code, lines, state }`, shaped like `init`, `doctor` and `plan`, so `main` prints it and returns
  * the code without knowing which verb it ran. Every code is 0: a torn line and an edited log are
  * `warn` lines, because the report was made - refusing to make it would hide the run behind the
@@ -100,6 +123,10 @@ export function status(options = {}) {
   const read = readEvents(eventsPath(root, stamp), { where });
   const state = fold(read.events, emptyState(read.warnings));
   const label = runStatus(state);
+  // Only an unanswered stop is part of the report: a stop a resume answered is history, and the
+  // status word (`running`, `done` or `partial`) already says the edition moved past it.
+  const stopped =
+    (label === 'paused' || label === 'aborted') && state.run.stop !== null ? state.run.stop : null;
   const steps = stepList(state);
   // The log's own stamp when it says one: the directory is where the run was written, and the event
   // is what the run called itself. They agree unless someone moved a directory, and then the log wins.
@@ -112,6 +139,8 @@ export function status(options = {}) {
       status: label,
       counts: state.counts,
       nextSeq: state.nextSeq,
+      stop: stopped,
+      elapsedMs: stopped === null ? null : stopped.elapsedMs,
       steps,
       warnings: state.warnings,
     };
@@ -123,6 +152,12 @@ export function status(options = {}) {
   lines.push(`${'run'.padEnd(LABEL_WIDTH)}${name}`);
   lines.push(`${'status'.padEnd(LABEL_WIDTH)}${label}`);
   lines.push(`${'counts'.padEnd(LABEL_WIDTH)}${countLine(state.counts)}`);
+  if (stopped !== null) {
+    lines.push(`${'stop'.padEnd(LABEL_WIDTH)}${stopSentence(stopped)}`);
+    if (stopped.elapsedMs !== null) {
+      lines.push(`${'elapsed'.padEnd(LABEL_WIDTH)}${elapsedLine(stopped.elapsedMs)}`);
+    }
+  }
   lines.push('');
   lines.push(['step'.padEnd(stepWidth), 'status'.padEnd(STATUS_WIDTH), 'file'].join('  '));
   for (const step of steps) {
