@@ -97,6 +97,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 |---|---|
 | `init` | writes the config, one profile, one template, one grid and the graph the profile names |
 | `doctor` | says what is missing before a run, offline; `--live` probes the engine and Ollama too |
+| `graph` | prints the resolved graph a profile's render will submit: nodes, placeholders and their sources |
 | `plan` | prices an edition from the template, the grid and the profile, opening no socket |
 | `expand` | lengthens each grid row's sentence with Ollama, and writes the pages under `prompts/` |
 | `critic` | reads the images the log calls done with a vision model, and writes `runs/<stamp>/critic.md` |

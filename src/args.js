@@ -65,6 +65,10 @@ export const VERB_FLAGS = {
   // types the second command, and it lifts the FAIL line the same way - a check that refuses
   // without naming the flag that proceeds is the dead end (issue #6).
   doctor: { booleans: ['live', 'accept-license'], values: ['profile'] },
+  // `graph` reads one profile and one graph file and writes nothing, so it declares no flags: the
+  // profile is a positional (`calotype graph [PROFILE]`), defaulting to `defaultProfile`. A flag
+  // another verb owns is refused by name, so `graph --live` says doctor's flag instead of ignoring it.
+  graph: { booleans: [], values: [] },
   // `plan` declares one boolean and four values, so `plan --nope` is refused rather than read and
   // forgotten: a verb that ignores a flag is a verb that reported on a project nobody asked about.
   // `--select` and `--from` narrow the grid through `selectRows` before the edition is priced, so
