@@ -419,6 +419,7 @@ export async function run(options = {}) {
     editions: edition.editions.map((pair) => ({
       template: sha256(readFileSync(pair.template.file)),
       vars: sha256(readFileSync(pair.grid.file)),
+      ...(pair.cross === null ? {} : { cross: sha256(readFileSync(pair.cross.file)) }),
     })),
     // The file's own bytes, not the parsed object: a graph whose node values changed is a different
     // render input, and this is the number `resume` compares to know it is not the same edition.
@@ -510,6 +511,9 @@ export async function run(options = {}) {
       // disagree with the full grid's count and resume would refuse the edition it began.
       select: String(select ?? '').trim(),
       from: String(from ?? '').trim(),
+      ...(pair.cross === null
+        ? {}
+        : { cross: { file: pair.cross.where, sha256: hashes.editions[index].cross } }),
     },
   }));
   const manifest = {
