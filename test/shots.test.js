@@ -157,7 +157,7 @@ test('one shot is two files, and the sha256 in the sidecar is the image on disk'
   assert.equal(sidecar.name, 'a matte black tumbler');
 });
 
-test('a valid PNG shot carries seed, profile and prompt in one calotype tEXt chunk before the hash', (t) => {
+test('a valid PNG shot carries seed, profile and prompt in one calotype iTXt chunk before the hash', (t) => {
   const root = aRoot(t);
   const source = solid(2, 2, [0, 0, 0]);
   const prompt = 'a caf\u00e9 \u2014 matte black tumbler';
@@ -171,7 +171,7 @@ test('a valid PNG shot carries seed, profile and prompt in one calotype tEXt chu
   assert.equal(texts.ok, true, `the written PNG was refused: ${texts.reason}`);
   assert.equal(texts.texts.length, 1);
   assert.equal(texts.texts[0].keyword, 'calotype');
-  assert.match(texts.texts[0].text, /^[\x20-\x7e]*$/, 'the JSON text is printable ASCII');
+  assert.equal(onDisk.subarray(37, 41).toString('latin1'), 'iTXt', 'a prompt wider than Latin-1 rides in iTXt');
   assert.deepEqual(JSON.parse(texts.texts[0].text), { version: 1, seed: SEED, profile: 'klein-4b-fp8', prompt });
 
   const sidecar = JSON.parse(readFileSync(sidecarPath(root, STAMP, NAME), 'utf8'));

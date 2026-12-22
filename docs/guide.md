@@ -258,7 +258,8 @@ Twelve files: the six PNGs and the six sidecars carrying their prompts, copied f
 under `editions/smoke`, because the recipient wants the pictures and the sentences rather than this
 project's layout. The target has to be empty or absent, and the verb refuses rather than merging two
 half editions into one directory. Each PNG also carries its seed, profile and prompt in a `calotype`
-`tEXt` chunk inside its own bytes, so a picture sent alone still says how it was made; the sidecar's
+`tEXt` chunk (or `iTXt` when the prompt is not Latin-1) inside its own bytes, so a picture sent alone
+still says how it was made; the sidecar's
 `bytes` and `sha256` are of the embedded PNG, and `verify` re-hashes that file.
 
 ```powershell

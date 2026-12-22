@@ -6,12 +6,28 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { crc32 as nodeCrc32, deflateSync } from 'node:zlib';
 
 import { PNG_MAGIC, pngColors, pngRead, pngScale, pngSize, pngText, pngTexts, pngWrite } from '../src/png.js';
 import { gradient, paletteFrame, pngOf, solid, twoColor } from './png-fixture.js';
 
 const BLACK = [0, 0, 0];
 const WHITE = [255, 255, 255];
+
+/** One iTXt chunk inserted after IHDR, for the branches a writer test cannot produce (compression, bad method). */
+function itxtFixture(frame, keyword, text, { flag = 1, method = 0 } = {}) {
+  const data = Buffer.concat([
+    Buffer.from(keyword, 'latin1'),
+    Buffer.from([0, flag, method, 0, 0]),
+    flag === 1 ? deflateSync(Buffer.from(text, 'utf8')) : Buffer.from(text, 'utf8'),
+  ]);
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write('iTXt', 4, 'latin1');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(nodeCrc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
+  return Buffer.concat([frame.subarray(0, 33), head, data, crc, frame.subarray(33)]);
+}
 
 test('a solid 64x64 frame holds one color, and the size IHDR states', () => {
   const frame = solid(64, 64, BLACK);
@@ -267,17 +283,53 @@ test('pngText replaces a keyword it already carries and leaves the other chunks 
   ]);
 });
 
+test('non-Latin-1 text is written as UTF-8 iTXt and reads back unchanged', () => {
+  const frame = twoColor(4, 2, BLACK, WHITE);
+  const prompt = 'caf\u00e9 \u2014 \u96ea\u666f \ud83d\udcf7';
+  const written = pngText(frame, { calotype: prompt });
+
+  assert.equal(written.ok, true, `UTF-8 text was refused: ${written.reason}`);
+  assert.equal(written.bytes.subarray(37, 41).toString('latin1'), 'iTXt', 'the wide payload follows IHDR as iTXt');
+  assert.deepEqual(pngTexts(written.bytes).texts, [{ keyword: 'calotype', text: prompt }]);
+  assert.deepEqual(pngRead(written.bytes).pixels, pngRead(frame).pixels, 'the pixels did not move');
+});
+
+test('an iTXt entry carries a language tag and translated keyword, and a rewrite replaces the other chunk type', () => {
+  const frame = twoColor(4, 2, BLACK, WHITE);
+  const tagged = pngText(frame, { Title: { text: '\u96ea', language: 'ja', translated: 'Snow' } });
+  assert.equal(tagged.ok, true, `a tagged entry was refused: ${tagged.reason}`);
+  assert.equal(tagged.bytes.subarray(37, 41).toString('latin1'), 'iTXt');
+  assert.deepEqual(pngTexts(tagged.bytes).texts, [
+    { keyword: 'Title', text: '\u96ea', language: 'ja', translated: 'Snow' },
+  ]);
+
+  const replaced = pngText(tagged.bytes, { Title: 'Snow' });
+  assert.equal(replaced.ok, true, `the rewrite was refused: ${replaced.reason}`);
+  assert.equal(replaced.bytes.subarray(37, 41).toString('latin1'), 'tEXt', 'a Latin-1 rewrite is tEXt');
+  assert.deepEqual(pngTexts(replaced.bytes).texts, [{ keyword: 'Title', text: 'Snow' }]);
+});
+
+test('an iTXt chunk with the zlib flag reads its text back, and a bad method is refused', () => {
+  const compressed = itxtFixture(solid(2, 2, BLACK), 'calotype', 'caf\u00e9 \u2014 compressed');
+  assert.deepEqual(pngTexts(compressed).texts, [{ keyword: 'calotype', text: 'caf\u00e9 \u2014 compressed' }]);
+
+  const bad = itxtFixture(solid(2, 2, BLACK), 'calotype', 'x', { method: 1 });
+  assert.equal(pngTexts(bad).ok, false);
+  assert.match(pngTexts(bad).reason, /compression method 1/);
+});
+
 test('pngText and pngTexts refuse malformed keywords, text and bytes as values', () => {
   const frame = solid(2, 2, BLACK);
   for (const keyword of ['', ' leading', 'trailing ', 'two  spaces', 'x'.repeat(80), 'caf\u0101']) {
     const bad = pngText(frame, { [keyword]: 'x' });
     assert.equal(bad.ok, false, `keyword ${JSON.stringify(keyword)} was accepted`);
-    assert.match(bad.reason, /tEXt keyword/);
+    assert.match(bad.reason, /keyword/);
   }
-  const scalar = pngText(frame, { calotype: 'caf\u0101' });
-  assert.equal(scalar.ok, false);
-  assert.match(scalar.reason, /Latin-1/);
+  const nul = pngText(frame, { calotype: 'a\0b' });
+  assert.equal(nul.ok, false);
+  assert.match(nul.reason, /UTF-8 without a null/);
   assert.equal(pngText(frame, { calotype: 1 }).ok, false);
+  assert.equal(pngText(frame, { calotype: { text: 'x', language: 'not a tag' } }).ok, false);
   assert.equal(pngText(frame, {}).ok, false);
   assert.equal(pngText(frame, null).ok, false);
 

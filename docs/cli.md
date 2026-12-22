@@ -403,11 +403,41 @@ report `calotype status` prints.
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
-- Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR: compact JSON with
-  `version` (1), `seed`, `profile` and `prompt`, and non-ASCII escaped as `\uXXXX` so the text stays
-  printable ASCII inside a Latin-1 chunk. The chunk is inserted before the bytes are hashed, so the
-  sidecar's `bytes` and `sha256`, the `step.done` digest and `verify` all describe the PNG on disk;
-  a copied picture therefore carries its seed, profile and prompt with it.
+- Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR when the payload is
+  Latin-1, or an `iTXt` chunk (UTF-8) when it is wider: compact JSON with `version` (1), `seed`,
+  `profile` and `prompt`. The chunk is inserted before the bytes are hashed, so the sidecar's
+  `bytes` and `sha256`, the `step.done` digest and `verify` all describe the PNG on disk; a copied
+  picture therefore carries its seed, profile and prompt with it. See "PNG metadata" below for what
+  is written, what is not (C2PA), and why.
+
+## PNG metadata
+
+A PNG that `run` or `resume` writes carries two kinds of metadata, and only one of them is inside
+the file.
+
+What Calotype writes:
+
+- one private `calotype` chunk immediately after IHDR, before any IDAT: compact JSON with `version`
+  (1), `seed`, `profile` and `prompt`. The payload is UTF-8; `pngText` writes a Latin-1 payload as
+  `tEXt` and anything wider (or an entry with a language tag or translated keyword) as an `iTXt`
+  chunk in the spec's layout - keyword, compression flag 0 and method 0, BCP 47 language tag, null,
+  translated keyword, null, UTF-8 text. `pngTexts` reads both `tEXt` and `iTXt`, and inflates an
+  iTXt chunk written with compression flag 1 and method 0. Both chunk types are safe-to-copy; the
+  chunk is unsigned text that an editor may drop or rewrite.
+- the `.json` sidecar beside the image, as the record of the step.
+
+What Calotype does not write, and why:
+
+- **C2PA / Content Credentials.** C2PA embeds a signed manifest store in a `caBX` chunk (private,
+  not safe to copy). Its boxes are hash-bound and signed, so inserting, reordering or editing any
+  chunk after signing invalidates the manifest; the spec excludes only the `caBX` chunk itself and
+  any explicitly excluded boxes such as an XMP `iTXt`. Signing needs a signing credential, a trust
+  list and a signing tool (`c2patool` or `c2pa-rs`), none of which belongs in `png.js` or in this
+  tool's zero-dependency, offline core. C2PA is therefore a separate step after the final PNG bytes
+  are fixed - and `pngText` must not be run on a signed PNG without re-signing it.
+- **XMP.** `XML:com.adobe.xmp` is ordinary text in an uncompressed `iTXt` chunk with an empty
+  language tag and translated keyword; it is readable by ExifTool and Adobe tools, but it is not a
+  provenance guarantee and this tool writes none.
 
 ## calotype resume
 
