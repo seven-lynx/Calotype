@@ -157,7 +157,7 @@ function checkColumns(template, columns, templateWhere, described) {
 }
 
 /** The location of a row in a warning or refusal: both files and lines when grids were crossed. */
-function rowWhere(row, gridWhere) {
+export function rowWhere(row, gridWhere) {
   return row.where ?? `${gridWhere}:${row.line} (${row.name})`;
 }
 
@@ -165,7 +165,7 @@ function rowWhere(row, gridWhere) {
  * The second grid a template's `cross:` key names. The value is a stem like `--vars`, resolved by the
  * same chooser; the template's path leads the refusal so the line the operator edits is on screen.
  */
-function crossOf(parsed, source, root) {
+export function crossOf(parsed, source, root) {
   if (parsed.meta.cross === undefined) return null;
   const raw = String(parsed.meta.cross).trim();
   try {
