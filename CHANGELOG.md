@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Tests
 
+- switch `test/run.test.js` to the shared `scriptedEngine` from `test/fake-engine.js` and drop its local copy and the `EngineError` import it leaves unused (#12): every `answer`, `die` and `version` call site is unchanged.
 - import `scriptedEngine` in `test/control.test.js` from `test/fake-engine.js`, where the engine now takes `onStep`, `answer`, `die` and `version` hooks, because the control and run suites carried a copy each and an engine-contract change had to be made twice (#12): `test/fake-engine.js` exports the union of both copies (`calls.stats`, `calls.submits`, `calls.histories`, the failed history shape, the `die` throw and the `onStep` call), and `test/control.test.js` drops its local copy.
 
 ### Fixed
