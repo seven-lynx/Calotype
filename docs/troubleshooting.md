@@ -26,8 +26,9 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--limit is "0"` | a limit renders a prefix: a whole number from 1 up, or no flag at all | drop the flag, or use `--limit 1` |
 | `--max-minutes is "0"` | a budget is whole minutes from 1 up | `--max-minutes 30`, or no flag |
 | `--skip is "abc"` | a skip names ordinals: whole numbers from 1 up, separated by commas, or no flag at all | `--skip 2`, `--skip 2,4`, or drop the flag |
-| `--skip 9 names step 9, and 2 steps is the whole edition` | a skip is a decision the log reads back, so it has to name a step the edition holds | name an ordinal the edition has |
+| `--skip 9 names step 9, and 2 steps is the whole edition` | a skip names a step the edition holds, whether `run` records the decision in its log or `critic` leaves the ordinal out of its review | name an ordinal the edition has |
 | `--skip 1,2 leaves 0 of 2 steps to render` | a run that renders nothing is the empty pass this project does not print, and a `resume` of it would have nothing to finish | skip fewer steps, or none at all |
+| `--skip 1,2 leaves 0 done steps to review` | the selection left no done image to send to the vision model, so `critic` refuses it before any call | widen the selection, raise `--limit`, or skip fewer ordinals |
 | `--select "nope" names no row in vars/example.csv` | a selector speaks the first column's row name, and no row in the grid carries that name | name one of the rows the sentence lists |
 | `--select "a mug" names 2 rows in vars/twice.csv (lines 2, 3)` | two rows share the first column's value, so the name does not pick one row | rename one of the rows, or select another |
 | `--select a cream knit sweater with --from a stoneware mug leaves 0 rows of vars/example.csv` | `--from` starts at its row from the top of the full grid, and the selection has no row at or after it | widen the selection, or move `--from` earlier |

@@ -143,6 +143,7 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
   ['## exit 3 - the plan is wrong', 'records no prompt, so there is nothing to read the image against'],
+  ['## exit 3 - the plan is wrong', 'leaves 0 done steps to review'],
   ['## exit 2 - the machine', 'engine unreachable at http://127.0.0.1:8188/system_stats: fetch failed'],
   ['## exit 2 - the machine', 'engine answered 400 at /prompt'],
   ['## exit 2 - the machine', 'not a verb: runn'],
@@ -307,6 +308,19 @@ test('the calotype export section refuses a target inside runs/', () => {
     body,
     /may not resolve inside `runs\/`/,
     'docs/cli.md export does not refuse a target inside runs/',
+  );
+});
+
+test('the calotype critic section names the progress line and the --limit/--skip selection', () => {
+  const body = section(page('cli.md'), '## calotype critic');
+  assert.match(body, /read  1\/2  a matte black coffee tumbler/, 'docs/cli.md critic does not show the progress line');
+  assert.match(body, /--limit N/, 'docs/cli.md critic does not name --limit N');
+  assert.match(body, /--skip N\[,N\]/, 'docs/cli.md critic does not name --skip N[,N]');
+  assert.match(body, /leaves 0 done steps to review/, 'docs/cli.md critic does not name the empty-selection refusal');
+  assert.match(
+    page('troubleshooting.md'),
+    /--skip 1,2 leaves 0 done steps to review/,
+    'docs/troubleshooting.md does not answer the empty critic selection at exit 3',
   );
 });
 
