@@ -176,6 +176,13 @@ is on the line. A project with no matching history still reads `unknown - the pr
 expect.secPerImage` rather than `0.0`, and `disk` is the raw four bytes per pixel with the arithmetic
 in the sentence, because a PNG compresses and a rounded number is not a measurement.
 
+The seed hashes the template, the row columns the template's `{{placeholder}}`s actually render,
+and the profile's render keys. A grid column the sentence never uses is a label: editing it moves
+no seed, so two rows that differ only in an unused column still render one image. Two rows with
+the same name are refused when the grid is read, before any selection or render. Rows are not
+de-duplicated on purpose: with a fixed seed, two identical rows rendering the same image is the
+comparison a grid exists for, not an accident to collapse.
+
 - `--template NAME` - the stem, with or without `.md`. With no flag the project has to hold exactly
   one template; two is a question, and the refusal names both. The flag repeats as a pair with
   `--vars`: `--template emblem --vars networks --template lockup --vars networks` prices one flat
@@ -195,15 +202,21 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   3.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
-  written in, and a name no row carries, or one two rows share, is exit 3 naming the flag.
+  written in, and a name no row carries is exit 3 naming the flag. A grid holding two rows of one
+  name is refused before selection, naming the duplicate line and the first.
 - `--from NAME` - start at that row, inclusive, and price the tail of the grid. The row is found
   from the top of the full grid, not from the selection beside it, so `--select` with `--from`
   prices the selected rows at or after that anchor; an intersection that names nothing is exit 3.
+- `maxCells` - `calotype.json`'s cell cap, a whole number from 0 up (default 500; 0 turns it off).
+  An edition's images multiply rows by `count:` and by the cross grid, so a plan over the cap exits 3
+  naming the count, the cap and how to narrow it (`--select`, `--from`, a smaller `count:`), before
+  any image is priced or rendered.
 - `--accept-license` - price an edition whose profile carries a licence the table does not allow, once
   the terms are read. Without it the refusal is exit 3 naming the licence and this flag, and no line
   of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
-  more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
+  more, a grid with two rows of one name, a plan over `maxCells` or a malformed `maxCells`, a profile
+  that cannot be loaded, a licence the table does not allow and `--accept-license`
   has not answered, unequal repeated pair counts, templates naming different profiles, a cross
   grid that names no grid, shares a column with the primary grid, or is the same grid as `--vars`).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The

@@ -12,7 +12,7 @@ import { main } from '../src/cli.js';
 import { PlanError } from '../src/errors.js';
 import { plan } from '../src/plan.js';
 import { fakeEngine } from './fake-engine.js';
-import { PROJECT, PROFILE, makeRoot, remove, write } from './tree.js';
+import { CONFIG, PROJECT, PROFILE, makeRoot, remove, write } from './tree.js';
 
 const noFetch = async () => {
   throw new TypeError('fetch failed');
@@ -187,6 +187,59 @@ test('plan opens no socket and calls no engine', async (t) => {
   // `noFetch` throws if it is ever called, and every counter on the engine has to stay at zero.
   assert.equal(await main(['plan'], streams, root, { engine, fetch: noFetch }), 0);
   assert.deepEqual(engine.calls, { stats: 0, free: 0, submit: 0, history: 0, queue: 0, objectInfo: 0 });
+});
+
+test('a grid with two rows of one name is refused at plan time, before any selection', async (t) => {
+  const root = project(t, {
+    'vars/example.csv': 'product,surface\na mug,oak\na mug,slate\n',
+  });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.deepEqual(out, []);
+  assert.match(err.join('\n'), /vars\/example\.csv:3: row name "a mug" is already at line 2/);
+});
+
+test('an edition over maxCells is refused with the cap and the ways to narrow it', async (t) => {
+  const root = project(t, {
+    'vars/example.csv': 'product,surface\n' + 'a mug,oak\n' + 'a sweater,linen\n' + 'a bowl,slate\n',
+    'calotype.json': `${JSON.stringify({ ...CONFIG, maxCells: 2 }, null, 2)}\n`,
+  });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.deepEqual(out, []);
+  assert.match(err.join('\n'), /prices 3 images, over the maxCells cap of 2 in calotype\.json/);
+  assert.match(err.join('\n'), /--select, --from or a smaller count/);
+
+  // 0 turns the cap off, so a project that really means to spend the card can say so.
+  write(root, { 'calotype.json': `${JSON.stringify({ ...CONFIG, maxCells: 0 }, null, 2)}\n` });
+  const allowed = capture();
+  assert.equal(await main(['plan'], allowed.streams, root), 0);
+  assert.match(allowed.out.join('\n'), /^images  3$/m);
+});
+
+test('a malformed maxCells is a plan error naming the key, not an edition priced past it', async (t) => {
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, maxCells: 'many' }, null, 2)}\n`,
+  });
+  const { streams, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.match(err.join('\n'), /calotype\.json: maxCells is "many"/);
+});
+
+test('editing a column the template never renders leaves every seed unchanged', async (t) => {
+  const body = '{{product}}, soft window light, 35mm film, shallow focus\n';
+  const root = project(t, {
+    'templates/smoke.md': `---\nprofile: klein-4b-fp8\n---\n${body}`,
+    'vars/example.csv': 'product,note\na mug,first label\na sweater,second label\n',
+  });
+  const before = capture();
+  assert.equal(await main(['plan'], before.streams, root), 0);
+  const seeds = table(before.out).map(([, value]) => value);
+
+  write(root, { 'vars/example.csv': 'product,note\na mug,changed label\na sweater,also changed\n' });
+  const after = capture();
+  assert.equal(await main(['plan'], after.streams, root), 0);
+  assert.deepEqual(table(after.out).map(([, value]) => value), seeds);
 });
 
 test('a count of three multiplies the steps and leaves the first image where it was', async (t) => {

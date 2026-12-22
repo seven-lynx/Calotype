@@ -17,11 +17,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { readConfig } from './config.js';
+import { readConfig, DEFAULTS } from './config.js';
 import { PlanError } from './errors.js';
 import { readEvents } from './journal.js';
 import { imageName } from './naming.js';
 import {
+  CONFIG_FILE,
   EVENTS_FILE,
   GRAPHS_DIR,
   RUNS_DIR,
@@ -139,6 +140,24 @@ function countOf(template, where) {
     );
   }
   return count;
+}
+
+/**
+ * The project's cell cap, read from `calotype.json`. A cap is a whole number of images from 0 up,
+ * and 0 turns it off; anything else is a question about the config file, refused before a grid is
+ * priced. The default lives in `DEFAULTS` so the file `init` writes and the value a bare project
+ * reads are one number.
+ */
+function maxCellsOf(settings) {
+  const raw = settings?.maxCells ?? DEFAULTS.maxCells;
+  const text = typeof raw === 'number' ? String(raw) : String(raw).trim();
+  const cap = /^\d+$/.test(text) ? Number(text) : NaN;
+  if (!Number.isSafeInteger(cap) || cap < 0) {
+    throw new PlanError(
+      `${CONFIG_FILE}: maxCells is ${JSON.stringify(raw)} - a cell cap is a whole number of images from 0 up, where 0 turns it off`,
+    );
+  }
+  return cap;
 }
 
 /**
@@ -489,6 +508,14 @@ export function plan(options = {}) {
               rows: crossParsed.rows.length,
             },
     });
+  }
+
+  const maxCells = maxCellsOf(settings);
+  if (maxCells > 0 && steps.length > maxCells) {
+    throw new PlanError(
+      `this edition prices ${steps.length} images, over the maxCells cap of ${maxCells} in ${CONFIG_FILE} - ` +
+        'raise maxCells there (0 turns the cap off), or narrow the grid with --select, --from or a smaller count:',
+    );
   }
 
   const stepWidth = Math.max(STEP_WIDTH, String(steps.length).length);
