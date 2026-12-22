@@ -106,9 +106,10 @@ export const VERB_FLAGS = {
   // edited between the two verbs). `--template`, `--vars` and `--limit` do not appear here, because
   // a resume that re-chose the edition would be a second run under the first run's stamp (D2).
   resume: { booleans: ['accept-license'], values: ['run'] },
-  // `eject` asks the engine for one thing and reads one number back, so it reads no flags at all -
-  // and the empty row is what makes `eject --live` say whose flag that is instead of ignoring it.
-  eject: { booleans: [], values: [] },
+  // `eject` asks the engine for one thing and reads the card back, so the one flag it reads is
+  // `--wait`, the settle window in milliseconds; another verb's flag is still refused by name, so
+  // `eject --live` says doctor's flag instead of ignoring it.
+  eject: { booleans: [], values: ['wait'] },
 
   help: { booleans: [], values: [] },
 };

@@ -253,6 +253,13 @@ test('the calotype plan section says where a silent profile measures its minutes
   assert.match(body, /expect\.secPerImage/, 'docs/cli.md plan does not name the profile source it outranks');
 });
 
+test('the calotype eject section describes the settle window and --wait', () => {
+  const body = section(page('cli.md'), '## calotype eject');
+  assert.match(body, /settle window/, 'docs/cli.md eject does not name the settle window');
+  assert.match(body, /250 ms/, 'docs/cli.md eject does not name the poll interval');
+  assert.match(body, /--wait MS/, 'docs/cli.md eject does not name --wait MS');
+});
+
 test('the calotype run section names the spreadsheet its log folds into', () => {
   const body = section(page('cli.md'), '## calotype run');
   assert.match(

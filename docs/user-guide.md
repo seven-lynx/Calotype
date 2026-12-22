@@ -231,9 +231,11 @@ Verbs:
 - `verify [--run STAMP]` - re-hashes each done image against its sidecar and the log
   digest, and opens the PNG. Exit 0 all agree, 1 any FAIL, 3 stamp not found, 2
   unreadable. Writes nothing (src/evidence.js verifyEdition).
-- `eject` - `/system_stats`, `POST /free`, `/system_stats`; prints the GiB reclaimed.
-  Reads no flags. Exit 0 or 2. Writes nothing, opens no run (src/control.js eject;
-  src/cli.js eject block).
+- `eject [--wait MS]` - `/system_stats`, `POST /free`, then `/system_stats` every 250 ms
+  for up to 2000 ms by default until free VRAM rises and holds or the window expires;
+  prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number
+  of milliseconds from 0 up. Exit 0, 3 for a bad `--wait`, or 2 for the engine.
+  Writes nothing, opens no run (src/control.js eject; src/cli.js eject block).
 - `help` / `--version` - the help table; the version line (src/cli.js:93-100).
 
 Exit codes (src/cli.js:93-96; docs/cli.md table):
@@ -382,9 +384,9 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
 - Known limits (docs/compat.md section 4): measured on one engine (ComfyUI 0.47.0), one
   card (RTX 3060 Ti), one profile (klein-4b-fp8); Windows only for those numbers (CI runs
   against a fake engine); `expand`/`critic` were verified against the test fake Ollama,
-  not a real sidecar (unverified against a live Ollama); `eject`'s number can be wrong
-  because it subtracts two `vram_free` readings that both precede the unload
-  (docs/compat.md; src/control.js).
+  not a real sidecar (unverified against a live Ollama); `eject` polls for at most its
+  settle window (2000 ms by default), so a slower unload or a worker that never acts
+  reads 0.0 after the wait (docs/compat.md; src/control.js).
 - No uninstall or cleanup verb beyond deleting `runs/`; `init` never overwrites without
   `--force`.
 
@@ -448,7 +450,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | ollama HTTP timeout 120000 ms | src/ollama.js:37 |
 | graph version 1 | src/graph.js:26 |
 | gitignored runs/, weights, tmp | .gitignore |
-| eject reads no flags | src/args.js VERB_FLAGS.eject (empty) |
+| eject reads --wait MS (settle window, default 2000) | src/args.js VERB_FLAGS.eject; src/control.js waitOf |
 | doctor/plan/status/verify write nothing | docs/cli.md "Four things hold"; src/evidence.js verifyEdition "Writes nothing" |
 | seed reproducibility (byte-for-byte) | docs/compat.md section 3; docs/guide.md |
 | quick-start output | docs/guide.md sections 1-5 (real run, 2026-12-03) |
@@ -458,7 +460,7 @@ brief, which read the repo read-only on 2026-12-21):
 
 - `expand` and `critic` were verified against the test fake Ollama, not a real live
   sidecar (docs/compat.md section 4).
-- `eject`'s reclaimed-GiB number can be wrong because the two `vram_free` readings both
-  precede the unload (docs/compat.md; src/control.js).
+- `eject`'s settle window is 2000 ms by default (`--wait MS`), so an unload slower than
+  that is reported as the wait found it (docs/compat.md; src/control.js).
 - The byte-for-byte determinism claim rests on docs/compat.md section 3 (two measured
   editions) plus docs/guide.md, not on a fresh render performed for this guide.

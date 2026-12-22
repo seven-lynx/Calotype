@@ -16,12 +16,13 @@
 // what tells a script the run stopped rather than ended.
 //
 // `eject` shares this file and none of that machinery: it stops nothing and writes nothing. It asks
-// the engine to unload every model and then measures the memory that came back, because a 200 from
-// `/free` is a request the worker may not have acted on yet.
+// the engine to unload every model and then polls `/system_stats` until the memory settles, because
+// a 200 from `/free` is a request the worker may not have acted on yet.
 
 import { existsSync, unlinkSync } from 'node:fs';
 
-import { EnvironmentError } from './errors.js';
+import { realClock } from './clock.js';
+import { EnvironmentError, PlanError } from './errors.js';
 import { PAUSE_FILE } from './paths.js';
 
 /** The three answers a loop can get, spelled once so `run` branches on a name and not on a string. */
@@ -139,20 +140,50 @@ export function stopLine({ stop, after, reason, minutes }, rendered) {
 /** A GiB for a sentence a person reads, which is the only kind of number `eject` prints. */
 const GIB = 1024 ** 3;
 
+/** How often `eject` reads `/system_stats` while waiting for the worker to act. */
+const POLL_MS = 250;
+
+/** The default settle window: the worker can take a moment to unload after `/free` answers. */
+const DEFAULT_WAIT_MS = 2000;
+
 /** The free VRAM of the first device, or 0 for an engine that answered without a number. */
 function freeBytes(stats) {
   const bytes = Number(stats?.vramFree ?? 0);
   return Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
 }
 
+/** Seconds with one decimal, the same precision the GiB line prints. */
+function seconds(ms) {
+  return (ms / 1000).toFixed(1);
+}
+
+/**
+ * `--wait MS` is the settle window in milliseconds. It arrives as text and is read here rather
+ * than trusted, the way `run` reads `--max-minutes`: a window that is not a whole number of
+ * milliseconds is a wait nobody asked for, and zero means read once and print.
+ */
+function waitOf(raw) {
+  const text = String(raw ?? '').trim();
+  if (text === '') return DEFAULT_WAIT_MS;
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) {
+    throw new PlanError(
+      `--wait is ${JSON.stringify(raw)}, and a settle window is a whole number of milliseconds from 0 up - or no flag at all`,
+    );
+  }
+  return Number(text);
+}
+
 /**
  * `eject`: ask the engine to let go of every model, then measure what actually came back.
  *
- * Two readings and one request, in that order, because `/free` sets a flag for the worker to act on
- * - a 200 is the engine accepting the request and not proof that anything left the card. So the
- * line is a difference between two `/system_stats`, never a number this tool asked for, and a `0.0`
- * is a real answer: the model is still resident and the operator should know before the next run
- * budgets VRAM it does not have.
+ * `/free` sets a flag for the worker to act on - a 200 is the engine accepting the request and not
+ * proof that anything left the card, and the worker acts after the response. So the reading is
+ * polled every 250 ms up to the settle window (2 s by default): a reading that rises and then
+ * holds level for one interval is settled and stops early; a card that never rises is polled for
+ * the whole window, which is what makes `0.0 GiB reclaimed - the engine took the request and
+ * unloaded nothing` an honest answer instead of a race. The line prints the highest settled
+ * reading and the elapsed wait, and the number is a difference between `/system_stats`, never a
+ * number this tool asked for.
  *
  * The models the loaded graph names are among the ones dropped, since `unload_models` is not
  * per-model, which is why this verb opens no profile and no `graphs/` file: a memory verb that
@@ -161,16 +192,38 @@ function freeBytes(stats) {
  * Nothing is written and no run is opened. An engine that refuses, or is not there, is an
  * `EngineError` and reaches the shell as exit 2 through `main`'s mapping - it is the machine.
  */
-export async function eject({ engine } = {}) {
+export async function eject({ engine, clock = realClock(), wait = '' } = {}) {
+  const waitMs = waitOf(wait);
   const before = await engine.stats();
   await engine.free();
-  const after = await engine.stats();
 
-  const freed = Math.max(0, freeBytes(after) - freeBytes(before));
+  const started = clock.now();
+  let free = freeBytes(before);
+  let rose = false;
+  const first = freeBytes(await engine.stats());
+  if (first > free) {
+    free = first;
+    rose = true;
+  }
+  for (;;) {
+    const elapsed = clock.now() - started;
+    if (elapsed >= waitMs) break;
+    await clock.sleep(Math.min(POLL_MS, waitMs - elapsed));
+    const next = freeBytes(await engine.stats());
+    if (next > free) {
+      free = next;
+      rose = true;
+    } else if (rose) {
+      break;
+    }
+  }
+
+  const waited = clock.now() - started;
+  const freed = Math.max(0, free - freeBytes(before));
   const size = (freed / GIB).toFixed(1);
   const said =
     Number(size) > 0
-      ? `${size} GiB reclaimed`
-      : `${size} GiB reclaimed - the engine took the request and unloaded nothing`;
+      ? `${size} GiB reclaimed after ${seconds(waited)}s`
+      : `${size} GiB reclaimed - the engine took the request and unloaded nothing after ${seconds(waited)}s`;
   return { code: 0, lines: [`eject   ${said}`] };
 }

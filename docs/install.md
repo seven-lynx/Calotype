@@ -96,7 +96,9 @@ Measured here on 2026-12-02: Ollama 0.40.19 was already running on 11434 while `
 ## 4. Eject, and what proof looks like
 
 ComfyUI has no unload endpoint that answers with a number. `POST /free` sets a flag the worker
-picks up, so the tool re-reads `/system_stats` after the call and prints the GiB that came back:
+picks up, so the tool re-reads `/system_stats` after the call - every 250 ms for up to 2 s by
+default (`--wait MS`), until free VRAM rises and holds or the window expires - and prints the
+settled GiB that came back and the elapsed wait:
 
 ```powershell
 # what the eject verb will do, by hand
@@ -104,8 +106,9 @@ curl.exe -X POST http://127.0.0.1:8188/free -H "content-type: application/json" 
 curl.exe http://127.0.0.1:8188/system_stats
 ```
 
-If `vram_free` does not rise, the flag was accepted and nothing was unloaded, and the honest report
-is `eject  requested, 0.0 GiB reclaimed` rather than a success line.
+If `vram_free` still does not rise after the wait, the flag was accepted and nothing was unloaded,
+and the honest report is `eject   0.0 GiB reclaimed - the engine took the request and unloaded
+nothing after 2.0s` rather than a success line.
 
 ## 5. What is still manual
 

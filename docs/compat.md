@@ -94,7 +94,9 @@ rather than rolled. The sizes agree as well - step 1 is 1624819 bytes in both.
 - **Windows only, for these numbers.** CI runs the suite on ubuntu, windows and macos, and every one
   of those runs is against `test/fake-engine.js`: a green matrix says the code is portable, never
   that an engine renders there.
-- **`eject` prints a number that is not the number the driver reports.** It said `0.0 GiB reclaimed`
-  over a card that went from 7343 MiB to 1887 MiB, because it subtracts two `vram_free` readings that
-  both precede the unload (`src/control.js:173`). `docs/install.md` has the by-hand proof, and a fix
-  is not in this tree yet.
+- **`eject` waits a bounded settle window and still measures one card.** After `POST /free` it
+  polls `/system_stats` every 250 ms for up to 2 s by default (`--wait MS`), stopping early only
+  once free VRAM rises and holds for one poll, so a 3 GiB unload is reported instead of the response
+  race (`src/control.js`). An unload slower than the window, or a worker that never acts, still
+  reads `0.0 GiB reclaimed - the engine took the request and unloaded nothing` after the wait;
+  `docs/install.md` has the by-hand proof.
