@@ -5,7 +5,8 @@ engine version it finds and every `run.json` records the one it ran under; this 
 combination actually exercised is written down, because ComfyUI has no semver for its API - that is
 the reason `docs/research.md:139` cites this page.
 
-Measured 2026-12-03. The edition behind every number here is the one `docs/guide.md` walks.
+Measured 2026-12-03, except the sidecar measurement in section 4, dated where it appears. The
+edition behind the engine, weight and time numbers is the one `docs/guide.md` walks.
 
 ## 1. The engine
 
@@ -88,9 +89,13 @@ rather than rolled. The sizes agree as well - step 1 is 1624819 bytes in both.
 - **One engine, one card, one profile.** No SDXL, no z-image, no other quant of klein, and no
   ComfyUI older than 0.47.0 that has the FLUX.2 nodes. A different build is a different API, and
   `/system_stats` is how a reader finds out which one they have.
-- **The sidecar verbs have never met the real sidecar.** `expand` and `critic` were verified against
-  `test/`'s fake Ollama, not against 0.40.19's HTTP, so the version `doctor` prints is the whole of
-  what is known here. A model that answers in a shape the fake does not is unmeasured.
+- **`critic` has never met the real sidecar; `expand` has.** On 2026-12-22
+  `calotype expand --select "a matte black coffee tumbler"` over `templates/smoke.md x
+  vars/example.csv` ran against Ollama 0.40.19 at `qwen3:8b`: exit 0 in 90.8 s, one row of 33
+  words, `wrote prompts/smoke--example.md`. The answer kept the template's `no text overlays`
+  despite the instruction not to write `no`, so the page is still a draft for `plan`'s lint.
+  `critic` is verified only against `test/`'s fake Ollama because `qwen3-vl:8b` is not installed
+  here, so a vision answer in a shape the fake does not is unmeasured.
 - **Windows only, for these numbers.** CI runs the suite on ubuntu, windows and macos, and every one
   of those runs is against `test/fake-engine.js`: a green matrix says the code is portable, never
   that an engine renders there.
