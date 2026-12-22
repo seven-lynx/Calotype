@@ -1,18 +1,20 @@
 // `doctor` answers one question before an image exists: could a run work on this machine, and
-// if not, what is missing. It reads; it never writes and never repairs.
+// if not, what is missing. It reads unless `--fix` is asked for; then it creates the project
+// directories `init` would and derives each checked profile's `files` from its weight names.
 //
 // It also never guesses. Without `--live` it does not open a socket, and says so on the lines
 // it skipped, because a check that decided nothing is not a pass. A non-commercial profile is
 // a plan error rather than a warning: the image would exist before anyone read the license.
 
-import { statfsSync } from 'node:fs';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 
 import { realClock } from './clock.js';
 import { readConfig } from './config.js';
+import { writeAtomic } from './fsx.js';
 import { createOllama } from './ollama.js';
-import { licenseOf, listProfiles, loadProfile } from './profiles.js';
+import { GRAPHS_DIR, PROFILES_DIR, TEMPLATES_DIR, VARS_DIR, graphsDir, profilesDir, templatesDir, varsDir } from './paths.js';
+import { licenseOf, listProfiles, loadProfile, weightFiles } from './profiles.js';
 
 const LABEL_WIDTH = 9;
 const GIB = 1024 ** 3;
@@ -46,9 +48,8 @@ function checkUrl(value) {
   return { level: 'warn', message: `${url} - not loopback, so a render may leave this machine` };
 }
 
-function format(checks) {
-  const width = Math.max(LABEL_WIDTH, ...checks.map((check) => check.label.length + 1));
-  return checks.map((check) => `${check.level.padEnd(5)}${check.label.padEnd(width)}${check.message}`);
+function format(rows, width = Math.max(LABEL_WIDTH, ...rows.map((row) => row.label.length + 1))) {
+  return rows.map((row) => `${row.level.padEnd(5)}${row.label.padEnd(width)}${row.message}`);
 }
 
 function summaryOf(checks) {
@@ -62,6 +63,55 @@ function summaryOf(checks) {
 function codeOf(checks) {
   const fails = checks.filter((check) => check.level === 'FAIL');
   return fails.length === 0 ? 0 : fails.some((check) => check.scope === 'plan') ? 3 : 2;
+}
+
+/**
+ * The repairs `doctor --fix` knows: the four project directories `init` creates, and a profile whose
+ * `files` disagree with the names it carries. A profile that cannot be parsed is left alone for the
+ * `profile` check to report, and an unchanged file is not rewritten, so a second `--fix` finds
+ * nothing to do.
+ */
+function applyFixes({ root, names }) {
+  const fixes = [];
+  const dirs = [
+    [TEMPLATES_DIR, templatesDir(root)],
+    [PROFILES_DIR, profilesDir(root)],
+    [VARS_DIR, varsDir(root)],
+    [GRAPHS_DIR, graphsDir(root)],
+  ];
+  for (const [name, dir] of dirs) {
+    if (existsSync(dir)) continue;
+    mkdirSync(dir, { recursive: true });
+    fixes.push({ level: 'fix', label: 'dir', message: `${name}/ created` });
+  }
+  for (const name of names) {
+    if (!name) continue;
+    let loaded;
+    try {
+      loaded = loadProfile(root, name);
+    } catch {
+      continue;
+    }
+    let raw;
+    try {
+      raw = JSON.parse(readFileSync(loaded.file, 'utf8'));
+    } catch {
+      continue;
+    }
+    const expected = weightFiles(raw);
+    if (expected.length === 0) continue;
+    const current = Array.isArray(raw.files) ? raw.files.map(String) : null;
+    const same =
+      current !== null && current.length === expected.length && current.every((value, index) => value === expected[index]);
+    if (same) continue;
+    writeAtomic(loaded.file, `${JSON.stringify({ ...raw, files: expected }, null, 2)}\n`);
+    fixes.push({
+      level: 'fix',
+      label: 'profile',
+      message: `${path.basename(loaded.file)}: files set to ${expected.length} derived path${expected.length === 1 ? '' : 's'} from model, textEncoder and vae`,
+    });
+  }
+  return fixes;
 }
 
 /**
@@ -236,10 +286,12 @@ export async function doctor(options = {}) {
     fetch = globalThis.fetch,
     json = false,
     allProfiles = false,
+    fix = false,
   } = options;
 
   const settings = config ?? readConfig(root);
   const names = allProfiles ? listProfiles(root) : [profile || settings.defaultProfile || ''];
+  const fixes = fix ? applyFixes({ root, names }) : [];
   const reports = [];
   let first = null;
   if (allProfiles && names.length === 0) {
@@ -259,15 +311,17 @@ export async function doctor(options = {}) {
   const code = codeOf(checks);
   const summary = summaryOf(checks);
   if (json) {
-    const document = { version: REPORT_VERSION, code, summary, reports };
-    return { code, checks, lines: JSON.stringify(document, null, 2).split('\n'), reports, summary, profile: first };
+    const document = { version: REPORT_VERSION, code, summary, reports, fixes };
+    return { code, checks, lines: JSON.stringify(document, null, 2).split('\n'), reports, summary, fixes, profile: first };
   }
+  const width = Math.max(LABEL_WIDTH, ...[...fixes, ...checks].map((row) => row.label.length + 1));
   const lines = [];
+  if (fixes.length > 0) lines.push(...format(fixes, width));
   for (const [index, report] of reports.entries()) {
-    if (index > 0) lines.push('');
-    lines.push(...format(report.checks));
+    if (index > 0 || fixes.length > 0) lines.push('');
+    lines.push(...format(report.checks, width));
     lines.push('');
     lines.push(summaryLine(report.checks));
   }
-  return { code, checks, lines, reports, summary, profile: first };
+  return { code, checks, lines, reports, summary, fixes, profile: first };
 }

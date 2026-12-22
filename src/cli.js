@@ -186,6 +186,7 @@ export async function main(
         acceptLicense: opts['accept-license'] === true,
         json: opts.json === true,
         allProfiles: opts['all-profiles'] === true,
+        fix: opts.fix === true,
         fetch,
       });
       printLines(streams.out, result.lines);

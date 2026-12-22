@@ -147,6 +147,23 @@ test('doctor refuses --all-profiles with --profile', async (t) => {
   assert.match(err.join('\n'), /--all-profiles and --profile NAME cannot both be given - pick one/);
 });
 
+test('doctor --fix runs through the dispatcher and reports each repair', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, {
+    ...PROJECT,
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, files: ['wrong.safetensors'] }, null, 2)}\n`,
+  });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['doctor', '--fix'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 0, err.join('\n'));
+  assert.match(out.join('\n'), /^fix\s+dir\s+graphs\/ created$/m);
+  assert.match(out.join('\n'), /^fix\s+profile\s+klein-4b-fp8\.json: files set to 1 derived path/m);
+  assert.equal(existsSync(path.join(root, 'graphs')), true);
+  assert.deepEqual(JSON.parse(read(root, 'profiles/klein-4b-fp8.json')).files, [
+    'models/diffusion_models/flux2-klein-4b-fp8.safetensors',
+  ]);
+});
+
 test('a broken calotype.json is a plan error at the CLI boundary', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));

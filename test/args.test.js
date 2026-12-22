@@ -112,13 +112,13 @@ test('a word that is not a boolean is a PlanError naming the flag and what it ta
 });
 
 test('booleanNames is the global pair plus the flags the verb declares', () => {
-  assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'all-profiles', 'help', 'json', 'live', 'version']);
+  assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'all-profiles', 'fix', 'help', 'json', 'live', 'version']);
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
   assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['contact', 'critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'matte', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
   assert.deepEqual(VERB_FLAGS.graph, { booleans: [], values: [] });
   assert.deepEqual(VERB_FLAGS.contact, { booleans: [], values: ['run', 'size'] });
-  assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'all-profiles', 'force', 'help', 'json', 'live', 'logo', 'version']);
+  assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'all-profiles', 'fix', 'force', 'help', 'json', 'live', 'logo', 'version']);
 });
 
 test('matte declares --run, --key and --tolerance, and plan is told whose --key it is', async (t) => {
@@ -296,7 +296,7 @@ test('a flag nobody meant is refused without a guess', () => {
   assert.throws(
     () => checkFlags({ nope: true }, 'doctor'),
     (error) =>
-      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --accept-license, --json, --all-profiles, --profile\)/.test(error.message),
+      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --accept-license, --json, --all-profiles, --fix, --profile\)/.test(error.message),
   );
   assert.equal(nearestFlag('life'), 'live');
   assert.equal(nearestFlag('prof'), 'profile');

@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import { DEFAULTS } from './config.js';
 import { GRAPHS_DIR, PROFILES_DIR, TEMPLATES_DIR, VARS_DIR, graphsDir, profilesDir, templatesDir, varsDir } from './paths.js';
+import { weightFiles } from './profiles.js';
 
 /**
  * The graph `init` copies in, read from this package rather than repeated here: the shipped file
@@ -38,20 +39,6 @@ const WEIGHTS = {
   textEncoder: 'qwen_3_4b.safetensors',
   vae: 'flux2-vae.safetensors',
 };
-
-/** Where ComfyUI keeps each of those, relative to `engine.home`. */
-const WEIGHT_DIRS = {
-  model: 'models/diffusion_models',
-  textEncoder: 'models/text_encoders',
-  vae: 'models/vae',
-};
-
-/** The `files` a profile needs for `doctor` to be able to fail, derived from the names it carries. */
-function weightFiles(profile) {
-  return Object.entries(WEIGHT_DIRS)
-    .map(([key, dir]) => (profile[key] ? `${dir}/${profile[key]}` : ''))
-    .filter((relative) => relative !== '');
-}
 
 /**
  * Apache-2.0, four steps, fits an 8 GiB card: the default has no license arithmetic in it. No
