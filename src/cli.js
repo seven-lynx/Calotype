@@ -43,6 +43,8 @@ usage
         [--accept-license]          the licence line answers terms already read
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        [--select NAME[,NAME]]        price only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--accept-license]          price a profile whose licence needs accepting
   calotype expand [--template NAME]   each row's sentence, lengthened by the text model
         [--vars NAME]                 (the same two names plan reads)
@@ -166,6 +168,8 @@ export async function main(
         config,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);

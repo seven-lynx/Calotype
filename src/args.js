@@ -65,9 +65,11 @@ export const VERB_FLAGS = {
   // types the second command, and it lifts the FAIL line the same way - a check that refuses
   // without naming the flag that proceeds is the dead end (issue #6).
   doctor: { booleans: ['live', 'accept-license'], values: ['profile'] },
-  // `plan` declares one boolean and two values, so `plan --nope` is refused rather than read and
+  // `plan` declares one boolean and four values, so `plan --nope` is refused rather than read and
   // forgotten: a verb that ignores a flag is a verb that reported on a project nobody asked about.
-  plan: { booleans: ['accept-license'], values: ['template', 'vars'] },
+  // `--select` and `--from` narrow the grid through `selectRows` before the edition is priced, so
+  // the count `plan` prints is the count `run` renders.
+  plan: { booleans: ['accept-license'], values: ['template', 'vars', 'select', 'from'] },
   // `expand` asks the sidecar for one longer sentence per grid row, so it reads the two names `plan`
   // reads - the same edition, chosen the same way - and `--out`, which is where the page lands when
   // `prompts/<template>--<vars>.md` is not the place the person wants it. No `--limit` and no

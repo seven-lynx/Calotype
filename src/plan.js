@@ -38,7 +38,7 @@ import { lintPrompt, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
 import { fillTemplate, parseTemplate } from './template.js';
-import { parseVars } from './vars.js';
+import { parseVars, selectRows } from './vars.js';
 
 /** The column every total sits in: one space past the longest label, which is `minutes`. */
 const LABEL_WIDTH = 8;
@@ -292,6 +292,8 @@ export function plan(options = {}) {
     config = null,
     template = '',
     vars = '',
+    select = '',
+    from = '',
     acceptLicense = false,
     licenseAck = '',
   } = options;
@@ -324,13 +326,15 @@ export function plan(options = {}) {
 
   const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
   const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
+  const selected = selectRows(grid, { select, from }, { where: gridFile.where });
+  const chosen = { ...grid, rows: selected };
 
   checkColumns(parsed, grid, source.where, gridFile.where);
   const count = countOf(parsed, source.where);
 
   // What the sentence says, read before it is priced. Warnings and not refusals: the rules are
   // BFL's guidance about pictures, and `plan` is a price rather than a review (docs/prompts.md).
-  const words = wordRangeOf(parsed, grid, gridFile.where);
+  const words = wordRangeOf(parsed, chosen, gridFile.where);
   const warnings = lintPrompt(parsed.body, {
     where: source.where,
     bodyLine: parsed.bodyLine,
@@ -338,7 +342,7 @@ export function plan(options = {}) {
   });
 
   const steps = [];
-  for (const row of grid.rows) {
+  for (const row of selected) {
     const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
     for (let index = 0; index < count; index += 1) {
       // The ordinal is the edition's, not the row's: a run renders this list in order, and the file
@@ -368,7 +372,7 @@ export function plan(options = {}) {
   const history = profileSeconds(loaded) === null ? historySeconds(root, loaded) : null;
   const minutes = minutesOf(loaded, steps.length, history);
   const disk = diskOf(loaded, steps.length);
-  const rows = grid.rows.length === 1 ? 'row' : 'rows';
+  const rows = selected.length === 1 ? 'row' : 'rows';
 
   const lines = [];
   // Warnings first, then a blank line, then the report - the order `run` prints them in, so a person
@@ -378,7 +382,7 @@ export function plan(options = {}) {
   if (warnings.length > 0) lines.push('');
   lines.push(
     `${'plan'.padEnd(LABEL_WIDTH)}${source.where} x ${gridFile.where} at ${loaded.name} - ` +
-      `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${grid.rows.length} ${rows}`,
+      `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${selected.length} ${rows}`,
   );
   lines.push('');
   lines.push(['step'.padEnd(stepWidth), 'seed'.padEnd(SEED_WIDTH), 'file'].join('  '));
@@ -412,7 +416,7 @@ export function plan(options = {}) {
       file: gridFile.file,
       where: gridFile.where,
       columns: grid.columns,
-      rows: grid.rows.length,
+      rows: selected.length,
     },
   };
 }

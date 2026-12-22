@@ -73,7 +73,7 @@ still exits 0 - a check that decided nothing is not evidence that something work
 ## calotype plan
 
 ```powershell
-calotype plan [--template NAME] [--vars NAME] [--accept-license]
+calotype plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--accept-license]
 ```
 
 What the edition would be, priced from three files and the project's own run logs, with no socket:
@@ -97,6 +97,12 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   one template; two is a question, and the refusal names both.
 - `--vars NAME` - the stem, with or without `.csv`, under the same rule. A path is refused: `..` in a
   flag is how a verb reads a file nobody in this project wrote.
+- `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
+  person types and the filename carries. Rows come back in grid order whatever order the names were
+  written in, and a name no row carries, or one two rows share, is exit 3 naming the flag.
+- `--from NAME` - start at that row, inclusive, and price the tail of the grid. The row is found
+  from the top of the full grid, not from the selection beside it, so `--select` with `--from`
+  prices the selected rows at or after that anchor; an intersection that names nothing is exit 3.
 - `--accept-license` - price an edition whose profile carries a licence the table does not allow, once
   the terms are read. Without it the refusal is exit 3 naming the licence and this flag, and no line
   of the report prints.
