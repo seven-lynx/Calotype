@@ -36,6 +36,33 @@ test('an unknown license is refused by name, not defaulted', () => {
   assert.throws(() => validateProfile({ ...PROFILE, license: 'cc-by' }), /unknown license "cc-by"/);
 });
 
+test('a seedPolicy other than derived is refused by name, not silently derived', () => {
+  assert.equal(validateProfile({ ...PROFILE, seedPolicy: 'derived' }).seedPolicy, 'derived');
+  assert.equal(validateProfile(PROFILE).seedPolicy, undefined);
+  for (const seedPolicy of ['random', 'RANDOM', 1, true, null]) {
+    assert.throws(
+      () => validateProfile({ ...PROFILE, seedPolicy }),
+      (error) =>
+        error instanceof PlanError &&
+        error.message.includes(`seedPolicy ${JSON.stringify(seedPolicy)} is not supported`),
+      `seedPolicy ${String(seedPolicy)}`,
+    );
+  }
+});
+
+test('a profile on disk with seedPolicy random is refused by loadProfile', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, {
+    ...PROJECT,
+    'profiles/random.json': JSON.stringify({ ...PROFILE, name: 'random', seedPolicy: 'random' }),
+  });
+  assert.throws(
+    () => loadProfile(root, 'random'),
+    (error) => error instanceof PlanError && /seedPolicy "random" is not supported/.test(error.message),
+  );
+});
+
 test('the hash ignores key order and follows a change that matters', () => {
   const reordered = Object.fromEntries(Object.entries(PROFILE).reverse());
   assert.equal(hashProfile(PROFILE), hashProfile(reordered));
