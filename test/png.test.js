@@ -1,12 +1,13 @@
-// `src/png.js` is the tree's only reader of a format it never writes, so these tests are the frames it
-// has to survive: one that is flat, one that is not, and the ones it refuses. The five filters decode
-// the same picture, because a branch no fixture reaches is a branch nobody has seen work, and every
-// refusal is asserted as a sentence rather than as "it did not work".
+// `src/png.js` reads the frames a renderer writes and writes the alpha frame a matte returns, so these
+// tests are the frames both halves have to survive: one that is flat, one that is not, the round trip
+// through the writer, and the ones they refuse. The five filters decode the same picture, because a
+// branch no fixture reaches is a branch nobody has seen work, and every refusal is asserted as a
+// sentence rather than as "it did not work".
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { pngColors, pngRead, pngScale, pngSize } from '../src/png.js';
+import { pngColors, pngRead, pngScale, pngSize, pngWrite } from '../src/png.js';
 import { gradient, paletteFrame, pngOf, solid, twoColor } from './png-fixture.js';
 
 const BLACK = [0, 0, 0];
@@ -138,6 +139,7 @@ test('a truecolor frame with an alpha channel reads its color, and the alpha is 
   const read = pngRead(frame);
   assert.equal(read.ok, true, `an alpha frame was refused: ${read.reason}`);
   assert.deepEqual([...read.pixels.subarray(0, 3)], [255, 200, 40]);
+  assert.deepEqual([...read.alpha], [255, 0], 'the two opacities are kept beside the one color');
   assert.equal(read.colors, 1, 'two opacities of one color are one color');
 });
 
@@ -199,6 +201,39 @@ test('pngScale refuses to enlarge, refuses a zero side, and answers refusals as 
   const junk = pngScale(Buffer.from('no png here'), 2);
   assert.equal(junk.ok, false);
   assert.match(junk.reason, /not the PNG signature/);
+});
+
+test('pngWrite emits a truecolor-with-alpha frame that pngRead opens with the same color and alpha', () => {
+  const pixels = Buffer.from([
+    255, 0, 0, 255,
+    0, 255, 0, 0,
+    0, 0, 255, 128,
+    255, 255, 255, 255,
+  ]);
+  const frame = pngWrite({ width: 2, height: 2, pixels });
+
+  assert.equal(frame.ok, true, `a fair frame was refused: ${frame.reason}`);
+  assert.deepEqual(pngSize(frame.bytes), { ok: true, width: 2, height: 2 });
+  const read = pngRead(frame.bytes);
+  assert.equal(read.ok, true, `the written frame was refused: ${read.reason}`);
+  assert.deepEqual([...read.pixels.subarray(0, 3)], [255, 0, 0], 'the first pixel keeps its color');
+  assert.deepEqual([...read.pixels.subarray(9, 12)], [255, 255, 255], 'the fourth pixel keeps its color');
+  assert.deepEqual([...read.alpha], [255, 0, 128, 255], 'alpha survives the round trip');
+  assert.equal(read.colors, 4);
+});
+
+test('pngWrite refuses a pixel buffer that is not width x height x 4, and a zero side', () => {
+  const short = pngWrite({ width: 2, height: 2, pixels: Buffer.alloc(12) });
+  assert.equal(short.ok, false);
+  assert.match(short.reason, /12 RGBA bytes were given, and 2x2 needs 16/);
+
+  const empty = pngWrite({ width: 0, height: 2, pixels: Buffer.alloc(0) });
+  assert.equal(empty.ok, false);
+  assert.match(empty.reason, /both sides are whole numbers at least 1/);
+
+  const text = pngWrite({ width: 1, height: 1, pixels: 'rgba' });
+  assert.equal(text.ok, false);
+  assert.match(text.reason, /not bytes this writer walks/);
 });
 
 
