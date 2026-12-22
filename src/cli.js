@@ -21,6 +21,7 @@ import { expand } from './expand.js';
 import { exportEdition, reviewEdition, runCsv, verifyEdition } from './evidence.js';
 import { graphReport } from './graph.js';
 import { init } from './init.js';
+import { matteEdition } from './matte.js';
 import { plan } from './plan.js';
 import { run, resume } from './run.js';
 import { status } from './status.js';
@@ -78,6 +79,9 @@ usage
         [--run STAMP]                 (default: the newest run in runs/)
   calotype verify [--run STAMP]       re-hash those images: exit 1 when one disagrees
         [--logo]                      and read each against the logo checklist
+  calotype matte [--run STAMP]        key the images the log calls done to alpha: .rgba.png
+        --key '#RRGGBB'               plus a .matte.json beside each sidecar
+        [--tolerance N]               0 to 255, greatest channel difference (default 0)
   calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -359,6 +363,20 @@ export async function main(
         root,
         run: typeof opts.run === 'string' ? opts.run : '',
         logo: opts.logo === true,
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
+
+    if (verb === 'matte') {
+      // A matte reads the log, the images and two flags and writes a second pair beside each
+      // sidecar, never over the original: no config, no engine and no clock, for the reason
+      // `verify` gives - the edition is already on disk.
+      const result = matteEdition({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        key: typeof opts.key === 'string' ? opts.key : '',
+        tolerance: typeof opts.tolerance === 'string' ? opts.tolerance : '',
       });
       printLines(streams.out, result.lines);
       return result.code;

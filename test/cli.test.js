@@ -3,13 +3,18 @@
 // `main` itself, with a captured stream, so the contract is checked rather than described.
 
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
 import { BOOLEANS, main, parseArgs, VERSION } from '../src/cli.js';
+import { openJournal } from '../src/journal.js';
+import { imageName } from '../src/naming.js';
+import { eventsPath, mattePath, rgbaPath, runDir } from '../src/paths.js';
+import { writeShot } from '../src/shots.js';
 import { downEngine, fakeEngine } from './fake-engine.js';
-import { PROFILE, PROJECT, makeRoot, read, remove, write } from './tree.js';
+import { pngOf } from './png-fixture.js';
+import { PROFILE, PROJECT, fastClock, makeRoot, read, remove, write } from './tree.js';
 
 const noFetch = async () => {
   throw new TypeError('fetch failed');
@@ -202,4 +207,69 @@ test('graph reads a named profile, and a profile or graph that cannot load exits
   const broken = capture();
   assert.equal(await main(['graph', 'klein-4b-fp8'], broken.streams, root), 3);
   assert.match(broken.err.join('\n'), /FAIL\s+.*graphs.*flux2\.json is not JSON: /);
+});
+
+const MATTE_STAMP = '2026-12-02T14-31-08-123Z';
+
+/** A one-step finished run whose single frame holds one exact key pixel and one white pixel. */
+function keyedRun(root) {
+  const step = 1;
+  const row = 'a key field';
+  const seed = 42;
+  const name = imageName({ step, row: { name: row }, seed });
+  mkdirSync(runDir(root, MATTE_STAMP), { recursive: true });
+  const bytes = pngOf({ width: 2, height: 1, rows: [[[255, 0, 255], [255, 255, 255]]] });
+  const shot = writeShot({
+    root,
+    stamp: MATTE_STAMP,
+    name,
+    bytes,
+    record: { name: row, step, seed, width: 2, height: 1 },
+  });
+  const journal = openJournal({ file: eventsPath(root, MATTE_STAMP), clock: fastClock() });
+  for (const event of [
+    { type: 'run.start', stamp: MATTE_STAMP, planned: 1 },
+    { type: 'step.start', step, seed },
+    { type: 'step.done', step, seed, ms: 100, image: `${name}.png`, sha256: shot.sha256 },
+    { type: 'run.end' },
+  ]) {
+    journal.append(event);
+  }
+  journal.close();
+  return { stamp: MATTE_STAMP, name };
+}
+
+test('matte keys a run through the dispatcher and opens no engine', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const { stamp, name } = keyedRun(root);
+  const engine = fakeEngine();
+  const { streams, out } = capture();
+
+  assert.equal(await main(['matte', '--key', '#FF00FF'], streams, root, { engine, fetch: noFetch }), 0);
+  assert.ok(existsSync(rgbaPath(root, stamp, name)));
+  const record = JSON.parse(readFileSync(mattePath(root, stamp, name), 'utf8'));
+  assert.equal(record.pixelsKeyed, 1);
+  assert.equal(record.pixelsLeftOver, 1);
+  assert.match(out.join('\n'), /^matte\s+runs\/.*\.rgba\.png\s+1 keyed, 1 left over$/m);
+  assert.match(out.join('\n'), /^wrote\s+runs\/.*images\/ - 1 matte pair, 1 keyed, 1 left over$/m);
+  assert.equal(engine.calls.stats, 0);
+});
+
+test('matte exits 3 on a missing or malformed key and on a stamp it has not got', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  keyedRun(root);
+
+  const missing = capture();
+  assert.equal(await main(['matte'], missing.streams, root), 3);
+  assert.match(missing.err.join('\n'), /^FAIL\s+matte needs --key '#RRGGBB'/m);
+
+  const bad = capture();
+  assert.equal(await main(['matte', '--key', 'magenta'], bad.streams, root), 3);
+  assert.match(bad.err.join('\n'), /^FAIL\s+--key "magenta" is not a #RRGGBB color/m);
+
+  const stamp = capture();
+  assert.equal(await main(['matte', '--key', '#FF00FF', '--run', 'nope'], stamp.streams, root), 3);
+  assert.match(stamp.err.join('\n'), /^FAIL\s+no run "nope"/m);
 });

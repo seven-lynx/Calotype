@@ -378,6 +378,22 @@ test('the calotype run section names the spreadsheet its log folds into', () => 
   );
 });
 
+// #28: the matte verb writes a second pair beside each sidecar, keyed by one color and a channel
+// tolerance, leaving the original PNG and the log in place.
+test('the calotype matte section names both flags, the two written files and the refusals', () => {
+  const body = section(page('cli.md'), '## calotype matte');
+  assert.match(body, /calotype matte \[--run STAMP\] --key '#RRGGBB' \[--tolerance N\]/, 'docs/cli.md matte does not show the signature');
+  assert.match(body, /--key '#RRGGBB'/, 'docs/cli.md matte does not name --key');
+  assert.match(body, /--tolerance N/, 'docs/cli.md matte does not name --tolerance');
+  assert.match(body, /\.rgba\.png/, 'docs/cli.md matte does not name the .rgba.png output');
+  assert.match(body, /\.matte\.json/, 'docs/cli.md matte does not name the .matte.json record');
+  assert.match(body, /greatest difference in any one\s+channel/, 'docs/cli.md matte does not define the tolerance');
+  assert.match(body, /never rewritten/, 'docs/cli.md matte does not say the original is untouched');
+  assert.match(body, /Exits 0/, 'docs/cli.md matte does not spell out its exit codes');
+  assert.match(body, /outside 0\.\.255/, 'docs/cli.md matte does not name the tolerance refusal');
+  assert.match(body, /copies the pair beside the original image and sidecar/, 'docs/cli.md matte does not say export carries the pair');
+});
+
 
 // `calotype help` is the surface a person meets first, and `args.js` is the grammar. When the two
 // disagree the page is wrong, because the grammar is what runs: `--live=true` reading as text was a
