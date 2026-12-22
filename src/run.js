@@ -805,6 +805,15 @@ function checkEdition({ manifest, edition, profile, hashes, stamp, state }) {
       { file: pair.template.where, key: 'sha256', was: recorded[index].template?.sha256, now: hashes.editions[index].template },
       { file: pair.grid.where, key: 'sha256', was: recorded[index].vars?.sha256, now: hashes.editions[index].vars },
     );
+    const recordedCross = recorded[index].vars?.cross;
+    if (pair.cross !== null || recordedCross !== undefined) {
+      inputs.push({
+        file: pair.cross?.where ?? recordedCross?.file ?? pair.grid.where,
+        key: 'sha256',
+        was: recordedCross?.sha256,
+        now: pair.cross === null ? undefined : hashes.editions[index].cross,
+      });
+    }
   }
   inputs.push(
     { file: `${PROFILES_DIR}/${profile.name}.json`, key: 'hash', was: manifest.profile?.hash, now: profile.hash },
@@ -902,6 +911,7 @@ export async function resume(options = {}) {
     editions: edition.editions.map((pair) => ({
       template: sha256(readFileSync(pair.template.file)),
       vars: sha256(readFileSync(pair.grid.file)),
+      ...(pair.cross === null ? {} : { cross: sha256(readFileSync(pair.cross.file)) }),
     })),
     graph: sha256(readFileSync(loaded.file, 'utf8')),
   };

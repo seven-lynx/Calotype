@@ -735,6 +735,36 @@ test('a two-pair run stopped after the first pair resumes the second, and a chan
   assert.match(refused.err.join('\n'), /templates\/lockup\.md changed since/);
 });
 
+test('a cross-grid run resumes its remaining product steps and refuses a changed cross grid', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n',
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  const first = await render(root, ['run', '--limit', '2']);
+  assert.equal(first.code, 0, first.out.join('\n') + first.err.join('\n'));
+  assert.equal(first.engine.calls.submits.length, 2);
+  const stamp = onlyStamp(root);
+  const before = manifestAndState(root, stamp);
+  assert.deepEqual(before.manifest.counts, { planned: 4, done: 2, failed: 0, skipped: 0 });
+  assert.equal(before.state.counts.pending, 2);
+
+  const resumed = await render(root, ['resume']);
+  assert.equal(resumed.code, 0, resumed.out.join('\n') + resumed.err.join('\n'));
+  assert.equal(resumed.engine.calls.submits.length, 2, 'the remaining product rows render');
+  const after = manifestAndState(root, stamp);
+  assert.deepEqual(after.manifest.counts, { planned: 4, done: 4, failed: 0, skipped: 0 });
+  assert.equal(after.manifest.vars.cross.file, 'vars/looks.csv');
+
+  write(root, {
+    'vars/looks.csv': 'composition,light\nstudio,dim tungsten\nwindow,overcast window light\n',
+  });
+  const refused = await render(root, ['resume']);
+  assert.equal(refused.code, 3);
+  assert.match(refused.err.join('\n'), /vars\/looks\.csv changed since/);
+});
+
 test('a resume says one line per image it renders, and the report is under them', async (t) => {
   const root = await project(t);
   // A resume speaks `inertWarnings` and nothing else before its first image - it re-reads the

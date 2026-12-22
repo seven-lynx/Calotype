@@ -221,6 +221,19 @@ test('contact names every template and vars pair the manifest recorded', (t) => 
   assert.equal(names.length, 2);
 });
 
+test('contact.md names the cross grid a manifest recorded', (t) => {
+  const root = project(t);
+  edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
+  const manifest = JSON.parse(readFileSync(runJsonPath(root, STAMP), 'utf8'));
+  manifest.vars.cross = { file: 'vars/looks.csv', sha256: 'f'.repeat(64) };
+  write(root, { [`runs/${STAMP}/run.json`]: `${JSON.stringify(manifest, null, 2)}\n` });
+
+  assert.equal(contactSheet({ root, run: STAMP, size: '32' }).code, 0);
+  const page = readFileSync(contactMdPath(root, STAMP), 'utf8');
+  assert.match(page, /- vars: vars\/smoke\.csv/);
+  assert.match(page, /- cross: vars\/looks\.csv/);
+});
+
 test('contact uses the default 160px edge and one column for one done step', (t) => {
   const root = project(t);
   oneStep(root, solid(200, 200, FIRST));

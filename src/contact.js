@@ -170,11 +170,15 @@ function manifestOf(root, stamp) {
   const vars = pairs
     .map((entry) => (typeof entry?.vars?.file === 'string' ? entry.vars.file : ''))
     .filter((file) => file !== '');
+  const crosses = pairs
+    .map((entry) => (typeof entry?.vars?.cross?.file === 'string' ? entry.vars.cross.file : ''))
+    .filter((file) => file !== '');
   return {
     profile,
     hash: typeof manifest.profile?.hash === 'string' ? manifest.profile.hash : '',
     templates,
     vars,
+    crosses,
   };
 }
 
@@ -318,6 +322,7 @@ function renderContact({ stamp, manifest, size, columns, steps, hasCritic }) {
     `- profile: ${manifest.profile}${manifest.hash === '' ? '' : ` (${manifest.hash})`}`,
     `- template: ${manifest.templates.join(', ')}`,
     `- vars: ${manifest.vars.join(', ')}`,
+    ...(manifest.crosses.length === 0 ? [] : [`- cross: ${manifest.crosses.join(', ')}`]),
     `- size: ${size}`,
     `- columns: ${columns}`,
     '',
