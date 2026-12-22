@@ -19,6 +19,7 @@ import { createComfy } from './engine/comfyui.js';
 import { EnvironmentError, PlanError } from './errors.js';
 import { expand } from './expand.js';
 import { exportEdition, reviewEdition, runCsv, verifyEdition } from './evidence.js';
+import { graphReport } from './graph.js';
 import { init } from './init.js';
 import { plan } from './plan.js';
 import { run, resume } from './run.js';
@@ -41,6 +42,8 @@ usage
   calotype doctor [--live]            what is missing before a run
         [--profile NAME]
         [--accept-license]          the licence line answers terms already read
+  calotype graph [PROFILE]            what run builds: nodes, placeholders and their sources
+                                      (default: defaultProfile in calotype.json)
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
         [--select NAME[,NAME]]        price only the rows named, by first-column row name
@@ -160,6 +163,18 @@ export async function main(
         profile: typeof opts.profile === 'string' ? opts.profile : '',
         acceptLicense: opts['accept-license'] === true,
         fetch,
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
+
+    if (verb === 'graph') {
+      // The cheapest verb in the tool: one profile and one graph file, no engine, no clock and no
+      // socket. It prints what `run` will submit, so a wrong weight name or a missing negative is
+      // read before an image is paid for.
+      const result = graphReport({
+        root,
+        profile: positional[1] ?? '',
       });
       printLines(streams.out, result.lines);
       return result.code;

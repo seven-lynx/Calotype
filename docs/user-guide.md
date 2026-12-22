@@ -199,6 +199,13 @@ Verbs:
   missing, 2 environment (engine down, card too small, less than 5 GiB free), 3 plan (no
   profile, unparseable JSON, missing weight, forbidden license). Reads, never writes or
   repairs (src/doctor.js; docs/cli.md "doctor").
+- `graph [PROFILE]` - what `run` will build from a profile: the `graph` header, a
+  `placeholder` table naming each declared placeholder's source (`profile`, `template`,
+  `step` or `missing`) and the profile's value where it has one, and a `node` table of every
+  node's class_type and inputs with the profile's values filled in and the rest left as
+  `{{placeholder}}`. `PROFILE` defaults to `defaultProfile`. No engine, no socket, no clock;
+  writes nothing. Exit 0, or 3 for a profile or graph that cannot be loaded
+  (src/graph.js graphReport; docs/cli.md "graph").
 - `plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME]` - prices the
   edition: seeds, file names, images/minutes/disk. No engine, no socket, no clock.
   `--template`/`--vars` take a stem (with or without extension); with no flag the project must

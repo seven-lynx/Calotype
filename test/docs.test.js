@@ -123,6 +123,8 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', '--live=yes is not a boolean'],
   ['## exit 3 - the plan is wrong', 'not licensed for commercial output'],
   ['## exit 3 - the plan is wrong', 'no profile "heavy"'],
+  ['## exit 3 - the plan is wrong', 'names no graph - add "graph": "flux2"'],
+  ['## exit 3 - the plan is wrong', 'graphs/flux2.json is not JSON'],
   ['## exit 3 - the plan is wrong', 'asks for {{surface}}'],
   ['## exit 3 - the plan is wrong', 'there is nothing to resume'],
   ['## exit 3 - the plan is wrong', 'no runs in runs/'],
@@ -300,6 +302,21 @@ test('the calotype plan section names the text lines for quoted runs', () => {
     /hyphen-spaced/,
     'docs/cli.md plan does not say a text line marks a hyphen-spaced run',
   );
+});
+
+// #7: the graph verb prints the resolved nodes and placeholder sources, and a graph that cannot
+// load is answered under exit 3.
+test('the calotype graph section shows the placeholder and node tables and exit 3 answers a broken graph', () => {
+  const body = section(page('cli.md'), '## calotype graph');
+  assert.match(body, /calotype graph \[PROFILE\]/, 'docs/cli.md graph does not show the positional profile');
+  assert.match(
+    body,
+    /graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders/,
+    'docs/cli.md graph does not show the header',
+  );
+  assert.match(body, /placeholder\s+source\s+value/, 'docs/cli.md graph does not show the placeholder table');
+  assert.match(body, /node\s+class_type\s+inputs/, 'docs/cli.md graph does not show the node table');
+  assert.match(body, /`missing`/, 'docs/cli.md graph does not name the missing source');
 });
 
 test('the calotype export section refuses a target inside runs/', () => {

@@ -70,6 +70,60 @@ still exits 0 - a check that decided nothing is not evidence that something work
   forbids the work and has not been accepted). A `warn` never moves the code.
 - Reads. It never writes and never repairs.
 
+## calotype graph
+
+```powershell
+calotype graph [PROFILE]
+```
+
+What `run` will build from a profile, read from one profile and one graph file with no engine, no
+clock and no socket:
+
+```
+graph   graphs/flux2.json for klein-4b-fp8 - 13 nodes, 11 placeholders
+
+placeholder  source    value
+cfg          profile   1
+height       profile   1024
+model        profile   flux-2-klein-4b-fp8.safetensors
+negative     template  the template's negative: line, empty when the template has none
+prompt       template  the template body, filled per grid row
+sampler      profile   euler
+seed         step      derived per step from the template, grid and profile
+steps        profile   4
+textEncoder  profile   qwen_3_4b.safetensors
+vae          profile   flux2-vae.safetensors
+width        profile   1024
+
+node      class_type             inputs
+unet      UNETLoader             unet_name=flux-2-klein-4b-fp8.safetensors, weight_dtype=default
+clip      CLIPLoader             clip_name=qwen_3_4b.safetensors, type=flux2, device=default
+vae       VAELoader              vae_name=flux2-vae.safetensors
+positive  CLIPTextEncode         clip=["clip",0], text={{prompt}}
+negative  CLIPTextEncode         clip=["clip",0], text={{negative}}
+schedule  Flux2Scheduler         steps=4, width=1024, height=1024
+guider    CFGGuider              model=["unet",0], positive=["positive",0], negative=["negative",0], cfg=1
+noise     RandomNoise            noise_seed={{seed}}
+select    KSamplerSelect         sampler_name=euler
+latent    EmptyFlux2LatentImage  width=1024, height=1024, batch_size=1
+sample    SamplerCustomAdvanced  noise=["noise",0], guider=["guider",0], sampler=["select",0], sigmas=["schedule",0], latent_image=["latent",0]
+decode    VAEDecode              samples=["sample",0], vae=["vae",0]
+save      SaveImage              filename_prefix=calotype, images=["decode",0]
+```
+
+The `placeholder` table names where each value the graph declares comes from: `profile` for a render
+key the profile carries, with its value; `template` for the `prompt` a row fills and the `negative:`
+line a template's frontmatter supplies; `step` for the seed the edition derives; and `missing` for a
+declared placeholder none of them supplies, which is the refusal `run` meets at its first step. The
+`node` table is every node the graph will submit, with the profile's values written in and the rest
+left as `{{placeholder}}`; the graph's own literals and links print as they stand.
+
+- `PROFILE` - the profile stem, with or without `.json`. With no argument it is `defaultProfile` in
+  `calotype.json`.
+- Exits 0, or 3 for a profile that cannot be loaded, a profile whose `graph` names no file, or a
+  graph that is not JSON or fails its checks.
+- Writes nothing, opens no socket and reads no clock. A graph printed twice prints the same bytes.
+
 ## calotype plan
 
 ```powershell

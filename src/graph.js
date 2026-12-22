@@ -19,8 +19,10 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
+import { readConfig } from './config.js';
 import { PlanError } from './errors.js';
 import { graphsDir } from './paths.js';
+import { loadProfile } from './profiles.js';
 
 /** What a graph file's `version` has to say. A newer number is not this build's to guess at. */
 export const GRAPH_VERSION = 1;
@@ -230,4 +232,83 @@ export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
   }
 
   return out;
+}
+
+/** A value as a node input reads it: bare when it is one word, JSON when it is not. */
+function showValue(value) {
+  if (typeof value === 'string') return /[\s,]/.test(value) ? JSON.stringify(value) : value;
+  return JSON.stringify(value);
+}
+
+/**
+ * Where one declared placeholder's value comes from, and what a reader can see of it here. A
+ * template contributes the prompt its body fills per grid row and the `negative:` line beside it;
+ * the step contributes the seed an edition derives; the profile contributes every render key it
+ * carries; and a placeholder none of them supplies is the refusal `run` would meet at its first
+ * step, printed here so the graph is read before an image is paid for.
+ */
+function placeholderSource(profile, key) {
+  if (key === 'prompt') return { source: 'template', value: 'the template body, filled per grid row' };
+  if (key === 'negative') {
+    return { source: 'template', value: "the template's negative: line, empty when the template has none" };
+  }
+  if (key === 'seed') return { source: 'step', value: 'derived per step from the template, grid and profile' };
+  if (profile[key] !== undefined) return { source: 'profile', value: showValue(profile[key]) };
+  return { source: 'missing', value: 'nothing supplies it, and run refuses at the first step' };
+}
+
+/**
+ * What `run` will build from a profile: the graph's nodes with every placeholder the profile
+ * answers filled in, and a table of every declared placeholder naming its source. Reads one
+ * profile and one graph file, writes nothing, and needs no engine, no clock and no socket. The
+ * graph's own literal inputs and links print as they stand, which is what a wrong weight name or
+ * a missing `negative:` line is read against.
+ */
+export function graphReport(options = {}) {
+  const { root = process.cwd(), profile: given = '' } = options;
+  const config = readConfig(root);
+  const name = String(given ?? '').trim() || String(config.defaultProfile ?? '').trim();
+  if (name === '') throw new PlanError('graph needs a profile - name one: `calotype graph <profile>`');
+  const profile = loadProfile(root, name);
+  const loaded = graphFor(root, profile);
+
+  const keys = Object.keys(loaded.declare).sort();
+  const nodes = Object.keys(loaded.graph);
+  const lines = [];
+  lines.push(
+    `${'graph'.padEnd(8)}graphs/${loaded.family}.json for ${profile.name} - ${nodes.length} nodes, ${keys.length} placeholders`,
+  );
+  lines.push('');
+
+  const sources = Object.fromEntries(keys.map((key) => [key, placeholderSource(profile, key)]));
+  const keyWidth = Math.max('placeholder'.length, ...keys.map((key) => key.length));
+  const sourceWidth = Math.max('source'.length, ...Object.values(sources).map((entry) => entry.source.length));
+  lines.push(['placeholder'.padEnd(keyWidth), 'source'.padEnd(sourceWidth), 'value'].join('  '));
+  for (const key of keys) {
+    const { source, value } = sources[key];
+    lines.push([key.padEnd(keyWidth), source.padEnd(sourceWidth), value].join('  ').trimEnd());
+  }
+  lines.push('');
+
+  const at = new Map();
+  for (const [key, targets] of Object.entries(loaded.declare)) {
+    for (const { node, input } of targets) at.set(`${node}.${input}`, key);
+  }
+  const idWidth = Math.max('node'.length, ...nodes.map((id) => id.length));
+  const classWidth = Math.max('class_type'.length, ...nodes.map((id) => loaded.graph[id].class_type.length));
+  lines.push(['node'.padEnd(idWidth), 'class_type'.padEnd(classWidth), 'inputs'].join('  '));
+  for (const id of nodes) {
+    const node = loaded.graph[id];
+    const inputs = Object.entries(node.inputs).map(([input, original]) => {
+      const key = at.get(`${id}.${input}`);
+      let value = original;
+      if (key !== undefined) {
+        value = sources[key].source === 'profile' ? profile[key] : `{{${key}}}`;
+      }
+      return `${input}=${showValue(value)}`;
+    });
+    lines.push([id.padEnd(idWidth), node.class_type.padEnd(classWidth), inputs.join(', ')].join('  ').trimEnd());
+  }
+
+  return { code: 0, lines };
 }

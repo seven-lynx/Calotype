@@ -9,7 +9,7 @@ import test from 'node:test';
 
 import { BOOLEANS, main, parseArgs, VERSION } from '../src/cli.js';
 import { downEngine, fakeEngine } from './fake-engine.js';
-import { PROJECT, makeRoot, read, remove, write } from './tree.js';
+import { PROFILE, PROJECT, makeRoot, read, remove, write } from './tree.js';
 
 const noFetch = async () => {
   throw new TypeError('fetch failed');
@@ -164,4 +164,42 @@ test('the licence refusal crosses the dispatcher whole, and the flag answers it'
   assert.equal(await main(['run', '--dry-run', '--accept-license'], billed.streams, root, { engine, fetch: noFetch }), 0);
   assert.match(billed.out.join('\n'), /^writes {2}nothing/m);
   assert.equal(existsSync(path.join(root, 'runs')), false);
+});
+
+test('graph prints what run will build from the default profile and opens no engine', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const engine = fakeEngine();
+  const { streams, out } = capture();
+
+  assert.equal(await main(['graph'], streams, root, { engine, fetch: noFetch }), 0);
+  const text = out.join('\n');
+  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders$/m);
+  assert.match(text, /^model\s+profile\s+flux-2-klein-4b-fp8\.safetensors$/m);
+  assert.match(text, /^prompt\s+template\s+/m);
+  assert.match(text, /^seed\s+step\s+/m);
+  assert.match(text, /^unet\s+UNETLoader\s+unet_name=flux-2-klein-4b-fp8\.safetensors, weight_dtype=default$/m);
+  assert.match(text, /^noise\s+RandomNoise\s+noise_seed=\{\{seed\}\}$/m);
+  assert.equal(engine.calls.stats, 0);
+});
+
+test('graph reads a named profile, and a profile or graph that cannot load exits 3', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+
+  const named = capture();
+  assert.equal(await main(['graph', 'klein-4b-fp8'], named.streams, root), 0);
+  assert.match(named.out.join('\n'), /^graph\s+graphs\/flux2\.json for klein-4b-fp8 /m);
+
+  write(root, { 'profiles/nograph.json': `${JSON.stringify({ ...PROFILE, name: 'nograph' }, null, 2)}\n` });
+  const nograph = capture();
+  assert.equal(await main(['graph', 'nograph'], nograph.streams, root), 3);
+  assert.match(nograph.err.join('\n'), /FAIL\s+profile nograph: names no graph/);
+
+  write(root, { 'graphs/flux2.json': '{"version": 1,\n' });
+  const broken = capture();
+  assert.equal(await main(['graph', 'klein-4b-fp8'], broken.streams, root), 3);
+  assert.match(broken.err.join('\n'), /FAIL\s+.*graphs.*flux2\.json is not JSON: /);
 });
