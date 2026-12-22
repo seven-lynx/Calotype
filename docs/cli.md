@@ -521,6 +521,41 @@ frame the codec could not read, and it writes no pair for that image.
   config, no engine, no clock. `calotype export` copies the pair beside the original image and sidecar
   when a step has it, and refuses a step that holds only one of the two.
 
+## calotype contact
+
+```powershell
+calotype contact [--run STAMP] [--size N]
+```
+
+Draws the edition the log calls `done` as one page a person can judge: `runs/<stamp>/contact.png` is
+a row-major thumbnail grid on a dark ground with an 8px gutter, each done image box-filtered down to
+`--size` (clamped to the frame's smaller side when the image is smaller than the edge) and its
+four-digit step ordinal burned into a black caption band across the bottom of the cell. The grid uses
+`ceil(sqrt(n))` columns. `runs/<stamp>/contact.md` records what the sheet shows: the profile and its
+render hash, the template, the grid, the size, the columns and one row per done step in step order
+with the image file, the row name and whether the cell was drawn or skipped. The PNGs, their
+sidecars, `run.json` and the log are never rewritten.
+
+Output is warnings first, then a `skip` line per frame the codec could not read or scale, then
+`sheet   runs/<stamp>/contact.png  2 thumbnails, 2 columns, 160 px` and
+`wrote   runs/<stamp>/contact.md`. A frame the codec refuses writes no cell and is listed as `skip` in
+`contact.md`; a run whose every frame was skipped writes neither file and exits 0 with a `skip` line
+saying there is no sheet.
+
+`contact.png` and `critic.md` read together: when `contact.png` sits beside a review, `critic` prints
+`![contact sheet](contact.png)` under its heading, `contact.md` links an existing `critic.md`, and
+`contact` inserts the sheet link once into a review that predates the sheet - whichever verb ran last
+leaves one link line.
+
+- `--run STAMP` - which run. The default is the newest in `runs/`.
+- `--size N` - the thumbnail edge in pixels, a whole number from 32 to 512, default 160. Anything
+  else is a plan error naming the flag.
+- Exits 0 (a pass, including codec skips), 3 (no run, an unknown stamp, a run with nothing done, a
+  missing or malformed `run.json` that names no profile, a `--size` outside 32..512, or a done step
+  whose image or sidecar is gone), or 2 when a file cannot be read.
+- Writes `contact.png` and `contact.md` beside the log and nothing else; with an existing `critic.md`
+  it inserts the sheet link into that page. No config, no engine, no clock.
+
 ## calotype eject
 
 ```powershell

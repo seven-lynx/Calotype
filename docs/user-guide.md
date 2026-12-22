@@ -254,6 +254,14 @@ Verbs:
   (including a codec skip), 3 for a missing or malformed key, a tolerance outside
   0..255, no run or nothing done, or 2 when a file cannot be read (src/matte.js
   matteEdition; docs/cli.md "matte").
+- `contact [--run STAMP] [--size N]` - draws the done images as one thumbnail grid,
+  `runs/<stamp>/contact.png`, with each four-digit step ordinal burned into its cell, and
+  writes `runs/<stamp>/contact.md` naming the profile, template, grid, size, columns and
+  step order. `--size` is the thumbnail edge, 32..512, default 160. Exit 0 (including
+  codec skips), 3 for no run, an unknown stamp, nothing done, a missing or malformed
+  manifest naming no profile, a bad `--size`, or a done step whose image or sidecar is
+  gone, or 2 when a file cannot be read (src/contact.js contactSheet; docs/cli.md
+  "contact").
 - `eject [--wait MS]` - `/system_stats`, `POST /free`, then `/system_stats` every 250 ms
   for up to 2000 ms by default until free VRAM rises and holds or the window expires;
   prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number
@@ -398,7 +406,8 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
   filesystem or clock, only the log.
 - Side effects are narrow. Writers: `init` (project files), `expand` (a page under
   prompts/ or --out), `run`/`resume` (runs/<stamp>/), `export` (--out), `run.csv`
-  (run.csv), `critic` (critic.md), `matte` (runs/<stamp>/images/). `doctor`, `plan`,
+  (run.csv), `critic` (critic.md), `matte` (runs/<stamp>/images/), `contact`
+  (runs/<stamp>/contact.png and contact.md). `doctor`, `plan`,
   `status`, `verify`, `help`,
   `--version` write nothing; `verify` and `eject` write nothing at all (docs/cli.md "Four
   things hold for every verb").
@@ -417,7 +426,8 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
 ## 11. For skill authors
 
 Verbs an agent calls: `init`, `doctor`/`doctor --live`, `plan`, `expand`, `run`,
-`resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`, `eject`, `help`,
+`resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`, `contact`, `eject`,
+`help`,
 `--version`. Every verb is driven through `main(argv, streams, root, deps)` with injected
 engine/fetch/clock/signals, so the suite drives each without a port or a GPU
 (src/cli.js:1-7).

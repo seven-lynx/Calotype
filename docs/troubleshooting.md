@@ -61,6 +61,11 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `no step in runs/<stamp>/ is done, and there is nothing to matte yet` | the run has no done image to key | finish it with `calotype resume`, or name another run |
 | `runs/<stamp>/images/0002__...json is missing, and the log calls step 0002 done - matte keys the edition the record describes, or none of it` | the log says the step happened and its file is not on disk, so `matte` refuses before writing any pair | restore the file, or key a run that is whole |
 | `runs/<stamp>/images/0002__....rgba.png is missing, and its matte record is on disk - export copies a whole matte pair or none of it` | a matte pair is one record and one image, and export refuses half of one | rerun `calotype matte`, or remove the leftover half |
+| `--size "16" is not a whole number from 32 to 512` | the thumbnail edge is a whole number from 32 to 512, default 160 | pass `--size 160`, or drop the flag |
+| `no step in runs/<stamp>/ is done, and there is nothing to contact yet` | the run has no done image to draw | finish it with `calotype resume`, or name another run |
+| `runs/<stamp>/run.json is missing - contact records the profile the edition was made from, and a run writes its manifest before its first image` | the manifest the sheet reads for the profile, template and grid is not on disk | restore the manifest, or contact a run that is whole |
+| `runs/<stamp>/run.json names no profile, so the sheet has nothing to say about how the edition was made` | the manifest holds no `profile.name`, so `contact.md` cannot name the edition it drew | restore the manifest, or contact another run |
+| `runs/<stamp>/images/0002__...png is missing, and the log calls step 0002 done - contact draws the edition the record describes, or none of it` | the log says the step happened and its file is not on disk, so `contact` refuses before writing any sheet | restore the file, or contact a run that is whole |
 
 ## exit 2 - the machine
 
