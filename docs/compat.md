@@ -5,8 +5,9 @@ engine version it finds and every `run.json` records the one it ran under; this 
 combination actually exercised is written down, because ComfyUI has no semver for its API - that is
 the reason `docs/research.md:139` cites this page.
 
-Measured 2026-12-03, except the sidecar measurement in section 4, dated where it appears. The
-edition behind the engine, weight and time numbers is the one `docs/guide.md` walks.
+Measured 2026-12-03, except the sidecar measurements and the critic edition in section 4, dated
+where they appear. The edition behind the engine, weight and time numbers in sections 1-3 is the
+one `docs/guide.md` walks.
 
 ## 1. The engine
 
@@ -89,13 +90,18 @@ rather than rolled. The sizes agree as well - step 1 is 1624819 bytes in both.
 - **One engine, one card, one profile.** No SDXL, no z-image, no other quant of klein, and no
   ComfyUI older than 0.47.0 that has the FLUX.2 nodes. A different build is a different API, and
   `/system_stats` is how a reader finds out which one they have.
-- **`critic` has never met the real sidecar; `expand` has.** On 2026-12-22
+- **Both sidecar verbs have met Ollama 0.40.19, on one card and one model pair.** On 2026-12-22
   `calotype expand --select "a matte black coffee tumbler"` over `templates/smoke.md x
-  vars/example.csv` ran against Ollama 0.40.19 at `qwen3:8b`: exit 0 in 90.8 s, one row of 33
-  words, `wrote prompts/smoke--example.md`. The answer kept the template's `no text overlays`
-  despite the instruction not to write `no`, so the page is still a draft for `plan`'s lint.
-  `critic` is verified only against `test/`'s fake Ollama because `qwen3-vl:8b` is not installed
-  here, so a vision answer in a shape the fake does not is unmeasured.
+  vars/example.csv` ran at `qwen3:8b`: exit 0 in 90.8 s, one row of 33 words,
+  `wrote prompts/smoke--example.md`. The answer kept the template's `no text overlays` despite the
+  instruction not to write `no`, so the page is still a draft for `plan`'s lint. A two-row edition
+  from the same template and grid rendered with `calotype run` (exit 0, 104.8 s; steps 0001 and
+  0002 at 44.4 s and 33.7 s) was then reviewed with `calotype critic` at `qwen3-vl:8b`: exit 0 in
+  150.6 s for two images, `wrote runs/2026-12-22T16-51-13-992Z/critic.md`, after the model loaded
+  with `keep_alive: "30m"` in 28.5 s. Both `/api/chat` calls carried base64 `images` in the user
+  message and returned review text in the page, so Ollama 0.40.19 accepts the vision request
+  shape. What remains unmeasured is another model's answer shape and a call longer than the
+  client's 120 s deadline.
 - **Windows only, for these numbers.** CI runs the suite on ubuntu, windows and macos, and every one
   of those runs is against `test/fake-engine.js`: a green matrix says the code is portable, never
   that an engine renders there.
