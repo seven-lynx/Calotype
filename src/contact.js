@@ -160,11 +160,21 @@ function manifestOf(root, stamp) {
   if (profile === '') {
     throw new PlanError(`${where} names no profile, so the sheet has nothing to say about how the edition was made`);
   }
+  const pairs =
+    Array.isArray(manifest.editions) && manifest.editions.length > 0
+      ? manifest.editions
+      : [{ template: manifest.template, vars: manifest.vars }];
+  const templates = pairs
+    .map((entry) => (typeof entry?.template?.file === 'string' ? entry.template.file : ''))
+    .filter((file) => file !== '');
+  const vars = pairs
+    .map((entry) => (typeof entry?.vars?.file === 'string' ? entry.vars.file : ''))
+    .filter((file) => file !== '');
   return {
     profile,
     hash: typeof manifest.profile?.hash === 'string' ? manifest.profile.hash : '',
-    template: typeof manifest.template?.file === 'string' ? manifest.template.file : '',
-    vars: typeof manifest.vars?.file === 'string' ? manifest.vars.file : '',
+    templates,
+    vars,
   };
 }
 
@@ -306,8 +316,8 @@ function renderContact({ stamp, manifest, size, columns, steps, hasCritic }) {
   }
   lines.push(
     `- profile: ${manifest.profile}${manifest.hash === '' ? '' : ` (${manifest.hash})`}`,
-    `- template: ${manifest.template}`,
-    `- vars: ${manifest.vars}`,
+    `- template: ${manifest.templates.join(', ')}`,
+    `- vars: ${manifest.vars.join(', ')}`,
     `- size: ${size}`,
     `- columns: ${columns}`,
     '',

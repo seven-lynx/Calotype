@@ -651,6 +651,47 @@ test('a run killed after image 1 resumes with one submission and two images on d
   assert.match(resumed.out.join('\n'), /2 planned, 2 done, 0 failed, 0 skipped, 0 remaining/);
 });
 
+test('a two-pair run stopped after the first pair resumes the second, and a changed pair is refused', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'templates/lockup.md':
+      '---\nprofile: klein-4b-fp8\nnegative: text, logo\n---\n{{product}} lockup on {{surface}}\n',
+  });
+  const argv = [
+    'run',
+    '--template', 'smoke', '--vars', 'example',
+    '--template', 'lockup', '--vars', 'example',
+    '--limit', '2',
+  ];
+  const first = await render(root, argv);
+  assert.equal(first.code, 0, first.out.join('\n') + first.err.join('\n'));
+  assert.equal(first.engine.calls.submits.length, 2);
+  const stamp = onlyStamp(root);
+  assert.deepEqual(manifestAndState(root, stamp).manifest.counts, { planned: 4, done: 2, failed: 0, skipped: 0 });
+
+  const resumed = await render(root, ['resume']);
+  assert.equal(resumed.code, 0, resumed.out.join('\n') + resumed.err.join('\n'));
+  assert.equal(resumed.engine.calls.submits.length, 2, 'the remaining pair renders its two steps');
+  const { manifest } = manifestAndState(root, stamp);
+  assert.deepEqual(manifest.counts, { planned: 4, done: 4, failed: 0, skipped: 0 });
+  const dir = imagesDir(root, stamp);
+  const byStep = shots(root, stamp).sidecars
+    .map((name) => JSON.parse(readFileSync(path.join(dir, name), 'utf8')))
+    .sort((left, right) => left.step - right.step);
+  assert.equal(byStep.length, 4);
+  assert.equal(byStep[2].template.file, 'templates/lockup.md');
+  assert.equal(byStep[2].negative, 'text, logo');
+  assert.equal(byStep[3].template.file, 'templates/lockup.md');
+
+  write(root, {
+    'templates/lockup.md':
+      '---\nprofile: klein-4b-fp8\nnegative: text, logo, border\n---\n{{product}} lockup on {{surface}}\n',
+  });
+  const refused = await render(root, ['resume']);
+  assert.equal(refused.code, 3);
+  assert.match(refused.err.join('\n'), /templates\/lockup\.md changed since/);
+});
+
 test('a resume says one line per image it renders, and the report is under them', async (t) => {
   const root = await project(t);
   // A resume speaks `inertWarnings` and nothing else before its first image - it re-reads the

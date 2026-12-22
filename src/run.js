@@ -746,12 +746,26 @@ function readManifest(root, stamp) {
   // The three files a resume re-reads, and the manifest is the only place they are named: the verb
   // takes no `--template`, `--vars` or graph flag, because the edition to finish is the one the log
   // began and a flag would be a request for a different one.
-  for (const key of ['template', 'vars', 'graph']) {
-    const input = manifest[key];
+  const requireInput = (entry, key) => {
+    const input = entry?.[key];
     if (input === null || typeof input !== 'object' || typeof input.file !== 'string' || input.file === '') {
       throw new PlanError(
         `${where} names no ${key} - a run records its inputs before its first image, so a manifest without one cannot say which edition to finish`,
       );
+    }
+  };
+  for (const key of ['template', 'vars', 'graph']) requireInput(manifest, key);
+  if (manifest.editions !== undefined) {
+    if (!Array.isArray(manifest.editions) || manifest.editions.length === 0) {
+      throw new PlanError(
+        `${where} editions is not a non-empty list - a manifest names every template pair before its first image`,
+      );
+    }
+    for (const entry of manifest.editions) {
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+        throw new PlanError(`${where} editions holds ${JSON.stringify(entry)}, which is not a template pair`);
+      }
+      for (const key of ['template', 'vars']) requireInput(entry, key);
     }
   }
   return manifest;
@@ -771,12 +785,27 @@ function readManifest(root, stamp) {
  */
 function checkEdition({ manifest, edition, profile, hashes, stamp, state }) {
   const where = `${RUNS_DIR}/${stamp}/${RUN_JSON}`;
-  const inputs = [
-    { file: edition.template.where, key: 'sha256', was: manifest.template.sha256, now: hashes.template },
-    { file: edition.grid.where, key: 'sha256', was: manifest.vars.sha256, now: hashes.vars },
+  const recorded =
+    Array.isArray(manifest.editions) && manifest.editions.length > 0
+      ? manifest.editions
+      : [{ template: manifest.template, vars: manifest.vars }];
+  if (recorded.length !== edition.editions.length) {
+    throw new PlanError(
+      `${where} records ${recorded.length} template pair(s) and the edition holds ${edition.editions.length} - ` +
+        'a resume finishes the pairs the log began',
+    );
+  }
+  const inputs = [];
+  for (const [index, pair] of edition.editions.entries()) {
+    inputs.push(
+      { file: pair.template.where, key: 'sha256', was: recorded[index].template?.sha256, now: hashes.editions[index].template },
+      { file: pair.grid.where, key: 'sha256', was: recorded[index].vars?.sha256, now: hashes.editions[index].vars },
+    );
+  }
+  inputs.push(
     { file: `${PROFILES_DIR}/${profile.name}.json`, key: 'hash', was: manifest.profile?.hash, now: profile.hash },
     { file: manifest.graph.file, key: 'sha256', was: manifest.graph.sha256, now: hashes.graph },
-  ];
+  );
   for (const input of inputs) {
     if (input.was === input.now) continue;
     throw new PlanError(
@@ -785,8 +814,9 @@ function checkEdition({ manifest, edition, profile, hashes, stamp, state }) {
     );
   }
   if (state.counts.planned !== edition.steps.length) {
+    const described = edition.editions.map((pair) => `${pair.template.where} x ${pair.grid.where}`).join(' + ');
     throw new PlanError(
-      `${where} plans ${state.counts.planned} steps and ${edition.template.where} x ${edition.grid.where} holds ${edition.steps.length} - ` +
+      `${where} plans ${state.counts.planned} steps and ${described} holds ${edition.steps.length} - ` +
         'the log and the edition disagree, and a resume does not guess which of them to render',
     );
   }
@@ -843,12 +873,16 @@ export async function resume(options = {}) {
   const read = readEvents(eventsPath(root, stamp), { where });
   const state = fold(read.events, emptyState(read.warnings));
   const manifest = readManifest(root, stamp);
+  const pairs =
+    Array.isArray(manifest.editions) && manifest.editions.length > 0
+      ? manifest.editions
+      : [{ template: manifest.template, vars: manifest.vars }];
 
   const edition = plan({
     root,
     config: settings,
-    template: stemOfFile(manifest.template.file, '.md'),
-    vars: stemOfFile(manifest.vars.file, '.csv'),
+    template: pairs.map((entry) => stemOfFile(entry.template.file, '.md')),
+    vars: pairs.map((entry) => stemOfFile(entry.vars.file, '.csv')),
     select: typeof manifest.vars.select === 'string' ? manifest.vars.select : '',
     from: typeof manifest.vars.from === 'string' ? manifest.vars.from : '',
     // The run the flag started does not need the flag again: the acceptance is in the log this verb
@@ -861,8 +895,10 @@ export async function resume(options = {}) {
   const profile = edition.profile;
   const loaded = graphFor(root, profile);
   const hashes = {
-    template: sha256(readFileSync(edition.template.file)),
-    vars: sha256(readFileSync(edition.grid.file)),
+    editions: edition.editions.map((pair) => ({
+      template: sha256(readFileSync(pair.template.file)),
+      vars: sha256(readFileSync(pair.grid.file)),
+    })),
     graph: sha256(readFileSync(loaded.file, 'utf8')),
   };
   checkEdition({ manifest, edition, profile, hashes, stamp, state });
