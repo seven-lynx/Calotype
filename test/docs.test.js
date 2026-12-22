@@ -244,6 +244,15 @@ test('the README Install block names a command this tree can run', () => {
 // The run section is where a reader looks for what a run leaves behind, and the spreadsheet is not
 // one of them: `calotype run.csv` folds the log after the fact. A page that lists the directory and
 // stops at `images/` leaves the fifth file to be discovered by `help`.
+// `plan` prints a measured minutes line when the profile is silent, and the plan page is where an
+// operator reads where that number comes from and which source wins.
+test('the calotype plan section says where a silent profile measures its minutes', () => {
+  const body = section(page('cli.md'), '## calotype plan');
+  assert.match(body, /median/, 'docs/cli.md plan does not say the fallback is the median done step');
+  assert.match(body, /measured over/, 'docs/cli.md plan never names the measured corpus wording');
+  assert.match(body, /expect\.secPerImage/, 'docs/cli.md plan does not name the profile source it outranks');
+});
+
 test('the calotype run section names the spreadsheet its log folds into', () => {
   const body = section(page('cli.md'), '## calotype run');
   assert.match(
