@@ -10,10 +10,10 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { PlanError } from '../src/errors.js';
-import { graph, graphFor, listGraphs, loadGraph, parseGraph } from '../src/graph.js';
+import { graph, graphFor, graphReport, listGraphs, loadGraph, parseGraph } from '../src/graph.js';
 import { init } from '../src/init.js';
 import { loadProfile } from '../src/profiles.js';
-import { makeRoot, read, remove, write } from './tree.js';
+import { PROFILE, makeRoot, read, remove, write } from './tree.js';
 
 /** The file this package ships, read the way `init` reads it. */
 const SHIPPED = fileURLToPath(new URL('../graphs/flux2.json', import.meta.url));
@@ -319,4 +319,50 @@ test('init writes the graph its profile names, and that graph fills from the pro
   assert.equal(filled.latent.inputs.width, 1024);
   assert.equal(filled.positive.inputs.text, 'a cup on a desk');
   assert.equal(filled.negative.inputs.text, '');
+});
+
+test('graphReport prints each placeholder with its source and each resolved node', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  init({ root });
+
+  const result = graphReport({ root, profile: 'klein-4b-fp8' });
+  assert.equal(result.code, 0);
+  const text = result.lines.join('\n');
+  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders$/m);
+  assert.match(text, /^placeholder\s+source\s+value$/m);
+  assert.match(text, /^model\s+profile\s+flux-2-klein-4b-fp8\.safetensors$/m);
+  assert.match(text, /^steps\s+profile\s+4$/m);
+  assert.match(text, /^prompt\s+template\s+the template body, filled per grid row$/m);
+  assert.match(text, /^negative\s+template\s+/m);
+  assert.match(text, /^seed\s+step\s+derived per step from the template, grid and profile$/m);
+  assert.match(text, /^node\s+class_type\s+inputs$/m);
+  assert.match(text, /^unet\s+UNETLoader\s+unet_name=flux-2-klein-4b-fp8\.safetensors, weight_dtype=default$/m);
+  assert.match(text, /^positive\s+CLIPTextEncode\s+clip=\["clip",0\], text=\{\{prompt\}\}$/m);
+  assert.match(text, /^negative\s+CLIPTextEncode\s+clip=\["clip",0\], text=\{\{negative\}\}$/m);
+  assert.match(text, /^noise\s+RandomNoise\s+noise_seed=\{\{seed\}\}$/m);
+  assert.match(text, /^schedule\s+Flux2Scheduler\s+steps=4, width=1024, height=1024$/m);
+  assert.match(text, /^latent\s+EmptyFlux2LatentImage\s+width=1024, height=1024, batch_size=1$/m);
+});
+
+test('graphReport defaults to the config profile and marks a placeholder nothing supplies', (t) => {
+  const root = rootWith({
+    flux1: {
+      ...flux1(),
+      declare: { ...flux1().declare, lora: { node: 'unet', input: 'unet_name' } },
+    },
+  });
+  t.after(() => remove(root));
+  write(root, {
+    'calotype.json': `${JSON.stringify({ defaultProfile: 'only' }, null, 2)}\n`,
+    'profiles/only.json': `${JSON.stringify({ ...PROFILE, name: 'only', graph: 'flux1' }, null, 2)}\n`,
+  });
+
+  const result = graphReport({ root });
+  const text = result.lines.join('\n');
+  assert.match(text, /^graph\s+graphs\/flux1\.json for only - 9 nodes, 3 placeholders$/m);
+  assert.match(text, /^prompt\s+template\s+/m);
+  assert.match(text, /^seed\s+step\s+/m);
+  assert.match(text, /^lora\s+missing\s+nothing supplies it, and run refuses at the first step$/m);
+  assert.match(text, /^unet\s+UNETLoader\s+unet_name=\{\{lora\}\}, weight_dtype=default$/m);
 });
