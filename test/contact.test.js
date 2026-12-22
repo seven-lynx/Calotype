@@ -202,6 +202,25 @@ test('contact draws the done images into one sheet with the step number burned i
   assert.equal(readFileSync(contactMdPath(root, STAMP), 'utf8'), page, 'a second pass writes the same page');
 });
 
+test('contact names every template and vars pair the manifest recorded', (t) => {
+  const root = project(t);
+  const names = edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
+  const manifest = JSON.parse(readFileSync(runJsonPath(root, STAMP), 'utf8'));
+  manifest.editions = [
+    { template: manifest.template, vars: manifest.vars },
+    {
+      template: { file: 'templates/lockup.md', sha256: 'd'.repeat(64) },
+      vars: { file: 'vars/other.csv', sha256: 'e'.repeat(64), steps: 2 },
+    },
+  ];
+  write(root, { [`runs/${STAMP}/run.json`]: `${JSON.stringify(manifest, null, 2)}\n` });
+  assert.equal(contactSheet({ root, run: STAMP, size: '32' }).code, 0);
+  const page = readFileSync(contactMdPath(root, STAMP), 'utf8');
+  assert.match(page, /- template: templates\/smoke\.md, templates\/lockup\.md/);
+  assert.match(page, /- vars: vars\/smoke\.csv, vars\/other\.csv/);
+  assert.equal(names.length, 2);
+});
+
 test('contact uses the default 160px edge and one column for one done step', (t) => {
   const root = project(t);
   oneStep(root, solid(200, 200, FIRST));

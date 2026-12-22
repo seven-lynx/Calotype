@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { BOOLEANS, booleanNames, checkFlags, coerceBooleans, parseArgs } from './args.js';
+import { BOOLEANS, REPEATED, booleanNames, checkFlags, coerceBooleans, parseArgs } from './args.js';
 import { realClock } from './clock.js';
 import { readConfig } from './config.js';
 import { eject } from './control.js';
@@ -48,6 +48,7 @@ usage
                                       (default: defaultProfile in calotype.json)
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        (repeat --template/--vars)    one edition of pairs, one flat step list
         [--select NAME[,NAME]]        price only the rows named, by first-column row name
         [--from NAME]                 start at this row, from the top of the grid
         [--accept-license]          price a profile whose licence needs accepting
@@ -63,6 +64,7 @@ usage
         [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
+        (repeat --template/--vars)    one edition of pairs, one stamp and one journal
         [--select NAME[,NAME]]        render only the rows named, by first-column row name
         [--from NAME]                 start at this row, from the top of the grid
         [--limit N]                   a prefix of the edition - one row before the whole grid
@@ -140,6 +142,14 @@ export async function main(
   const clock = deps.clock ?? realClock();
   const verb = positional[0] ?? 'help';
 
+  // Only `plan` and `run` read a repeated `--template`/`--vars` list; every other verb keeps the
+  // last writing it always had, so `expand` with two `--template` flags still expands one.
+  if (verb !== 'plan' && verb !== 'run') {
+    for (const name of REPEATED) {
+      if (Array.isArray(opts[name])) opts[name] = opts[name].at(-1);
+    }
+  }
+
   try {
     coerceBooleans(opts, booleanNames(verb));
     checkFlags(opts, verb);
@@ -196,8 +206,8 @@ export async function main(
       const result = plan({
         root,
         config,
-        template: typeof opts.template === 'string' ? opts.template : '',
-        vars: typeof opts.vars === 'string' ? opts.vars : '',
+        template: opts.template ?? '',
+        vars: opts.vars ?? '',
         select: typeof opts.select === 'string' ? opts.select : '',
         from: typeof opts.from === 'string' ? opts.from : '',
         acceptLicense: opts['accept-license'] === true,
@@ -267,8 +277,8 @@ export async function main(
         // is reached, so the default lives here and not in `run`: a caller that hands in no `say` -
         // the suite asking for a report - still gets one array of lines at the end.
         say: deps.say ?? streams.out,
-        template: typeof opts.template === 'string' ? opts.template : '',
-        vars: typeof opts.vars === 'string' ? opts.vars : '',
+        template: opts.template ?? '',
+        vars: opts.vars ?? '',
         select: typeof opts.select === 'string' ? opts.select : '',
         from: typeof opts.from === 'string' ? opts.from : '',
         limit: typeof opts.limit === 'string' ? opts.limit : '',

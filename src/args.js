@@ -9,6 +9,13 @@
 import { PlanError } from './errors.js';
 
 /**
+ * The value flags whose repetition is a list rather than a correction. `--template` and `--vars`
+ * repeat as pairs for one edition (`plan` and `run`); every other value flag keeps the last writing,
+ * because a second `--select` is one decision told twice.
+ */
+export const REPEATED = new Set(['template', 'vars']);
+
+/**
  * `--flag`, `--key value`, `--key=value`, `-h`, `-v`, and positionals.
  *
  * A flag that takes no value has to be named in `booleans`, or `--force init` would read `init`
@@ -16,15 +23,23 @@ import { PlanError } from './errors.js';
  * `--profile heavy` works without a quoting rule; the alternative, guessing, is how a CLI
  * silently does the wrong thing.
  */
-export function parseArgs(argv, booleans = new Set()) {
+export function parseArgs(argv, booleans = new Set(), repeat = REPEATED) {
   const positional = [];
   const opts = {};
+  const setValue = (name, value) => {
+    if (!repeat.has(name) || !(name in opts)) {
+      opts[name] = value;
+      return;
+    }
+    if (Array.isArray(opts[name])) opts[name].push(value);
+    else opts[name] = [opts[name], value];
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg.startsWith('--')) {
       const equals = arg.indexOf('=');
       if (equals > 2) {
-        opts[arg.slice(2, equals)] = arg.slice(equals + 1);
+        setValue(arg.slice(2, equals), arg.slice(equals + 1));
         continue;
       }
       const name = arg.slice(2);
@@ -32,7 +47,7 @@ export function parseArgs(argv, booleans = new Set()) {
       if (booleans.has(name) || following === undefined || following.startsWith('--')) {
         opts[name] = true;
       } else {
-        opts[name] = following;
+        setValue(name, following);
         index += 1;
       }
       continue;
@@ -252,7 +267,9 @@ export function checkFlags(opts, verb) {
   const allowed = new Set(['help', 'version', ...table.booleans, ...table.values]);
   for (const [name, value] of Object.entries(opts)) {
     if (!allowed.has(name)) throw new PlanError(unknownFlag(name, verb, table));
-    if (table.values.includes(name) && typeof value !== 'string') {
+    if (!table.values.includes(name)) continue;
+    const list = REPEATED.has(name) && Array.isArray(value) && value.every((item) => typeof item === 'string');
+    if (typeof value !== 'string' && !list) {
       throw new PlanError(`--${name} takes a value (--${name} NAME)`);
     }
   }

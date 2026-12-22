@@ -281,6 +281,25 @@ function diskOf(profile, images) {
 }
 
 /**
+ * The template and grid flags as one ordered list of pairs. A single value on one side broadcasts
+ * across the other side's pairs, so three templates over one grid is three `--template` flags and
+ * one `--vars`; two lists longer than one have to name the same number of pairs, and a refusal names
+ * both counts before any file is read.
+ */
+function pairList(template, vars) {
+  const templates = Array.isArray(template) ? template : [template ?? ''];
+  const grids = Array.isArray(vars) ? vars : [vars ?? ''];
+  if (templates.length !== 1 && grids.length !== 1 && templates.length !== grids.length) {
+    throw new PlanError(
+      `--template is given ${templates.length} times and --vars ${grids.length} times - repeated pairs need the same count on both sides, or a single value broadcast across the other side`,
+    );
+  }
+  const count = Math.max(templates.length, grids.length);
+  const at = (list, index) => (list.length === 1 ? list[0] : list[index]);
+  return Array.from({ length: count }, (_, index) => ({ template: at(templates, index), vars: at(grids, index) }));
+}
+
+/**
  * `{ code, lines, steps, ... }`, shaped like `init` and `doctor` so `main` prints it and returns the
  * code without knowing which verb it ran. `steps` carries the prompt and the row for the verb that
  * renders next; the lines carry only what a person reads. A plan printed twice prints the same
@@ -298,100 +317,139 @@ export function plan(options = {}) {
     licenseAck = '',
   } = options;
   const settings = config ?? readConfig(root);
-
-  const source = choose({ dir: templatesDir(root), kind: 'template', name: template });
-  const parsed = parseTemplate(readFileSync(source.file, 'utf8'), { file: source.where });
-
-  const profileName = parsed.meta.profile || settings.defaultProfile || '';
-  if (profileName === '') {
-    throw new PlanError(
-      `${source.where} names no profile, and calotype.json sets no defaultProfile - one of them has to say which profile this edition is rendered at`,
-    );
-  }
-  const loaded = loadProfile(root, profileName);
-
-  // A licence the table says is not `ok` is a refusal before an image exists, not a warning beside
-  // the price - the sentence in `profiles.js` about `license` is this line. Two answers lift it, and
-  // they are different acts: `acceptLicense` is the operator reading the terms on this call, and
-  // `licenseAck` is the tool repeating one a journal already holds (`resume` folds it from the run's
-  // own log). An ack that names another licence is not this licence's ack: the key moved after the
-  // run was logged, and the terms accepted are not the terms in front of the operator now.
-  const license = licenseOf(loaded);
-  if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
-    throw new PlanError(
-      `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
-        'read the terms, then pass --accept-license to record that you did',
-    );
-  }
-
-  const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
-  const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
-  const selected = selectRows(grid, { select, from }, { where: gridFile.where });
-  const chosen = { ...grid, rows: selected };
-
-  checkColumns(parsed, grid, source.where, gridFile.where);
-  const count = countOf(parsed, source.where);
-
-  // What the sentence says, read before it is priced. Warnings and not refusals: the rules are
-  // BFL's guidance about pictures, and `plan` is a price rather than a review (docs/prompts.md).
-  const words = wordRangeOf(parsed, chosen, gridFile.where);
-  const lintAck = parseLintMeta(parsed.meta.lint, { where: source.where });
-  const warnings = lintPrompt(parsed.body, {
-    where: source.where,
-    bodyLine: parsed.bodyLine,
-    words,
-    accept: lintAck.accept,
-    long: lintAck.long,
-  });
-
+  const pairs = pairList(template, vars);
+  const editions = [];
   const steps = [];
-  for (const row of selected) {
-    const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
-    for (let index = 0; index < count; index += 1) {
-      // The ordinal is the edition's, not the row's: a run renders this list in order, and the file
-      // names sort in that order, so `images/` reads as the run that made it.
-      const step = steps.length + 1;
-      const value = seed({ template: parsed, row, profile: loaded, index });
-      const name = imageName({ step, row, seed: value });
-      // `rowName` and `vars` are carried for the verb that renders next: the sidecar has to name the
-      // row and repeat the values it was filled with, and a run that re-parsed the grid to find them
-      // would be a second reader of the same CSV.
-      steps.push({
-        step,
-        row: row.line,
-        rowName: row.name,
-        vars: row.values,
-        index,
-        seed: value,
-        name,
-        file: `${name}.png`,
-        prompt,
-      });
+  const allWarnings = [];
+  const allTexts = [];
+  let loaded = null;
+  let profileName = '';
+  let firstWhere = '';
 
+  for (const pair of pairs) {
+    const source = choose({ dir: templatesDir(root), kind: 'template', name: pair.template });
+    const parsed = parseTemplate(readFileSync(source.file, 'utf8'), { file: source.where });
+
+    const named = parsed.meta.profile || settings.defaultProfile || '';
+    if (named === '') {
+      throw new PlanError(
+        `${source.where} names no profile, and calotype.json sets no defaultProfile - one of them has to say which profile this edition is rendered at`,
+      );
     }
+    if (profileName === '') {
+      profileName = named;
+      firstWhere = source.where;
+      loaded = loadProfile(root, profileName);
+      // A licence the table says is not `ok` is a refusal before an image exists, not a warning beside
+      // the price - the sentence in `profiles.js` about `license` is this line. Two answers lift it, and
+      // they are different acts: `acceptLicense` is the operator reading the terms on this call, and
+      // `licenseAck` is the tool repeating one a journal already holds (`resume` folds it from the run's
+      // own log). An ack that names another licence is not this licence's ack: the key moved after the
+      // run was logged, and the terms accepted are not the terms in front of the operator now.
+      const license = licenseOf(loaded);
+      if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
+        throw new PlanError(
+          `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
+            'read the terms, then pass --accept-license to record that you did',
+        );
+      }
+    } else if (named !== profileName) {
+      throw new PlanError(
+        `${source.where} names profile ${named} and ${firstWhere} names ${profileName} - one edition has one profile, so every template pair has to agree`,
+      );
+    }
+
+    const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: pair.vars });
+    const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
+    const selected = selectRows(grid, { select, from }, { where: gridFile.where });
+    const chosen = { ...grid, rows: selected };
+
+    checkColumns(parsed, grid, source.where, gridFile.where);
+    const count = countOf(parsed, source.where);
+
+    // What the sentence says, read before it is priced. Warnings and not refusals: the rules are
+    // BFL's guidance about pictures, and `plan` is a price rather than a review (docs/prompts.md).
+    const words = wordRangeOf(parsed, chosen, gridFile.where);
+    const lintAck = parseLintMeta(parsed.meta.lint, { where: source.where });
+    const warnings = lintPrompt(parsed.body, {
+      where: source.where,
+      bodyLine: parsed.bodyLine,
+      words,
+      accept: lintAck.accept,
+      long: lintAck.long,
+    });
+    allWarnings.push(...warnings);
+    for (const run of quotedRuns(parsed.body, { bodyLine: parsed.bodyLine })) {
+      const shape = run.hyphenSpaced ? ', hyphen-spaced' : '';
+      allTexts.push(`text  ${run.quoted} - ${run.characters} characters${shape}, at word ${run.word}`);
+    }
+
+    const edition = editions.length;
+    for (const row of selected) {
+      const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
+      for (let index = 0; index < count; index += 1) {
+        // The ordinal is the edition's, not the row's: a run renders this list in order, and the file
+        // names sort in that order, so `images/` reads as the run that made it.
+        const step = steps.length + 1;
+        const value = seed({ template: parsed, row, profile: loaded, index });
+        const name = imageName({ step, row, seed: value });
+        // `rowName`, `vars`, `edition` and `negative` are carried for the verb that renders next: the
+        // sidecar has to name the row, repeat the values it was filled with and say which template
+        // pair drew it, and a run that re-parsed the grid to find them would be a second reader of the
+        // same CSV.
+        steps.push({
+          step,
+          edition,
+          negative: String(parsed.meta.negative ?? ''),
+          row: row.line,
+          rowName: row.name,
+          vars: row.values,
+          index,
+          seed: value,
+          name,
+          file: `${name}.png`,
+          prompt,
+        });
+      }
+    }
+
+    editions.push({
+      template: {
+        name: source.name,
+        file: source.file,
+        where: source.where,
+        meta: parsed.meta,
+        placeholders: parsed.placeholders,
+      },
+      grid: {
+        name: gridFile.name,
+        file: gridFile.file,
+        where: gridFile.where,
+        columns: grid.columns,
+        rows: selected.length,
+      },
+    });
   }
 
   const stepWidth = Math.max(STEP_WIDTH, String(steps.length).length);
   const history = profileSeconds(loaded) === null ? historySeconds(root, loaded) : null;
   const minutes = minutesOf(loaded, steps.length, history);
   const disk = diskOf(loaded, steps.length);
-  const rows = selected.length === 1 ? 'row' : 'rows';
+  const totalRows = editions.reduce((sum, edition) => sum + edition.grid.rows, 0);
+  const rows = totalRows === 1 ? 'row' : 'rows';
 
   const lines = [];
   // Warnings first, then one `text` line per quoted run, then a blank line and the report - the
   // order `run` prints its warnings in, so a person reads the two verbs the same way. A plan with
   // nothing to warn about and no quotation opens on its header, which is not a pass: it is the
   // absence of a finding, and `warnings` in the return says so structurally.
-  const texts = quotedRuns(parsed.body, { bodyLine: parsed.bodyLine }).map((run) => {
-    const shape = run.hyphenSpaced ? ', hyphen-spaced' : '';
-    return `text  ${run.quoted} - ${run.characters} characters${shape}, at word ${run.word}`;
-  });
-  lines.push(...warningLines(warnings));
-  lines.push(...texts);
-  if (warnings.length > 0 || texts.length > 0) lines.push('');
+  lines.push(...warningLines(allWarnings));
+  lines.push(...allTexts);
+  if (allWarnings.length > 0 || allTexts.length > 0) lines.push('');
+  const described = editions.map((edition) => `${edition.template.where} x ${edition.grid.where}`).join(' + ');
   lines.push(
-    `${'plan'.padEnd(LABEL_WIDTH)}${source.where} x ${gridFile.where} at ${loaded.name} - ` +
-      `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${selected.length} ${rows}`,
+    `${'plan'.padEnd(LABEL_WIDTH)}${described} at ${loaded.name} - ` +
+      `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${totalRows} ${rows}`,
   );
   lines.push('');
   lines.push(['step'.padEnd(stepWidth), 'seed'.padEnd(SEED_WIDTH), 'file'].join('  '));
@@ -408,24 +466,13 @@ export function plan(options = {}) {
     code: 0,
     lines,
     steps,
-    warnings,
+    warnings: allWarnings,
     images: steps.length,
     bytes: disk.bytes,
     minutes: minutes.minutes,
     profile: loaded,
-    template: {
-      name: source.name,
-      file: source.file,
-      where: source.where,
-      meta: parsed.meta,
-      placeholders: parsed.placeholders,
-    },
-    grid: {
-      name: gridFile.name,
-      file: gridFile.file,
-      where: gridFile.where,
-      columns: grid.columns,
-      rows: selected.length,
-    },
+    template: editions[0].template,
+    grid: editions[0].grid,
+    editions,
   };
 }
