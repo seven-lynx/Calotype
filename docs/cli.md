@@ -36,7 +36,10 @@ about, then `next    calotype doctor`.
 
 It is idempotent, because everyone who clones runs it again: an existing file is kept, and `--force`
 is the only thing that overwrites one. A profile carries a license choice and a template carries
-wording that took thought, so neither is replaced by a rerun.
+wording that took thought, so neither is replaced by a rerun. The `license` key is read, not stored:
+a licence the table marks as not permitting commercial output is a plan error in `plan` and a FAIL
+in `doctor` until the operator passes `--accept-license`, and a run started under that flag records
+the acceptance in its log as the `license.ack` event `resume` and `status` read back.
 
 - `--force` - overwrite a file that is already there.
 - Exits 0. A directory it cannot create is not mapped to a code of its own: it reaches the shell as
@@ -46,7 +49,7 @@ wording that took thought, so neither is replaced by a rerun.
 ## calotype doctor
 
 ```powershell
-calotype doctor [--live] [--profile NAME]
+calotype doctor [--live] [--profile NAME] [--accept-license]
 ```
 
 One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url`,
@@ -58,20 +61,23 @@ still exits 0 - a check that decided nothing is not evidence that something work
 
 - `--live` - probe `engine.url` and `ollama.url` over HTTP. Without it no socket is opened at all.
 - `--profile NAME` - check this profile instead of `defaultProfile` in `calotype.json`.
+- `--accept-license` - print the `license` line as an `ok` for terms already read, naming the flag
+  on the line. It answers this call only: `doctor` writes nothing, and the record of an acceptance
+  is the `license.ack` event `calotype run --accept-license` puts in the run's own log.
 - Exits 0 when nothing is missing, 2 when the environment is wrong (engine down, a card smaller than
   the profile's `expect.vramGb`, under 5 GiB free), 3 when the plan is wrong (no profile, a
   `calotype.json` that is not JSON, a weight file the profile names that is not there, a license that
-  forbids the work). A `warn` never moves the code.
+  forbids the work and has not been accepted). A `warn` never moves the code.
 - Reads. It never writes and never repairs.
 
 ## calotype plan
 
 ```powershell
-calotype plan [--template NAME] [--vars NAME]
+calotype plan [--template NAME] [--vars NAME] [--accept-license]
 ```
 
-What the edition would be, priced from three files and no socket: the lint warnings about the
-sentence first (`prompts.md`), then
+What the edition would be, priced from three files and the project's own run logs, with no socket:
+the lint warnings about the sentence first (`prompts.md`), then
 
 ```
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows
@@ -80,7 +86,10 @@ step  seed              file
 0001  1584392716044863  0001__a-matte-black-coffee-tumbler__s1584392716044863.png
 ```
 
-then `images`, `minutes` and `disk`. `minutes` reads `unknown - the profile does not say
+then `images`, `minutes` and `disk`. `minutes` reads `expect.secPerImage` when the profile sets it;
+when the profile is silent it folds the project's own runs and takes the median `ms` of their done
+steps for the same profile and graph, printing `measured over K done steps in R runs` so the corpus
+is on the line. A project with no matching history still reads `unknown - the profile does not say
 expect.secPerImage` rather than `0.0`, and `disk` is the raw four bytes per pixel with the arithmetic
 in the sentence, because a PNG compresses and a rounded number is not a measurement.
 
@@ -88,9 +97,14 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   one template; two is a question, and the refusal names both.
 - `--vars NAME` - the stem, with or without `.csv`, under the same rule. A path is refused: `..` in a
   flag is how a verb reads a file nobody in this project wrote.
+- `--accept-license` - price an edition whose profile carries a licence the table does not allow, once
+  the terms are read. Without it the refusal is exit 3 naming the licence and this flag, and no line
+  of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
-  more, a profile that cannot be loaded).
-- Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes.
+  more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
+  has not answered).
+- Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
+  manifests and logs under `runs/` are read for the measured fallback and are never written.
 
 
 ## calotype expand
@@ -135,12 +149,12 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
 ## calotype critic
 
 ```powershell
-calotype critic [--run STAMP]
+calotype critic [--run STAMP] [--logo]
 ```
 
 The images a run's log calls done, read back by the model `ollama.visionModel` names - `qwen3-vl:8b` by
-default - each shown the sentence its own sidecar recorded. One vision call per image, and then one
-page:
+default - each shown the sentence its own sidecar recorded. One vision call per image, with the page
+written as the answers arrive:
 
 ```
 critic  runs/2026-12-02T14-31-08-123Z/ at qwen3-vl:8b - 2 images
@@ -152,18 +166,29 @@ wrote   runs/2026-12-02T14-31-08-123Z/critic.md
 The page is `# runs/<stamp>/ at qwen3-vl:8b - 2 images`, then one `## <step> <row>` heading per image,
 the sentence the image was rendered from quoted under the heading, and the review under the quote. It is
 a draft to read beside the pictures: the heading and the quote are the record's, the review is the
-model's, and the prompt it argues with is the one in the sidecar.
+model's, and the prompt it argues with is the one in the sidecar. The header lands before the first
+call and the page is rewritten after every answer, so a failure at exit 2 keeps the sections already
+answered on disk; the header counts the run's images, and a rerun replaces the page from the first
+image.
 
 The instruction the model is given is `prompts.md` in five sentences, read from the other side: describe
 what the frame holds, name what the prompt asked for and is missing, and describe a fault as what is in
 the picture instead of what to leave out. It is a reading and not a check - the review refuses nothing
 and changes no status, and `calotype verify` is still the verb that compares bytes.
 
+With `--logo` the review is asked against the logo checklist instead: `src/logo.js` holds the gate items
+and the score items, each named by its judge, and the report prints the rows above the reviews, so the
+answers read under the rubric that produced them. The checklist is one source - the verb prints it, the
+prompt is built from it, and `docs/prompts.md` points at it rather than recopying it.
+
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`, the
   same choice `status`, `run.csv`, `export` and `verify` make.
-- Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all) or 3 (no `runs/`, a stamp
-  that is not there, a `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step
-  whose image or sidecar is missing, a sidecar that records no prompt).
+- `--logo` - ask each image the logo checklist instead of the prompt match: the `critic` items of
+  `src/logo.js`, one sentence each, built into the system message by `logoReviewInstruction`.
+- Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all - a failure mid-review
+  leaves the sections already answered in `critic.md`) or 3 (no `runs/`, a stamp that is not there, a
+  `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step whose image or sidecar
+  is missing, a sidecar that records no prompt).
 - A run with no step done prints `skip` and exits 0, and writes no page: there is no image to read, and
   a page with no section is a file claiming a review happened.
 - Writes `runs/<stamp>/critic.md` and nothing else. It opens no run and appends no event, so the log
@@ -175,13 +200,22 @@ and changes no status, and `calotype verify` is still the verb that compares byt
 ## calotype run
 
 ```powershell
-calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run]
+calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run] [--accept-license]
 ```
 
 The edition, one image at a time. It prices the edition exactly as `plan` does, reads the engine
 once, then for each step appends `step.start`, submits the graph, polls `/history`, writes the PNG
 and its sidecar, and appends `step.done`. An image is written before the event that claims it, so a
 kill can leave a step the fold calls underway - never an image the log never mentions.
+
+- `--dry-run` - print the preflight `run` makes before its first image - the stamp it would use, the
+  graph and the weights it names, the card's memory against `expect.vramGb`, the step count the
+  flags priced - and stop there. Nothing is written: no `runs/` entry, no log, no manifest, and the
+  engine is asked only the read-only `/system_stats` every run already reads.
+- `--accept-license` - record that the terms of a licence the table does not allow have been read, as
+  the log's first event (`license.ack`, naming the licence), and let `plan`'s refusal pass. A run the
+  flag started needs no flag to finish: `resume` reads the acceptance back from the fold. A permitted
+  licence with the flag records nothing - the event says terms were read, and here there were none.
 
 Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
 license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
@@ -199,17 +233,6 @@ report `calotype status` prints.
   step column. Whole ordinals from 1 up, inside the edition - a skip past it is exit 3 naming the
   count - and a list that leaves nothing to render is the same empty pass `--limit 0` refuses.
 - `--template`, `--vars` - the same choice `plan` makes, from the same files.
-- `--dry-run` - print the preflight and stop before the first render. The output is the lines a real
-  run says before its first image - the template's and the graph's findings, a `--limit` past the
-  edition, any weight file that is not under `engine.home` - then a report block: `lint`, the graph
-  file with its hash, the weight files named and whether each is present, the profile's VRAM
-  expectation against what `/system_stats` reports, the exact step count after `--limit` and
-  `--skip`, and the `stamp` a run started now would open its directory under. Nothing is written:
-  no `runs/` entry, no journal, no submit - the engine sees only the read-only `/system_stats` a run
-  asks before its first image anyway, and the weight files are stat-ed, not hashed. It exits 0 when a
-  run would have started, and 2 or 3 for exactly the refusals the real preflight makes: an
-  unreachable engine, a bad flag, an edition the skips emptied. The point is to read what a run would
-  say without spending a stamp on finding out (issue #29).
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause`, the code is 0, and
   `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A file named
   `.pause` in the run's own directory does the same from outside the process, because a second process
@@ -223,13 +246,12 @@ report `calotype status` prints.
   finishes it).
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
-  not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact. With
-  `--dry-run` it writes none of them and opens none of them.
+  not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
 
 ## calotype resume
 
 ```powershell
-calotype resume [--run STAMP]
+calotype resume [--run STAMP] [--accept-license]
 ```
 
 Finishes the edition a run began, rendering only the steps the log does not call `done` or
@@ -242,6 +264,10 @@ one, then the report `calotype status` prints.
 
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`,
   because unlike a template there is one unambiguous answer.
+- `--accept-license` - answer a licence the log does not name: a profile re-licensed between the run
+  and this resume is a fresh refusal, because `license` is no render key and no hash moved. With the
+  flag the resume appends the `license.ack` before its `run.resume`, so the next fold holds the
+  acceptance and needs no flag either.
 - One SIGINT finishes the image in flight and pauses, exactly as it does in `run`: the log ends on
   `run.pause` with `reason: signal`, the code is 0, and the next `resume` renders the rest. A second
   SIGINT aborts (`run.abort`, code 4). A `.pause` file written while a resume runs is answered at the
@@ -339,7 +365,7 @@ that looks whole is the failure this verb exists to prevent.
 ## calotype verify
 
 ```powershell
-calotype verify [--run STAMP]
+calotype verify [--run STAMP] [--logo]
 ```
 
 Re-hashes the pixels the log calls done: one line per image, starting `match`, `FAIL` or `skip`, then
@@ -358,7 +384,15 @@ so only the sidecar was compared, or the codec could not read the frame and its 
 A run with no done step prints one `skip` line and exits 0. Nothing is written and no socket is
 opened: the verb reads the PNG, the sidecar and the log.
 
+With `--logo` every frame the codec can read is asked the checklist's png questions too - the gate
+findings from `src/logo.js` (single ink, edge padding), the collapse test at 16px and 64px, and the
+contrast of ink against ground against the WCAG floors - one line per answer, `match` naming what was
+measured when it passes and `FAIL` when it does not. A `FAIL` on any logo line is exit 1 like any
+other: the flag widens what is checked and changes nothing about how the report reads.
+
 - `--run STAMP` - which run. The default is the newest.
+- `--logo` - add the png legs of the checklist - the same rows `src/logo.js` holds and `critic --logo`
+  asks the model about from the other side - to each readable frame.
 - Exits 0 when every image agrees, 1 when any line is `FAIL` (the edition on disk is not the one
   the log recorded), 3 for a stamp that does not exist, 2 when a file cannot be read.
 - Writes nothing.

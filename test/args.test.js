@@ -68,11 +68,22 @@ test('a word that is not a boolean is a PlanError naming the flag and what it ta
 });
 
 test('booleanNames is the global pair plus the flags the verb declares', () => {
-  assert.deepEqual([...booleanNames('doctor')].sort(), ['help', 'live', 'version']);
+  assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'help', 'live', 'version']);
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
   assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['critic', 'doctor', 'eject', 'expand', 'export', 'help', 'init', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
-  assert.deepEqual([...BOOLEANS].sort(), ['dry-run', 'force', 'help', 'json', 'live', 'version']);
+  assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'force', 'help', 'json', 'live', 'logo', 'version']);
+});
+
+test('--dry-run is a boolean of run, and its name is its value', () => {
+  // A boolean named here is what keeps `run --dry-run` honest: the verb reads the flag, not
+  // the next word, and `--dry-run=false` coerces instead of turning into a render nobody asked for.
+  assert.ok(VERB_FLAGS.run.booleans.includes('dry-run'), 'run does not declare --dry-run');
+  assert.deepEqual([...booleanNames('run')].sort(), ['accept-license', 'dry-run', 'help', 'version']);
+  assert.deepEqual(
+    coerceBooleans(parseArgs(['run', '--dry-run'], booleanNames('run')).opts, booleanNames('run')),
+    { 'dry-run': true },
+  );
 });
 
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {
@@ -88,18 +99,25 @@ test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   assert.match(err.join('\n'), /--skip is a flag of run, not of resume/);
 });
 
-// `--dry-run` is run's own preflight (issue #29): a boolean, so `--dry-run init` cannot read `init`
-// as its value, and refused by name on the verbs that do not have a preflight to print.
-test('--dry-run is a boolean flag of run, and plan is told whose it is', async (t) => {
+test('--accept-license is a boolean of the four verbs that reach the licence refusal', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));
   write(root, PROJECT);
 
-  assert.ok(VERB_FLAGS.run.booleans.includes('dry-run'), 'run does not declare --dry-run');
-  assert.ok(BOOLEANS.has('dry-run'), '--dry-run must parse as a boolean, not swallow the next word');
+  // `plan` throws the refusal, `run` and `resume` reach it through the same call and answer it with
+  // the event, and `doctor` meets it as the FAIL line - so those four declare it and no verb that
+  // reads no licence does: `eject` is told whose flag it is, the way `--skip` is.
+  for (const verb of ['plan', 'run', 'resume', 'doctor']) {
+    assert.ok(VERB_FLAGS[verb].booleans.includes('accept-license'), `${verb} does not declare --accept-license`);
+  }
+  for (const verb of ['init', 'eject', 'expand', 'critic', 'status', 'export', 'verify']) {
+    assert.ok(!VERB_FLAGS[verb].booleans.includes('accept-license'), `${verb} declares a flag it does not read`);
+  }
+  assert.ok(BOOLEANS.has('accept-license'), 'parseArgs must see it as a flag that takes no value');
+
   const { streams, err } = capture();
-  assert.equal(await main(['plan', '--dry-run'], streams, root), 3);
-  assert.match(err.join('\n'), /--dry-run is a flag of run, not of plan/);
+  assert.equal(await main(['eject', '--accept-license'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /--accept-license is a flag of doctor, not of eject/);
 });
 
 test('coerceBooleans leaves a flag the verb does not read as text', () => {
@@ -195,7 +213,7 @@ test('a flag nobody meant is refused without a guess', () => {
   assert.throws(
     () => checkFlags({ nope: true }, 'doctor'),
     (error) =>
-      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --profile\)/.test(error.message),
+      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --accept-license, --profile\)/.test(error.message),
   );
   assert.equal(nearestFlag('life'), 'live');
   assert.equal(nearestFlag('prof'), 'profile');

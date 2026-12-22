@@ -3,6 +3,8 @@
 // `main` itself, with a captured stream, so the contract is checked rather than described.
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { BOOLEANS, main, parseArgs, VERSION } from '../src/cli.js';
@@ -110,4 +112,56 @@ test('a broken calotype.json is a plan error at the CLI boundary', async (t) => 
   const { streams, err } = capture();
   assert.equal(await main(['doctor'], streams, root), 3);
   assert.match(err.join('\n'), /FAIL\s+calotype\.json is not JSON/);
+});
+
+test('run --dry-run crosses the dispatcher whole: the preflight prints and runs/ stays absent', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  // The project `init` writes, the same one `test/run.test.js` renders against: a run prices an
+  // edition, and the edition needs its graph, which the doctor fixture alone does not carry.
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const engine = fakeEngine();
+  const { streams, out } = capture();
+
+  assert.equal(await main(['run', '--dry-run'], streams, root, { engine, fetch: noFetch }), 0);
+  const text = out.join('\n');
+  assert.match(text, /^stamp {3}\d{4}-\d{2}-\d{2}T.*not written$/m);
+  assert.match(text, /^writes {2}nothing - this stopped before the first image$/m);
+  // The one read the verb makes is the one a real run makes before its first image, and nothing else:
+  // no submit, and the `runs/` directory `run` mkdirs before it writes a manifest never appears.
+  assert.equal(engine.calls.stats, 1);
+  assert.equal(engine.calls.submit, 0);
+  assert.equal(existsSync(path.join(root, 'runs')), false);
+});
+
+test('the licence refusal crosses the dispatcher whole, and the flag answers it', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  assert.equal(await main(['init'], capture().streams, root), 0);
+  const file = 'profiles/klein-4b-fp8.json';
+  write(root, {
+    [file]: `${JSON.stringify({ ...JSON.parse(read(root, file)), license: 'non-commercial' }, null, 2)}\n`,
+  });
+
+  // `plan` prices nothing and `doctor` bills nothing until the terms are read: the refusal is the
+  // whole answer at exit 3, and the engine never hears that a run was considered.
+  const refused = capture();
+  assert.equal(await main(['plan'], refused.streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(refused.err.join('\n'), /--accept-license/);
+
+  const priced = capture();
+  assert.equal(await main(['plan', '--accept-license'], priced.streams, root, { engine: fakeEngine(), fetch: noFetch }), 0);
+  assert.match(priced.out.join('\n'), /^plan    templates\/smoke\.md/m);
+
+  // The same crossing for the two verbs that spend something: a dry-run refuses without the flag
+  // and answers with it, and the card is asked in neither case.
+  const engine = fakeEngine();
+  const dry = capture();
+  assert.equal(await main(['run', '--dry-run'], dry.streams, root, { engine, fetch: noFetch }), 3);
+  assert.equal(engine.calls.stats, 0);
+
+  const billed = capture();
+  assert.equal(await main(['run', '--dry-run', '--accept-license'], billed.streams, root, { engine, fetch: noFetch }), 0);
+  assert.match(billed.out.join('\n'), /^writes {2}nothing/m);
+  assert.equal(existsSync(path.join(root, 'runs')), false);
 });

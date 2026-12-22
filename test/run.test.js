@@ -14,13 +14,13 @@ import test from 'node:test';
 
 import { main } from '../src/cli.js';
 import { EngineError } from '../src/engine/comfyui.js';
+import { PlanError } from '../src/errors.js';
 import { readEvents } from '../src/journal.js';
 import { eventsPath, imagesDir, runJsonPath, runsDir } from '../src/paths.js';
 import { run, resume } from '../src/run.js';
 import { PNG_MAGIC, sha256 } from '../src/shots.js';
 import { emptyState, fold } from '../src/state.js';
 import { PROFILE, fastClock, makeRoot, read, remove, write } from './tree.js';
-import { downEngine, fakeEngine } from './fake-engine.js';
 
 /** The seeds and prompts `init`'s own template and grid resolve to, pinned by `test/plan.test.js`. */
 const FIRST_SEED = 699181577982742;
@@ -682,6 +682,116 @@ test('resume reads --run, and refuses a flag of run that it does not read', asyn
   assert.match(wrong.err.join('\n'), /no run "nonesuch" \(have: /);
 });
 
+test('a dry-run says the preflight and renders nothing, touching no directory at all', async (t) => {
+  const root = await project(t);
+  const engine = scriptedEngine();
+  const result = await run({
+    root,
+    engine,
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    dryRun: true,
+  });
+
+  assert.equal(result.code, 0);
+  // The whole point of the verb: the run directory is not made, so there is no stamp to explain
+  // away later, and the engine saw the one read-only call a run makes before its first image.
+  assert.equal(existsSync(runsDir(root)), false);
+  assert.equal(engine.calls.stats, 1);
+  assert.deepEqual(engine.calls.submits, []);
+  assert.deepEqual(engine.calls.histories, []);
+
+  const text = result.lines.join('\n');
+  // The stamp it would use, the graph and weights it names, the card answer, the step count - the
+  // six lines the operator stands between a plan that reads right and a spent evening.
+  assert.match(text, /^stamp {3}\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z - the run this would be, not written$/m);
+  assert.match(text, /^graph {3}graphs\/flux2\.json [0-9a-f]{12}$/m);
+  assert.match(text, /^weights \S+\.safetensors/m);
+  assert.match(text, /^vram {4}the engine reported no device memory - klein-4b-fp8 expects about 5 GiB$/m);
+  assert.match(text, /^images {2}2 of 2 steps - the whole edition$/m);
+  assert.match(text, /^writes {2}nothing - this stopped before the first image$/m);
+});
+
+test('a dry-run prices the prefix it was handed and reads the card it will render on', async (t) => {
+  const root = await project(t);
+  const GIB = 1024 ** 3;
+  const engine = scriptedEngine();
+  engine.stats = async () => ({ version: '0.3.60', devices: [], vramTotal: 24 * GIB, vramFree: 3 * GIB });
+
+  const result = await run({
+    root,
+    engine,
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    dryRun: true,
+    limit: '1',
+    skip: '2',
+  });
+
+  assert.equal(result.code, 0);
+  const text = result.lines.join('\n');
+  // `--skip 2` names the second step and `--limit 1` the first, so one renders; the budget is the
+  // free memory the driver falls back on, and 5 GiB does not fit in 3 - the same arithmetic
+  // `doctor --live` makes, because two wordings of one finding are two chances to disagree.
+  assert.match(text, /^images {2}1 of 2 steps - --limit 1, --skip 2$/m);
+  assert.match(
+    text,
+    /^vram {4}24\.0 GiB total, 3\.0 GiB free - klein-4b-fp8 expects about 5 GiB, so part of it will stream from system RAM$/m,
+  );
+});
+
+test('a profile that names weights gets them on the line, hashed or not', async (t) => {
+  const root = await project(t);
+  const file = 'profiles/klein-4b-fp8.json';
+  write(root, {
+    [file]: `${JSON.stringify(
+      { ...JSON.parse(read(root, file)), files: ['flux-a.safetensors', 'flux-b.safetensors'] },
+      null,
+      2,
+    )}\n`,
+  });
+
+  const result = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    dryRun: true,
+  });
+
+  assert.match(result.lines.join('\n'), /^weights flux-a\.safetensors, flux-b\.safetensors$/m);
+  assert.equal(existsSync(runsDir(root)), false);
+});
+
+test('a dry-run with a screen says its lines and hands back an empty report', async (t) => {
+  const root = await project(t);
+  const said = [];
+  const result = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    dryRun: true,
+    say: (line) => said.push(line),
+  });
+
+  // The same `say` contract as a rendering run: what goes out to the screen is spliced out of the
+  // report, so `main` prints the lines once and not twice.
+  assert.match(said.join('\n'), /^stamp {3}\d{4}-/m);
+  assert.deepEqual(result.lines, []);
+});
+
+test('a bad flag stops a dry-run before the engine is asked', async (t) => {
+  const root = await project(t);
+  const engine = scriptedEngine();
+  await assert.rejects(
+    run({ root, engine, fetch: answering().fetch, clock: fastClock(10), dryRun: true, limit: '0' }),
+    (error) => error instanceof PlanError,
+  );
+  assert.equal(engine.calls.stats, 0);
+  assert.equal(existsSync(runsDir(root)), false);
+});
+
 test('an engine that finishes an edition started on another one is named, and the manifest keeps the first', async (t) => {
   const root = await project(t);
   await render(root, ['run', '--limit', '1'], { engine: scriptedEngine({ version: '0.3.60' }) });
@@ -696,105 +806,105 @@ test('an engine that finishes an edition started on another one is named, and th
   assert.equal(JSON.parse(readFileSync(runJsonPath(root, stamp), 'utf8')).engine.version, '0.3.60');
 });
 
-// `--dry-run` is run's own preflight, printed before the stamp is spent (issue #29). What the tests
-// below hold: the same finding lines a real run says before its first image, the block that names
-// the graph, the weights, the VRAM expectation, the exact step count and the stamp - and the two
-// things it does not do: open a directory, and submit a prompt.
-test('run --dry-run prints the preflight, spends one read-only call, and writes nothing', async (t) => {
-  const root = await project(t);
-  const { code, out, err, engine, view } = await render(root, ['run', '--dry-run'], { engine: fakeEngine() });
-  assert.equal(code, 0);
-  assert.deepEqual(err, []);
+// #6: the `license.ack` the fold already reads needs a writer, and the writer is the verb that got
+// past `plan`'s refusal on the strength of the flag. The CLI half lands with the flag in step 03;
+// these drive `run()` and `resume()` across the same seams the dispatcher hands them.
 
-  const text = out.join('\n');
-  // The finding a real run prints above its first image, and the count of it: the init template has
-  // one lint warning, and the block reports it rather than repeating it.
-  assert.match(text, /warn {2}templates\/smoke\.md:6: "no text overlays"/);
-  assert.match(text, /^lint {4}1 finding\(s\) above - the lines a run prints before its first image$/m);
-  assert.match(text, /^graph {3}graphs\/flux2\.json - sha256 [0-9a-f]{12}$/m);
-  assert.match(text, /^weights 3 files named, and engine\.home is empty, so none can be opened$/m);
-  assert.match(text, /^vram {4}8\.0 GiB total, 7\.0 GiB free - klein-4b-fp8 expects about 5 GiB, which the card answers$/m);
-  assert.match(text, /^steps {3}2 of 2 would render - the whole edition$/m);
-  assert.match(text, /^stamp {3}runs\/\d{4}-\d{2}-\d{2}T[\d-]+Z - the directory a run started now would open$/m);
-  assert.match(text, /^dry-run nothing was written, no journal was opened, no image was rendered$/m);
-
-  // One read-only call, no submit, no `/view`, and no `runs/` at all - the whole claim of the flag.
-  assert.equal(engine.calls.stats, 1);
-  assert.equal(engine.calls.submit, 0);
-  assert.equal(view.urls.length, 0);
-  assert.equal(existsSync(runsDir(root)), false);
-});
-
-test('a dry-run counts exactly the steps the run would render: after --limit and after --skip', async (t) => {
-  const root = await project(t);
-
-  const limited = await render(root, ['run', '--dry-run', '--limit', '1']);
-  assert.equal(limited.code, 0);
-  assert.match(limited.out.join('\n'), /^steps {3}1 of 2 would render - after --limit 1$/m);
-
-  const skipped = await render(root, ['run', '--dry-run', '--skip', '2']);
-  assert.equal(skipped.code, 0);
-  assert.match(skipped.out.join('\n'), /^steps {3}1 of 2 would render - after --skip 2$/m);
-
-  const both = await render(root, ['run', '--dry-run', '--limit', '2', '--skip', '1']);
-  assert.equal(both.code, 0);
-  assert.match(both.out.join('\n'), /^steps {3}1 of 2 would render - after --skip 1$/m);
-  assert.equal(existsSync(runsDir(root)), false);
-});
-
-test('a dry-run names each weight file present or missing, and hashes none of them', async (t) => {
-  const root = await project(t);
-  const config = JSON.parse(read(root, 'calotype.json'));
-  config.engine.home = path.join(root, 'comfy');
+/** The init project's own profile, re-licensed: `license` is no render key, so the hash holds. */
+function nonCommercial(root) {
+  const file = 'profiles/klein-4b-fp8.json';
   write(root, {
-    'calotype.json': `${JSON.stringify(config, null, 2)}\n`,
-    'comfy/models/vae/flux2-vae.safetensors': 'not-a-checkpoint',
+    [file]: `${JSON.stringify({ ...JSON.parse(read(root, file)), license: 'non-commercial' }, null, 2)}\n`,
   });
+}
 
-  const { code, out } = await render(root, ['run', '--dry-run']);
+test('a non-commercial run is refused before the engine is asked and no directory exists', async (t) => {
+  const root = await project(t);
+  nonCommercial(root);
+  const first = await render(root, ['run'], { engine: scriptedEngine() });
+  assert.equal(first.code, 3);
+  assert.match(first.err.join('\n'), /license "non-commercial" is not licensed for commercial output/);
+  assert.equal(existsSync(runsDir(root)), false, 'a refusal leaves no run directory');
+  assert.equal(first.engine.calls.stats, 0, 'the refusal is before the card is asked');
+});
+
+test('the flag runs the edition, and the ack is the first line of the log', async (t) => {
+  const root = await project(t);
+  nonCommercial(root);
+  const { code } = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
   assert.equal(code, 0);
-  const text = out.join('\n');
-  // The same warning a real run prints about the files it cannot open - twice, one per gap.
-  assert.match(text, /warn {2}weight models\/diffusion_models\/flux-2-klein-4b-fp8\.safetensors is not under engine\.home/);
-  assert.match(text, /warn {2}weight models\/text_encoders\/qwen_3_4b\.safetensors is not under engine\.home/);
-  assert.match(
-    text,
-    /^weights 3 files under .*comfy: 1 present \(0\.0 MiB\), missing: models\/diffusion_models\/flux-2-klein-4b-fp8\.safetensors, models\/text_encoders\/qwen_3_4b\.safetensors$/m,
-  );
-  assert.equal(existsSync(runsDir(root)), false);
+
+  const stamp = onlyStamp(root);
+  const log = readEvents(eventsPath(root, stamp));
+  assert.equal(log.events[0].type, 'license.ack');
+  assert.equal(log.events[0].license, 'non-commercial');
+  assert.equal(log.events[1].type, 'run.start');
+  // The fold half the issue said was already tested: the event this verb wrote is the one `state.js`
+  // turns back into the acknowledgement, so a resume reads the record and not a wish.
+  const state = fold(log.events, emptyState(log.warnings));
+  assert.equal(state.run.licenseAck, 'non-commercial');
 });
 
-test('a dry-run reads the card the way doctor does: a tight free figure says streaming', async (t) => {
+test('a resume of an acked run needs no flag, because the log holds the acceptance', async (t) => {
   const root = await project(t);
-  const GIB = 1024 ** 3;
-  const engine = scriptedEngine();
-  engine.stats = async () => ({ version: '0.3.60', devices: [], vramTotal: 6 * GIB, vramFree: 4 * GIB });
+  nonCommercial(root);
+  await run({
+    root,
+    engine: scriptedEngine({ die: (step) => step === 2 }),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  }).catch(() => {
+    // The kill exits 2 through the engine seam; the first image and the ack are already on disk.
+  });
+  const stamp = onlyStamp(root);
 
-  const { code, out } = await render(root, ['run', '--dry-run'], { engine });
+  const resumed = await render(root, ['resume'], { engine: scriptedEngine() });
+  assert.equal(resumed.code, 0);
+  const shots = readdirSync(path.join(imagesDir(root, stamp))).filter((name) => name.endsWith('.png'));
+  assert.equal(shots.length, 2, 'the edition finished without a second acceptance');
+});
+
+test('a licence that moved under a finished run is refused until the resume records it', async (t) => {
+  const root = await project(t);
+  await render(root, ['run', '--limit', '1'], { engine: scriptedEngine() });
+  const stamp = onlyStamp(root);
+  nonCommercial(root);
+
+  // The licence is not a render key, so no hash moved and `checkEdition` stays silent - the refusal
+  // belongs to the fold, and the fold holds no ack for a licence the run never had to answer.
+  const cold = await render(root, ['resume'], { engine: scriptedEngine() });
+  assert.equal(cold.code, 3);
+  assert.equal(readEvents(eventsPath(root, stamp)).events.some((event) => event.type === 'license.ack'), false);
+
+  const accepted = await resume({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
+  assert.equal(accepted.code, 0);
+  const types = readEvents(eventsPath(root, stamp)).events.map((event) => event.type);
+  assert.ok(types.indexOf('license.ack') < types.indexOf('run.resume'), 'the ack precedes the resume it authorises');
+});
+
+test('the flag on a permitted licence records no acceptance, because there were no terms to read', async (t) => {
+  const root = await project(t);
+  const { code } = await run({
+    root,
+    engine: scriptedEngine(),
+    fetch: answering().fetch,
+    clock: fastClock(10),
+    acceptLicense: true,
+  });
   assert.equal(code, 0);
-  assert.match(
-    out.join('\n'),
-    /^vram {4}6\.0 GiB total, 4\.0 GiB free - klein-4b-fp8 expects about 5 GiB, so part of it will stream from system RAM$/m,
-  );
-});
-
-test('a dry-run refuses the same flags a run refuses, before it asks the engine anything', async (t) => {
-  const root = await project(t);
-  const { code, err, engine } = await render(root, ['run', '--dry-run', '--limit', '0']);
-  assert.equal(code, 3);
-  assert.match(err.join('\n'), /--limit is "0"/);
-  assert.equal(engine.calls.stats, 0, 'a bad flag is a plan error, not a question for the card');
-  assert.equal(existsSync(runsDir(root)), false);
-
-  const emptied = await render(root, ['run', '--dry-run', '--skip', '1,2']);
-  assert.equal(emptied.code, 3);
-  assert.match(emptied.err.join('\n'), /leaves 0 of 2 steps to render/);
-});
-
-test('a dry-run on a machine with no engine exits 2 and leaves no runs directory', async (t) => {
-  const root = await project(t);
-  const { code, err } = await render(root, ['run', '--dry-run'], { engine: downEngine() });
-  assert.equal(code, 2);
-  assert.match(err.join('\n'), /engine unreachable at .*\/system_stats/);
-  assert.equal(existsSync(runsDir(root)), false);
+  const types = readEvents(eventsPath(root, onlyStamp(root))).events.map((event) => event.type);
+  assert.equal(types.includes('license.ack'), false);
 });

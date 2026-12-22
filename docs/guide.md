@@ -90,9 +90,11 @@ disk    24.0 MiB - 6 images at 4 bytes per pixel of 1024x1024: the raw size, not
 
 Two things to read twice. The seeds and the file names are printed here and are the ones the run
 writes: they are derived from the template, the resolved row and the profile's hash, so the same grid
-renders the same edition next month. And `minutes unknown` is the honest answer - this profile
-carries `expect.secPerImage: null`, so `plan` will not invent a number; `docs/compat.md` has the
-times measured instead.
+renders the same edition next month. And `minutes unknown` is the honest answer on a new project -
+this profile carries `expect.secPerImage: null`, so `plan` will not invent a number. Once the project
+has runs, `plan` measures instead: it takes the median done step from the logs of runs for the same
+profile and graph and names that corpus on the `minutes` line. `docs/compat.md` has the published
+times on one card.
 
 The `warn` is the lint in `src/prompt.js` reading the template's last clause: `no text overlays`
 names what is not there, and FLUX.2 has no negative prompt to put it in. `docs/prompts.md` says what
