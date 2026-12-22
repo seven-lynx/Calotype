@@ -18,8 +18,12 @@ import { createHash } from 'node:crypto';
 
 import { EngineError } from './engine/comfyui.js';
 import { writeAtomic } from './fsx.js';
+import { PNG_MAGIC } from './png.js';
 import { isLegal } from './naming.js';
 import { imagePath, sidecarPath } from './paths.js';
+
+/** Re-exported so callers that reach the signature through this module keep their import. */
+export { PNG_MAGIC };
 
 /** The `version` every sidecar carries (D6). Bumped only when a field's meaning changes. */
 export const SIDECAR_VERSION = 1;
@@ -28,11 +32,10 @@ export const SIDECAR_VERSION = 1;
 const FROM_BYTES = ['version', 'bytes', 'sha256'];
 
 /**
- * The first eight bytes of every PNG. A 200 whose body is something else is an auth proxy or a
- * captive portal in front of ComfyUI answering for it, and refusing at the door is better than
- * writing an HTML login page as `0002__a-cup__s42.png` and finding out at open time.
+ * The first eight bytes of every PNG. Defined in `png.js` with the format; compared at the door here
+ * so a 200 whose body is an auth proxy or a captive portal answering for ComfyUI is refused rather
+ * than written as `0002__a-cup__s42.png` and found out at open time.
  */
-export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The hash a sidecar records and the test recomputes: the identity of one image's bytes. */
 export function sha256(data) {

@@ -1,7 +1,9 @@
 // A PNG reader and writer of this tree's own, on `node:zlib` and nothing else: the eight-byte
 // signature, the chunk walk, IHDR, the concatenated IDAT, `inflateSync`, then the five row filters.
 // The writer is the narrow half: RGBA bytes in, one truecolor-with-alpha frame out, filter 0 and a
-// CRC32 per chunk, because a matte has alpha to put back and no reason to invent an encoder.
+// CRC32 per chunk, because a matte has alpha to put back and no reason to invent an encoder. Plus
+// the tEXt pass: one chunk editor that puts a render's own facts after IHDR, before the hash a run
+// records, and reads them back, so a copied picture carries its seed, profile and prompt.
 //
 // The tree's only contact with the format was the eight bytes `shots.js` compares at the door, and the
 // questions a rendered frame has to answer are three: how large it is, how many distinct colors it
@@ -20,7 +22,8 @@
 
 import { deflateSync, inflateSync } from 'node:zlib';
 
-import { PNG_MAGIC } from './shots.js';
+/** The first eight bytes of every PNG, spelled here because this module owns the format. */
+export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The signature, spelled once: `shots.js` compares these same eight bytes before it writes a file. */
 const SIGNATURE = PNG_MAGIC;
@@ -303,6 +306,93 @@ export function pngScale(bytes, size) {
     }
   }
   return { ok: true, width: size, height: size, colors: seen.size, pixels: out, alpha: outAlpha };
+}
+
+/**
+ * A tEXt keyword is 1 to 79 printable Latin-1 bytes, with no leading, trailing or doubled space; its
+ * text is Latin-1 without a null, because the null is the separator inside the chunk.
+ */
+function keywordOk(keyword) {
+  if (typeof keyword !== 'string' || keyword.length < 1 || keyword.length > 79) return false;
+  if (keyword.startsWith(' ') || keyword.endsWith(' ') || keyword.includes('  ')) return false;
+  for (let i = 0; i < keyword.length; i += 1) {
+    const code = keyword.charCodeAt(i);
+    if (!((code >= 32 && code <= 126) || (code >= 161 && code <= 255))) return false;
+  }
+  return true;
+}
+
+function latin1Ok(text) {
+  if (typeof text !== 'string') return false;
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 0 || code > 255) return false;
+  }
+  return true;
+}
+
+/** One tEXt chunk: keyword, the null separator, and the Latin-1 text. */
+function textChunk(keyword, text) {
+  const data = Buffer.concat([Buffer.from(keyword, 'latin1'), Buffer.from([0]), Buffer.from(text, 'latin1')]);
+  return chunk('tEXt', data);
+}
+
+/**
+ * The PNG with one tEXt chunk per entry inserted after IHDR, replacing any tEXt chunk that carries the
+ * same keyword. The walk is validated first and the chunks are rebuilt with their own CRC32, so the
+ * pixels are untouched and a frame pngRead cannot open is refused as a value rather than edited.
+ */
+export function pngText(bytes, entries) {
+  if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) {
+    return refuse('pngText takes an object of keyword to text');
+  }
+  const keys = Object.keys(entries);
+  if (keys.length === 0) return refuse('pngText needs at least one keyword and text');
+  for (const keyword of keys) {
+    if (!keywordOk(keyword)) {
+      return refuse(`tEXt keyword ${JSON.stringify(keyword)} is not 1 to 79 printable Latin-1 bytes without edge or doubled spaces`);
+    }
+    if (!latin1Ok(entries[keyword])) {
+      return refuse(`tEXt text for ${JSON.stringify(keyword)} is not a Latin-1 string`);
+    }
+  }
+  const head = headerOf(bytes);
+  if (head.ok !== true) return head;
+  const walk = chunksOf(bytes);
+  if (walk.ok !== true) return walk;
+  const parts = [SIGNATURE];
+  for (const item of walk.chunks) {
+    if (item.type === 'IHDR') {
+      parts.push(chunk('IHDR', item.data));
+      for (const keyword of keys) parts.push(textChunk(keyword, entries[keyword]));
+      continue;
+    }
+    if (item.type === 'tEXt') {
+      const separator = item.data.indexOf(0);
+      if (separator !== -1 && keys.includes(item.data.subarray(0, separator).toString('latin1'))) continue;
+    }
+    parts.push(chunk(item.type, item.data));
+  }
+  return { ok: true, bytes: Buffer.concat(parts) };
+}
+
+/** Every tEXt chunk in the file, in order, as { keyword, text }. */
+export function pngTexts(bytes) {
+  const head = headerOf(bytes);
+  if (head.ok !== true) return head;
+  const walk = chunksOf(bytes);
+  if (walk.ok !== true) return walk;
+  const texts = [];
+  for (const item of walk.chunks) {
+    if (item.type !== 'tEXt') continue;
+    const separator = item.data.indexOf(0);
+    if (separator === -1) return refuse('a tEXt chunk has no keyword terminator');
+    texts.push({
+      keyword: item.data.subarray(0, separator).toString('latin1'),
+      text: item.data.subarray(separator + 1).toString('latin1'),
+    });
+  }
+  return { ok: true, texts };
 }
 
 /**

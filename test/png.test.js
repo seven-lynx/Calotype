@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { pngColors, pngRead, pngScale, pngSize, pngWrite } from '../src/png.js';
+import { PNG_MAGIC, pngColors, pngRead, pngScale, pngSize, pngText, pngTexts, pngWrite } from '../src/png.js';
 import { gradient, paletteFrame, pngOf, solid, twoColor } from './png-fixture.js';
 
 const BLACK = [0, 0, 0];
@@ -234,6 +234,58 @@ test('pngWrite refuses a pixel buffer that is not width x height x 4, and a zero
   const text = pngWrite({ width: 1, height: 1, pixels: 'rgba' });
   assert.equal(text.ok, false);
   assert.match(text.reason, /not bytes this writer walks/);
+});
+
+test('pngText inserts a tEXt chunk after IHDR that pngTexts reads back beside the same pixels', () => {
+  const frame = twoColor(4, 2, BLACK, WHITE);
+  const written = pngText(frame, { calotype: '{"version":1,"seed":42}' });
+
+  assert.equal(written.ok, true, `a fair frame was refused: ${written.reason}`);
+  assert.notDeepEqual(written.bytes, frame);
+  // Signature is 8 bytes and IHDR ends 25 bytes later, so the new chunk's type starts at byte 37.
+  assert.equal(written.bytes.subarray(37, 41).toString('latin1'), 'tEXt', 'the chunk follows IHDR');
+  assert.deepEqual(pngTexts(written.bytes), {
+    ok: true,
+    texts: [{ keyword: 'calotype', text: '{"version":1,"seed":42}' }],
+  });
+  assert.deepEqual(pngRead(written.bytes).pixels, pngRead(frame).pixels, 'the pixels did not move');
+
+  const accented = pngText(frame, { calotype: 'caf\u00e9' });
+  assert.equal(accented.ok, true, `Latin-1 text was refused: ${accented.reason}`);
+  assert.equal(pngTexts(accented.bytes).texts[0].text, 'caf\u00e9');
+});
+
+test('pngText replaces a keyword it already carries and leaves the other chunks alone', () => {
+  const once = pngText(twoColor(4, 2, BLACK, WHITE), { calotype: 'one', Software: 'calotype' });
+  assert.equal(once.ok, true, `a fair frame was refused: ${once.reason}`);
+  const twice = pngText(once.bytes, { calotype: 'two' });
+  assert.equal(twice.ok, true, `a second write was refused: ${twice.reason}`);
+
+  assert.deepEqual(pngTexts(twice.bytes).texts, [
+    { keyword: 'calotype', text: 'two' },
+    { keyword: 'Software', text: 'calotype' },
+  ]);
+});
+
+test('pngText and pngTexts refuse malformed keywords, text and bytes as values', () => {
+  const frame = solid(2, 2, BLACK);
+  for (const keyword of ['', ' leading', 'trailing ', 'two  spaces', 'x'.repeat(80), 'caf\u0101']) {
+    const bad = pngText(frame, { [keyword]: 'x' });
+    assert.equal(bad.ok, false, `keyword ${JSON.stringify(keyword)} was accepted`);
+    assert.match(bad.reason, /tEXt keyword/);
+  }
+  const scalar = pngText(frame, { calotype: 'caf\u0101' });
+  assert.equal(scalar.ok, false);
+  assert.match(scalar.reason, /Latin-1/);
+  assert.equal(pngText(frame, { calotype: 1 }).ok, false);
+  assert.equal(pngText(frame, {}).ok, false);
+  assert.equal(pngText(frame, null).ok, false);
+
+  const notPng = Buffer.from('not a png at all');
+  assert.match(pngText(notPng, { calotype: 'x' }).reason, /not the PNG signature/);
+  assert.match(pngTexts(notPng).reason, /not the PNG signature/);
+  const cut = Buffer.concat([PNG_MAGIC, Buffer.from('x')]);
+  assert.match(pngText(cut, { calotype: 'x' }).reason, /ends inside a chunk header/);
 });
 
 
