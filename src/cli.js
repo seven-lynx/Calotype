@@ -15,7 +15,7 @@ import { realClock } from './clock.js';
 import { readConfig } from './config.js';
 import { eject } from './control.js';
 import { doctor } from './doctor.js';
-import { createComfy } from './engine/comfyui.js';
+import { engineForConfig } from './engine/choose.js';
 import { EnvironmentError, PlanError } from './errors.js';
 import { expand } from './expand.js';
 import { exportEdition, reviewEdition, runCsv, verifyEdition } from './evidence.js';
@@ -104,7 +104,8 @@ flags
   a flag belongs to the verb that reads it, so eject --live is refused and doctor is named
 
 a project holds
-  calotype.json       engine url, ComfyUI home, ollama url, default profile
+  calotype.json       engine provider (comfyui or duck), engine url/home, duck url/model,
+                      ollama url, default profile
   profiles/NAME.json  model files, size, steps, license, expected VRAM
   templates/*.md      a prompt family, with frontmatter; cross: NAME multiplies a second vars grid
   vars/*.csv          the grid a template is expanded over
@@ -178,7 +179,7 @@ export async function main(
       }
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
-      const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
+      const engine = deps.engine ?? engineForConfig(config, { clock, fetch });
       const result = await doctor({
         root,
         config,
@@ -274,7 +275,7 @@ export async function main(
       // in an emitter, a real run gets `process`.
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
-      const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
+      const engine = deps.engine ?? engineForConfig(config, { clock, fetch });
       const result = await run({
         root,
         config,
@@ -315,7 +316,7 @@ export async function main(
       // listener that answers it belongs to the verb and not to this process.
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
-      const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
+      const engine = deps.engine ?? engineForConfig(config, { clock, fetch });
       // The screen a resume speaks to while it renders, defaulted here for `run`'s reason: this file is
       // the only place a real stream is reached, so a caller that hands in no `say` - the suite asking
       // for a report - still gets one array of lines at the end.
@@ -425,7 +426,7 @@ export async function main(
       // directory.
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
-      const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
+      const engine = deps.engine ?? engineForConfig(config, { clock, fetch });
       const result = await eject({
         engine,
         clock,

@@ -32,6 +32,7 @@ import { realClock } from './clock.js';
 import { readConfig } from './config.js';
 import { ABORT, BUDGET, PAUSE, clearSentinel, createControl, stopLine } from './control.js';
 import { EngineError } from './engine/comfyui.js';
+import { engineProvider } from './engine/choose.js';
 import { EnvironmentError, PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { graph, graphFor } from './graph.js';
@@ -316,7 +317,12 @@ async function renderStep(context, step) {
     }
 
     const ref = imageRefOf(entry, step.step);
-    const view = await fetchView({ baseUrl: context.baseUrl, fetch: context.fetch, ref });
+    // ComfyUI hands back a `/view` reference the render fetches; an engine that only has the bytes
+    // in memory (duck) answers `fetchImage`, and the shared writer still owns the file and sidecar.
+    const view =
+      typeof engine.fetchImage === 'function'
+        ? await engine.fetchImage({ ref, baseUrl: context.baseUrl, fetch: context.fetch })
+        : await fetchView({ baseUrl: context.baseUrl, fetch: context.fetch, ref });
     const shot = writeShot({
       root: context.root,
       stamp: context.stamp,
@@ -507,7 +513,7 @@ export async function run(options = {}) {
   // The weights are read next, and before the first write, because they are the third thing a
   // `--dry-run` has to answer with and a hashing pass costs the rendering path nothing it did not
   // already pay - the same files, in the same order, before the same first image.
-  const weights = weightsOf(profile, settings.engine?.home ?? '');
+  const weights = weightsOf(profile, engineProvider(settings) === 'duck' ? '' : settings.engine?.home ?? '');
   lines.push(...weights.lines);
 
   const stamp = runStamp(new Date(clock.now()));

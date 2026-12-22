@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Added
+
+- add an optional duck-ai-api image-generation engine beside ComfyUI: `calotype.json` can select `engine: "duck"` (or `engine.provider: "duck"`) with `duck.url` defaulting to `http://127.0.0.1:4141` and `duck.model` defaulting to `gpt-4o-mini`, while ComfyUI stays the default; `doctor --live` probes duck `/health`, `run` and `resume` write `b64_json` or URL results into `runs/<stamp>/images/`, and timeout, refused connection and 502 `upstream_error` surface as typed `EngineError`s. New `src/engine/duck.js` and `src/engine/choose.js`, wired through `src/config.js`, `src/cli.js`, `src/doctor.js` and `src/run.js`, with 19 tests in `test/duck.test.js` and `test/config.test.js` (full suite 651 pass, 0 fail).
+
 ### Tests
 
 - switch `test/run.test.js` to the shared `scriptedEngine` from `test/fake-engine.js` and drop its local copy and the `EngineError` import it leaves unused (#12): every `answer`, `die` and `version` call site is unchanged.
