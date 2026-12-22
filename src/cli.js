@@ -53,6 +53,8 @@ usage
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
   calotype critic [--run STAMP]       the images the log calls done, read back by the vision model
                                       (default: the newest run in runs/)
+        [--limit N]                   review only a prefix of the edition
+        [--skip N[,N]]                leave those ordinals out of the review
         [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
@@ -209,6 +211,8 @@ export async function main(
         config: readConfig(root),
         fetch: deps.fetch ?? globalThis.fetch,
         run: typeof opts.run === 'string' ? opts.run : '',
+        limit: typeof opts.limit === 'string' ? opts.limit : '',
+        skip: typeof opts.skip === 'string' ? opts.skip : '',
         logo: opts.logo === true,
         // The screen this verb speaks to while it reads: a long review prints one `read` line as
         // each answer lands, and the default lives here for `run`'s reason - this is the only place

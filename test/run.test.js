@@ -768,11 +768,11 @@ test('resume reads --run, and refuses a flag of run that it does not read', asyn
   await render(root, ['run', '--limit', '1']);
   const stamp = onlyStamp(root);
 
-  // `--limit` is `run`'s flag and the edition is already chosen: a resume re-choosing it would be a
-  // second run under the first run's stamp (D2).
+  // `--limit` is `run` and `critic`'s flag and the edition is already chosen: a resume re-choosing it
+  // would be a second run under the first run's stamp (D2).
   const limited = await render(root, ['resume', '--limit', '1']);
   assert.equal(limited.code, 3);
-  assert.match(limited.err.join('\n'), /--limit is a flag of run, not of resume/);
+  assert.match(limited.err.join('\n'), /--limit is a flag of critic and run, not of resume/);
 
   const named = await render(root, ['resume', '--run', stamp]);
   assert.equal(named.code, 0);

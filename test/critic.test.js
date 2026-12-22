@@ -30,6 +30,11 @@ const ROWS = [
   { step: 2, row: 'a cream knit sweater', seed: 3760414491458818, prompt: 'a cream knit sweater on a slate counter' },
 ];
 
+const THREE = [
+  ...ROWS,
+  { step: 3, row: 'a stoneware mug', seed: 2303586621784840, prompt: 'a stoneware mug on a slate counter' },
+];
+
 function capture() {
   const out = [];
   const err = [];
@@ -67,8 +72,11 @@ function stemOf(one) {
  * construction. A `doneUpTo` short of the last row is the shape a stopped edition has: an image for a step
  * the log never finished is on disk, and it is not part of the edition.
  */
-function painted(root, { steps = ROWS, doneUpTo = steps.length, stamp = STAMP } = {}) {
+function painted(root, { steps = ROWS, doneUpTo = steps.length, undoneSteps = [], stamp = STAMP } = {}) {
   const events = [{ type: 'run.start', stamp, planned: steps.length }];
+  const done = new Set(
+    steps.filter((one) => one.step <= doneUpTo && !undoneSteps.includes(one.step)).map((one) => one.step),
+  );
   for (const one of steps) {
     const stem = stemOf(one);
     const shot = writeShot({
@@ -79,10 +87,10 @@ function painted(root, { steps = ROWS, doneUpTo = steps.length, stamp = STAMP } 
       record: { name: one.row, step: one.step, seed: one.seed, prompt: one.prompt, vars: {} },
     });
     events.push({ type: 'step.start', step: one.step, seed: one.seed });
-    if (one.step > doneUpTo) continue;
+    if (!done.has(one.step)) continue;
     events.push({ type: 'step.done', step: one.step, seed: one.seed, ms: 900, image: `${stem}.png`, sha256: shot.sha256 });
   }
-  if (doneUpTo === steps.length) events.push({ type: 'run.end' });
+  if (done.size === steps.length) events.push({ type: 'run.end' });
   return logged(root, events, stamp);
 }
 
@@ -149,6 +157,70 @@ test('critic says a read line as each answer lands, before the final report', as
   assert.match(text, /^read  1\/2  a matte black coffee tumbler$/m);
   assert.match(text, /^read  2\/2  a cream knit sweater$/m);
   assert.ok(text.indexOf('read  1/2') < text.indexOf(`critic  runs/${STAMP}/`), 'the progress line came after the report');
+});
+
+test('--limit reviews a prefix of the edition, and the page counts the selected scope', async (t) => {
+  const root = project(t);
+  painted(root);
+  const fake = sidecar();
+  const { streams, out } = capture();
+  assert.equal(await main(['critic', '--limit', '1'], streams, root, { fetch: fake.fetch }), 0);
+
+  assert.equal(fake.calls.length, 1, 'the prefix did not stop the review at one image');
+  assert.equal(fake.calls[0].body.messages.at(-1).content, ROWS[0].prompt);
+  const page = read(root, `runs/${STAMP}/critic.md`);
+  assert.ok(page.startsWith(`# runs/${STAMP}/ at qwen3-vl:8b - 1 image\n`), 'the page does not count the selected review');
+  assert.match(page, /^## 0001 /m);
+  assert.doesNotMatch(page, /^## 0002 /m);
+  assert.match(out.join('\n'), /^read  1\/1  a matte black coffee tumbler$/m);
+  assert.match(out.join('\n'), /^critic {2}runs\/.* - 1 image$/m);
+});
+
+test('--skip leaves named ordinals out of the review', async (t) => {
+  const root = project(t);
+  painted(root);
+  const fake = sidecar();
+  const { streams, out } = capture();
+  assert.equal(await main(['critic', '--skip', '1'], streams, root, { fetch: fake.fetch }), 0);
+
+  assert.equal(fake.calls.length, 1, 'the skipped ordinal was still sent to the model');
+  assert.equal(fake.calls[0].body.messages.at(-1).content, ROWS[1].prompt);
+  const page = read(root, `runs/${STAMP}/critic.md`);
+  assert.doesNotMatch(page, /^## 0001 /m);
+  assert.match(page, /^## 0002 /m);
+  assert.match(out.join('\n'), /^read  1\/1  a cream knit sweater$/m);
+});
+
+test('--limit and --skip count over the edition ordinals when the done list is sparse', async (t) => {
+  const root = project(t);
+  painted(root, { steps: THREE, undoneSteps: [2] });
+  const limited = sidecar();
+  assert.equal(await main(['critic', '--limit', '2'], capture().streams, root, { fetch: limited.fetch }), 0);
+  assert.equal(limited.calls.length, 1, '--limit 2 reviewed a done step past ordinal 2');
+  assert.equal(limited.calls[0].body.messages.at(-1).content, ROWS[0].prompt);
+
+  const skipped = sidecar();
+  assert.equal(await main(['critic', '--skip', '2'], capture().streams, root, { fetch: skipped.fetch }), 0);
+  assert.equal(skipped.calls.length, 2, '--skip 2 dropped a done step whose ordinal was not 2');
+});
+
+test('--limit and --skip refuse an empty selection and an ordinal past the edition at exit 3', async (t) => {
+  const root = project(t);
+  painted(root);
+  const cases = [
+    [['critic', '--limit', '0'], /--limit/],
+    [['critic', '--skip', '9'], /--skip 9 names step 9, and 2 steps is the whole edition/],
+    [['critic', '--skip', '1,2'], /--skip 1,2 leaves 0 done steps to review/],
+    [['critic', '--limit', '1', '--skip', '1'], /--limit 1 with --skip 1 leaves 0 done steps to review/],
+  ];
+  for (const [argv, pattern] of cases) {
+    const fake = sidecar();
+    const { streams, err } = capture();
+    assert.equal(await main(argv, streams, root, { fetch: fake.fetch }), 3, argv.join(' '));
+    assert.match(err.join('\n'), pattern);
+    assert.equal(fake.calls.length, 0, `${argv.join(' ')} asked the model anyway`);
+    assert.equal(existsSync(criticPath(root, STAMP)), false);
+  }
 });
 
 test('each image is one call, with the vision model, the recorded prompt and the bytes', async (t) => {

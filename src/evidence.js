@@ -72,6 +72,7 @@ import {
   sidecarPath,
 } from './paths.js';
 import { pngRead } from './png.js';
+import { limitOf, skipOf } from './selection.js';
 import { sha256 } from './shots.js';
 import { emptyState, fold, stepList } from './state.js';
 import { chooseStamp } from './status.js';
@@ -629,7 +630,16 @@ function readProgress(answered, total, name) {
  * claiming a review happened.
  */
 export async function reviewEdition(options = {}) {
-  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '', logo = false, say = null } = options;
+  const {
+    root = process.cwd(),
+    config = null,
+    fetch = globalThis.fetch,
+    run = '',
+    logo = false,
+    limit = '',
+    skip = '',
+    say = null,
+  } = options;
 
   const stamp = chooseStamp(root, run, 'there is nothing to review yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
@@ -638,6 +648,15 @@ export async function reviewEdition(options = {}) {
 
   const lines = [];
   for (const warning of state.warnings) lines.push(`warn  ${warning.message}`);
+  // `--limit` and `--skip` count over the edition the fold names, the same ordinals `run` takes, and
+  // not over the done list's positions: a run with a failed step between two done ones still says
+  // its step numbers, so the review selection has to speak the edition's terms too.
+  const editionTotal = state.counts.planned;
+  const prefix = limitOf(limit, editionTotal, lines, { what: 'reviewing' });
+  const skipped = skipOf(skip, editionTotal, {
+    why: 'a review reads the images the log calls done, so it has to name one of them',
+  });
+  const chosen = done.filter((step) => step.step <= prefix && !skipped.includes(step.step));
   // The checklist rides at the head of the report: the gate is what the images were read against,
   // and a page of reviews under a rubric nobody printed is a grade without its key.
   const pre = logo ? checklistHeadlines() : [];
@@ -647,11 +666,19 @@ export async function reviewEdition(options = {}) {
     lines.push(`${'skip'.padEnd(LEVEL_WIDTH)}${where}  no step is done, so there is no image to review`);
     return { code: 0, lines, file: null, images: 0 };
   }
+  if (chosen.length === 0) {
+    const given = [];
+    if (String(limit ?? '').trim() !== '') given.push(`--limit ${String(limit).trim()}`);
+    if (String(skip ?? '').trim() !== '') given.push(`--skip ${String(skip).trim()}`);
+    throw new PlanError(
+      `${given.join(' with ')} leaves 0 done steps to review - ${done.length} of ${editionTotal} steps are done, and a selection that names no image is not a review`,
+    );
+  }
 
   const { url, model } = visionSettings(config ?? readConfig(root));
-  // Every image is judged before the first one is sent: a hole in the edition is reported before an answer
-  // is spent on it, and a sidecar that cannot say what its image came from stops the verb there.
-  const planned = done.map((step) => {
+  // Every image the selection keeps is judged before the first one is sent: a hole in the edition is reported
+  // before an answer is spent on it, and a sidecar that cannot say what its image came from stops the verb there.
+  const planned = chosen.map((step) => {
     const files = reviewFiles(root, stamp, step);
     return { ...files, ...recordedPrompt(files, stamp) };
   });
@@ -663,7 +690,7 @@ export async function reviewEdition(options = {}) {
 
   // The page is a draft that survives a failure: the header lands before the first call, and each
   // answer rewrites the whole file atomically so the sections already bought are on disk when a later
-  // call exits 2. The header counts the run's images, so a partial page still names its edition.
+  // call exits 2. The header counts the images this review asked for, so a partial page still names its scope.
   const total = planned.length;
   const writePage = (reviews) => writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, total, reviews }));
   writePage([]);
