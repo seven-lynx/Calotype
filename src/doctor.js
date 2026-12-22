@@ -11,6 +11,8 @@ import path from 'node:path';
 
 import { realClock } from './clock.js';
 import { readConfig } from './config.js';
+import { ENGINES, engineForConfig, engineProvider } from './engine/choose.js';
+import { PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { createOllama } from './ollama.js';
 import { GRAPHS_DIR, PROFILES_DIR, TEMPLATES_DIR, VARS_DIR, graphsDir, profilesDir, templatesDir, varsDir } from './paths.js';
@@ -32,17 +34,17 @@ function gib(value) {
  * prompt leaves the box. `may` and not `does`: `0.0.0.0` as a target reaches this machine on most
  * stacks and neither answer is worth guessing at.
  */
-function checkUrl(value) {
+function checkUrl(value, { name = 'engine.url', example = 'http://127.0.0.1:8188' } = {}) {
   const url = String(value ?? '').trim();
-  if (url === '') return { level: 'FAIL', message: 'engine.url is empty', scope: 'plan' };
+  if (url === '') return { level: 'FAIL', message: `${name} is empty`, scope: 'plan' };
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
-    return { level: 'FAIL', message: `${url} is not a url - engine.url needs a scheme, like http://127.0.0.1:8188`, scope: 'plan' };
+    return { level: 'FAIL', message: `${url} is not a url - ${name} needs a scheme, like ${example}`, scope: 'plan' };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { level: 'FAIL', message: `${url} is ${parsed.protocol} - engine.url has to be http or https`, scope: 'plan' };
+    return { level: 'FAIL', message: `${url} is ${parsed.protocol} - ${name} has to be http or https`, scope: 'plan' };
   }
   if (LOOPBACK.test(parsed.hostname)) return { level: 'ok', message: url };
   return { level: 'warn', message: `${url} - not loopback, so a render may leave this machine` };
@@ -160,9 +162,14 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
   const add = (level, label, message, scope = 'environment') => {
     checks.push({ level, label, message, scope });
   };
+  const provider = engineProvider(settings);
+  const providerKnown = ENGINES.includes(provider);
 
   if (settings.found === false) add('warn', 'project', 'no calotype.json - run `calotype init`');
   else add('ok', 'project', settings.file);
+  if (!providerKnown) {
+    add('FAIL', 'engine.provider', `${JSON.stringify(provider)} is not an engine - name comfyui or duck`, 'plan');
+  }
 
   let loaded = null;
   try {
@@ -187,7 +194,8 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
   if (loaded) {
     const files = Array.isArray(loaded.files) ? loaded.files : [];
     const home = settings.engine?.home ?? '';
-    if (files.length === 0) add('skip', 'weights', 'the profile lists no files to check');
+    if (provider === 'duck') add('skip', 'weights', 'duck generates images through the API, so no weight files are checked');
+    else if (files.length === 0) add('skip', 'weights', 'the profile lists no files to check');
     else if (home === '') add('skip', 'weights', 'engine.home is empty, so no weight file can be found');
     else {
       const missing = files.filter((relative) => !existsSync(path.join(home, ...String(relative).split('/'))));
@@ -196,10 +204,16 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
     }
   }
 
-  const url = checkUrl(settings.engine?.url);
-  add(url.level, 'engine.url', url.message, url.scope);
+  const duck = provider === 'duck';
+  const url = checkUrl(duck ? settings.duck?.url : settings.engine?.url, {
+    name: duck ? 'duck.url' : 'engine.url',
+    example: duck ? 'http://127.0.0.1:4141' : 'http://127.0.0.1:8188',
+  });
+  add(url.level, duck ? 'duck.url' : 'engine.url', url.message, url.scope);
 
-  if (url.level === 'FAIL') {
+  if (!providerKnown) {
+    add('skip', 'engine', 'not probed: the engine.provider above has to name comfyui or duck');
+  } else if (url.level === 'FAIL') {
     add('skip', 'engine', 'not probed: the url above has to change first');
   } else if (!live) {
     add('skip', 'engine', 'not probed (pass --live)');
@@ -290,6 +304,16 @@ export async function doctor(options = {}) {
   } = options;
 
   const settings = config ?? readConfig(root);
+  // A caller that injected no engine still gets a real probe when live; the CLI injects the same
+  // engine `run` would build from this config, and this fallback keeps direct calls honest.
+  let probeEngine = engine;
+  if (probeEngine === null && live && ENGINES.includes(engineProvider(settings))) {
+    try {
+      probeEngine = engineForConfig(settings, { clock, fetch });
+    } catch (error) {
+      if (!(error instanceof PlanError)) throw error;
+    }
+  }
   const names = allProfiles ? listProfiles(root) : [profile || settings.defaultProfile || ''];
   const fixes = fix ? applyFixes({ root, names }) : [];
   const reports = [];
@@ -301,7 +325,7 @@ export async function doctor(options = {}) {
     reports.push({ profile: null, code: codeOf(checks), summary: summaryOf(checks), checks });
   } else {
     for (const name of names) {
-      const { report, loaded } = await checkOne({ root, settings, engine, live, acceptLicense, fetch }, name);
+      const { report, loaded } = await checkOne({ root, settings, engine: probeEngine, live, acceptLicense, fetch }, name);
       reports.push(report);
       if (first === null) first = loaded;
     }

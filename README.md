@@ -24,8 +24,12 @@ Ollama cannot generate images. It shipped text-to-image as a macOS-only experime
 20 January 2026, removed it in v0.32.6 (4 August 2026), and never shipped it on Windows; the
 Windows pull request was closed unmerged on 24 August 2026.
 
-calotype drives **ComfyUI** for rendering. Ollama is the optional sidecar: expand a terse
-prompt into a full one, and review a finished batch with a vision model. See
+calotype drives **ComfyUI** for rendering by default. It can also render through a local
+**Duck AI API** server (`engine.provider: "duck"` in `calotype.json`, `duck.url` default
+`http://127.0.0.1:4141`, `duck.model` default `gpt-4o-mini`), which talks to the
+OpenAI-compatible `POST /v1/images/generations` route and leaves existing ComfyUI profiles and
+CLI flags unchanged. Ollama is the optional sidecar: expand a terse prompt into a full one, and
+review a finished batch with a vision model. See
 [the Ollama blog post](https://ollama.com/blog/image-generation) and
 [PR #13806](https://github.com/ollama/ollama/pull/13806) for the timeline.
 
@@ -38,7 +42,9 @@ npm install --global .
 ```
 
 Rendering needs an engine on the machine. ComfyUI is not bundled, is not a dependency, and is
-never vendored: it is a service this tool talks to over HTTP on 127.0.0.1:8188.
+never vendored: it is a service this tool talks to over HTTP on 127.0.0.1:8188. The optional
+duck-ai-api server is likewise a service on loopback (default 127.0.0.1:4141), selected through
+`calotype.json`.
 
 ## Quickstart
 
@@ -59,7 +65,7 @@ rendered on one machine, from `init` to `verify`.
 ## Project layout
 
 ```
-calotype.json          engine url, ComfyUI home, ollama url, default profile
+calotype.json          engine provider, engine url/home, duck url/model, ollama url, default profile
 profiles/*.json        model files, size, steps, license, expected VRAM
 templates/*.md         a prompt family, with frontmatter
 vars/*.csv             the grid a template is expanded over
@@ -78,7 +84,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/troubleshooting.md](docs/troubleshooting.md) | the sentence you were shown, the exit code that sent you there, and the fix |
 | [docs/prompts.md](docs/prompts.md) | how to write the sentence: order, length, positive framing, text to render, and the sources it rests on |
 | [docs/logo-example.md](docs/logo-example.md) | the logo recipe as two copyable files: a template, a four-row concept grid, and the edition read back |
-| [docs/install.md](docs/install.md) | ComfyUI, the weights, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
+| [docs/install.md](docs/install.md) | ComfyUI, the weights, the optional duck-ai-api engine, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
@@ -96,7 +102,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | Verb | Does |
 |---|---|
 | `init` | writes the config, one profile, one template, one grid and the graph the profile names |
-| `doctor` | says what is missing before a run, offline; `--live` probes the engine and Ollama too, `--json` prints the document, `--all-profiles` checks every profile and `--fix` repairs the known gaps |
+| `doctor` | says what is missing before a run, offline; `--live` probes the configured engine (ComfyUI or duck /health) and Ollama too, `--json` prints the document, `--all-profiles` checks every profile and `--fix` repairs the known gaps |
 | `graph` | prints the resolved graph a profile's render will submit: nodes, placeholders and their sources |
 | `plan` | prices an edition from the template, the grid and the profile, opening no socket |
 | `expand` | lengthens each grid row's sentence with Ollama, and writes the pages under `prompts/` |

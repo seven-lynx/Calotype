@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DEFAULTS, readConfig, writeConfig } from '../src/config.js';
+import { engineProvider, engineSettings } from '../src/engine/choose.js';
 import { PlanError } from '../src/errors.js';
 import { CONFIG, makeRoot, read, remove, write } from './tree.js';
 
@@ -16,8 +17,53 @@ test('a project with no calotype.json still works, from the defaults', (t) => {
   const config = readConfig(root);
   assert.equal(config.found, false);
   assert.equal(config.engine.url, DEFAULTS.engine.url);
+  assert.equal(config.engine.provider, 'comfyui');
+  assert.equal(config.duck.url, 'http://127.0.0.1:4141');
+  assert.equal(config.duck.model, 'gpt-4o-mini');
   assert.equal(config.ollama.url, DEFAULTS.ollama.url);
   assert.equal(config.defaultProfile, DEFAULTS.defaultProfile);
+});
+
+test('the shorthand engine: duck selects the duck block with its own defaults', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, { 'calotype.json': JSON.stringify({ engine: 'duck' }) });
+  const config = readConfig(root);
+  assert.equal(engineProvider(config), 'duck');
+  assert.deepEqual(engineSettings(config), {
+    provider: 'duck',
+    url: 'http://127.0.0.1:4141',
+    model: 'gpt-4o-mini',
+    home: '',
+  });
+});
+
+test('engine.provider duck keeps ComfyUI keys and reads duck.url and duck.model', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, {
+    'calotype.json': JSON.stringify({
+      engine: { provider: 'duck', url: 'http://127.0.0.1:8188', home: '' },
+      duck: { url: 'http://127.0.0.1:4999', model: 'image-model' },
+    }),
+  });
+  const config = readConfig(root);
+  assert.equal(engineProvider(config), 'duck');
+  assert.deepEqual(engineSettings(config), {
+    provider: 'duck',
+    url: 'http://127.0.0.1:4999',
+    model: 'image-model',
+    home: '',
+  });
+});
+
+test('an unknown engine provider is refused before a socket is opened', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, { 'calotype.json': JSON.stringify({ engine: 'cloud' }) });
+  const config = readConfig(root);
+  assert.equal(engineProvider(config), 'cloud');
+  assert.throws(() => engineSettings(config), /engine\.provider is "cloud" - name comfyui or duck/);
 });
 
 test('one nested key is overridden and its sibling survives', (t) => {

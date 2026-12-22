@@ -63,14 +63,18 @@ and `license`; `graph` names the graph file. The render keys hashed into every s
 calotype doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]
 ```
 
-One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url`,
-`engine`, `vram`, `ollama`, `disk`. Each starts with `ok`, `warn`, `FAIL` or `skip`, then the label,
-then the sentence; the last line is `summary  6 ok, 1 warn, 0 FAIL, 2 skip`.
+One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url` (or
+`duck.url` when the project selected the duck engine), `engine`, `vram`, `ollama`, `disk`. Each
+starts with `ok`, `warn`, `FAIL` or `skip`, then the label, then the sentence; the last line is
+`summary  6 ok, 1 warn, 0 FAIL, 2 skip`.
 
 `skip` is a result and not a pass. Offline it prints `skip   engine   not probed (pass --live)` and
 still exits 0 - a check that decided nothing is not evidence that something works.
 
-- `--live` - probe `engine.url` and `ollama.url` over HTTP. Without it no socket is opened at all.
+- `--live` - probe the selected engine (`GET /system_stats` at `engine.url` for ComfyUI, or
+  `GET /health` at `duck.url` when `engine.provider` is `"duck"`) and `ollama.url` over HTTP.
+  Without it no socket is opened at all. The duck engine's `weights` line is a `skip` because it
+  needs no local weight files, and its probe reports the duck-ai-api version in the `engine` line.
 - `--profile NAME` - check this profile instead of `defaultProfile` in `calotype.json`.
 - `--all-profiles` - check every profile `profiles/` holds, one block per profile with its own
   summary, and exit with the worst code: 3 when any profile has a plan FAIL, else 2 when any has an
@@ -90,6 +94,10 @@ still exits 0 - a check that decided nothing is not evidence that something work
   on the line. It answers this call only: `doctor` writes nothing except with `--fix`, and the
   record of an acceptance is the `license.ack` event `calotype run --accept-license` puts in the
   run's own log.
+- `engine.provider` - `calotype.json`'s engine selector, `"comfyui"` (default) or `"duck"`. The
+  shorthand `"engine": "duck"` is accepted too. The duck engine reads `duck.url` (default
+  `http://127.0.0.1:4141`) and `duck.model` (default `gpt-4o-mini`); ComfyUI keeps `engine.url`
+  and `engine.home`. An unknown provider is a plan `FAIL` at exit 3 before any socket is opened.
 - Exits 0 when nothing is missing, 2 when the environment is wrong (engine down, a card smaller than
   the profile's `expect.vramGb`, under 5 GiB free), 3 when the plan is wrong (no profile, a
   `calotype.json` that is not JSON, a weight file the profile names that is not there, a license that
@@ -423,6 +431,12 @@ report `calotype status` prints.
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
+- The engine is the one `calotype.json` selects. ComfyUI (the default) is submitted through
+  `POST /prompt` and polled through `/history`; `engine.provider: "duck"` posts the filled prompt
+  and profile size to the duck-ai-api `POST /v1/images/generations` route, accepts either a
+  `b64_json` or a `url` image in the response, and hands the bytes to the same image writer. A
+  timeout, refused connection or non-2xx answer (including the wrapper's `502 upstream_error` when
+  `b64_json` is requested but upstream returns only a URL) is an `EngineError` at exit 2.
 - Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR when the payload is
   Latin-1, or an `iTXt` chunk (UTF-8) when it is wider: compact JSON with `version` (1), `seed`,
   `profile` and `prompt`. The chunk is inserted before the bytes are hashed, so the sidecar's

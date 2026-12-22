@@ -1,8 +1,9 @@
-// `calotype.json` is the project file: where the engine answers, where ComfyUI is installed,
-// where Ollama answers, which of its models writes the longer sentence and which one reads a rendered
-// image back, how many images one edition may price (`maxCells`), and which profile a bare `run` uses. It is committed, so a teammate on the same box gets the same result, and the defaults
-// live here rather than in a verb, so `doctor` and a later `run` read one object instead of two sets
-// of fallbacks.
+// `calotype.json` is the project file: which image engine is selected (`engine.provider`, ComfyUI
+// unless `duck` is named), where that engine answers, where ComfyUI is installed, where Ollama
+// answers, which of its models writes the longer sentence and which one reads a rendered image back,
+// how many images one edition may price (`maxCells`), and which profile a bare `run` uses. It is
+// committed, so a teammate on the same box gets the same result, and the defaults live here rather
+// than in a verb, so `doctor` and a later `run` read one object instead of two sets of fallbacks.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -10,7 +11,8 @@ import { PlanError } from './errors.js';
 import { CONFIG_FILE, configPath } from './paths.js';
 
 export const DEFAULTS = {
-  engine: { url: 'http://127.0.0.1:8188', home: '' },
+  engine: { provider: 'comfyui', url: 'http://127.0.0.1:8188', home: '' },
+  duck: { url: 'http://127.0.0.1:4141', model: 'gpt-4o-mini' },
   ollama: { url: 'http://127.0.0.1:11434', textModel: 'qwen3:8b', visionModel: 'qwen3-vl:8b' },
   defaultProfile: 'klein-4b-fp8',
   // A grid multiplies: rows times `count:` times the cross rows. Five hundred cells is ten times
