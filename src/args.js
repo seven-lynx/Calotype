@@ -108,6 +108,10 @@ export const VERB_FLAGS = {
   // transparent and the channel tolerance around it. No `--out`, because the matte pair belongs
   // beside the image it keyed, and no config, engine or clock.
   matte: { booleans: [], values: ['run', 'key', 'tolerance'] },
+  // `contact` draws the done edition as one thumbnail grid beside the log, so the flags it reads are
+  // which run - the stamp `verify`, `matte` and `export` take - and the thumbnail edge. `--size`
+  // changes the sheet's pixels and its `contact.md` record, never the edition it reads.
+  contact: { booleans: [], values: ['run', 'size'] },
   // `run` renders the edition `plan` priced: `--template` and `--vars` choose it the same way, and
   // `--select` and `--from` narrow the grid through the same reader, so the count `plan` prints is
   // the count this verb renders. `--limit` renders a prefix of that edition, which is how a first

@@ -21,6 +21,7 @@ import { expand } from './expand.js';
 import { exportEdition, reviewEdition, runCsv, verifyEdition } from './evidence.js';
 import { graphReport } from './graph.js';
 import { init } from './init.js';
+import { contactSheet } from './contact.js';
 import { matteEdition } from './matte.js';
 import { plan } from './plan.js';
 import { run, resume } from './run.js';
@@ -82,6 +83,8 @@ usage
   calotype matte [--run STAMP]        key the images the log calls done to alpha: .rgba.png
         --key '#RRGGBB'               plus a .matte.json beside each sidecar
         [--tolerance N]               0 to 255, greatest channel difference (default 0)
+  calotype contact [--run STAMP]      draw the done images as one thumbnail grid: contact.png
+        [--size N]                    thumbnail edge in pixels, 32 to 512 (default 160)
   calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -104,6 +107,8 @@ a project holds
   runs/<stamp>/       run.json, events.jsonl, images/ - never committed
                       and run.csv, once the log is folded into a spreadsheet
                       and critic.md, once a vision model has read the images back
+                      and contact.png, once the edition is drawn as a contact sheet
+                      and contact.md, the profile and step order the sheet records
 
 exit codes
   0 done   1 a check failed   2 environment error   3 plan error   4 budget stop`;
@@ -377,6 +382,18 @@ export async function main(
         run: typeof opts.run === 'string' ? opts.run : '',
         key: typeof opts.key === 'string' ? opts.key : '',
         tolerance: typeof opts.tolerance === 'string' ? opts.tolerance : '',
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
+
+    if (verb === 'contact') {
+      // The sheet is derived from the log the way `matte` is: no config, no engine and no clock,
+      // because the edition is already on disk.
+      const result = contactSheet({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        size: typeof opts.size === 'string' ? opts.size : '',
       });
       printLines(streams.out, result.lines);
       return result.code;

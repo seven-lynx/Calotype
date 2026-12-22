@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import test from 'node:test';
 
+import { main } from '../src/cli.js';
 import { contactSheet } from '../src/contact.js';
 import { openJournal } from '../src/journal.js';
 import { imageName } from '../src/naming.js';
@@ -279,4 +280,41 @@ test('contact refuses no run, an unknown stamp, a run with nothing done and a do
   edition(hole, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
   unlinkSync(imagePath(hole, STAMP, names[0]));
   refuses(() => contactSheet({ root: hole }), /is missing, and the log calls step 0001 done - contact draws the edition the record describes, or none of it/);
+});
+
+function capture() {
+  const out = [];
+  const err = [];
+  return {
+    streams: { out: (line = '') => out.push(line), err: (line = '') => err.push(line) },
+    out,
+    err,
+  };
+}
+
+test('main contact draws the run it is given, names itself in help, and refuses a bad size or another verb flag', async (t) => {
+  const root = project(t);
+  edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
+
+  const ok = capture();
+  assert.equal(await main(['contact', '--run', STAMP, '--size', '32'], ok.streams, root), 0);
+  assert.ok(ok.out.some((line) => /^sheet\s+runs\/.*\/contact\.png\s+2 thumbnails, 2 columns, 32 px$/.test(line)));
+  assert.ok(ok.out.some((line) => /^wrote\s+runs\/.*\/contact\.md$/.test(line)));
+  assert.deepEqual(ok.err, []);
+  assert.ok(existsSync(contactPngPath(root, STAMP)));
+  assert.ok(existsSync(contactMdPath(root, STAMP)));
+
+  const help = capture();
+  assert.equal(await main(['help'], help.streams, root), 0);
+  const text = help.out.join('\n');
+  assert.match(text, /calotype contact \[--run STAMP\]/);
+  assert.match(text, /--size N/);
+
+  const bad = capture();
+  assert.equal(await main(['contact', '--size', '16'], bad.streams, root), 3);
+  assert.ok(bad.err.some((line) => /--size "16" is not a whole number from 32 to 512/.test(line)));
+
+  const foreign = capture();
+  assert.equal(await main(['contact', '--live'], foreign.streams, root), 3);
+  assert.ok(foreign.err.some((line) => /--live is a flag of doctor, not of contact/.test(line)));
 });
