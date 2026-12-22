@@ -266,6 +266,35 @@ test('the README Install block names a command this tree can run', () => {
 // stops at `images/` leaves the fifth file to be discovered by `help`.
 // `plan` prints a measured minutes line when the profile is silent, and the plan page is where an
 // operator reads where that number comes from and which source wins.
+test('the repeated template and vars pair form is named in help, cli.md and troubleshooting', async () => {
+  const { streams, out } = capture();
+  assert.equal(await main(['help'], streams), 0);
+  assert.match(out.join('\n'), /repeat --template\/--vars/, 'calotype help does not name the repeated pair form');
+
+  const planBody = section(page('cli.md'), '## calotype plan');
+  assert.match(
+    planBody,
+    /--template emblem --vars networks --template lockup --vars networks/,
+    'docs/cli.md plan does not show the repeated pair form',
+  );
+  assert.match(planBody, /broadcasts/, 'docs/cli.md plan does not say a single value broadcasts');
+  assert.match(planBody, /different profiles/, 'docs/cli.md plan does not name the disagreeing-profile refusal');
+
+  const runBody = section(page('cli.md'), '## calotype run');
+  assert.match(runBody, /editions/, 'docs/cli.md run does not name manifest editions');
+  assert.match(runBody, /one stamp, one journal/, 'docs/cli.md run does not say one stamp and journal');
+  assert.match(runBody, /own pair's template/, 'docs/cli.md run does not say sidecars name their own pair');
+
+  const resumeBody = section(page('cli.md'), '## calotype resume');
+  assert.match(resumeBody, /manifest\.editions/, 'docs/cli.md resume does not name manifest.editions');
+  assert.match(resumeBody, /every template pair/, 'docs/cli.md resume does not say every pair is re-checked');
+
+  const trouble = page('troubleshooting.md');
+  assert.match(trouble, /--template is given 2 times and --vars 3 times/, 'docs/troubleshooting.md does not answer unequal repeated pairs');
+  assert.match(trouble, /one edition has one profile/, 'docs/troubleshooting.md does not answer disagreeing profiles');
+  assert.match(trouble, /a template pair's template or grid/, 'docs/troubleshooting.md does not name a changed pair on resume');
+});
+
 test('the calotype plan section says where a silent profile measures its minutes', () => {
   const body = section(page('cli.md'), '## calotype plan');
   assert.match(body, /median/, 'docs/cli.md plan does not say the fallback is the median done step');

@@ -162,9 +162,13 @@ expect.secPerImage` rather than `0.0`, and `disk` is the raw four bytes per pixe
 in the sentence, because a PNG compresses and a rounded number is not a measurement.
 
 - `--template NAME` - the stem, with or without `.md`. With no flag the project has to hold exactly
-  one template; two is a question, and the refusal names both.
-- `--vars NAME` - the stem, with or without `.csv`, under the same rule. A path is refused: `..` in a
-  flag is how a verb reads a file nobody in this project wrote.
+  one template; two is a question, and the refusal names both. The flag repeats as a pair with
+  `--vars`: `--template emblem --vars networks --template lockup --vars networks` prices one flat
+  step list in pair order, each step at its own template's seed and `negative:`. A single value
+  broadcasts across the other side's pairs; two lists longer than one with different counts exit 3,
+  and templates that resolve to different profiles exit 3 because one edition has one profile.
+- `--vars NAME` - the stem, with or without `.csv`, under the same rule, repeated beside its
+  template. A path is refused: `..` in a flag is how a verb reads a file nobody in this project wrote.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
   written in, and a name no row carries, or one two rows share, is exit 3 naming the flag.
@@ -176,7 +180,7 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
   more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
-  has not answered).
+  has not answered, unequal repeated pair counts, or templates naming different profiles).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
   manifests and logs under `runs/` are read for the measured fallback and are never written.
 
@@ -309,9 +313,10 @@ kill can leave a step the fold calls underway - never an image the log never men
   flag started needs no flag to finish: `resume` reads the acceptance back from the fold. A permitted
   licence with the flag records nothing - the event says terms were read, and here there were none.
 
-Two files land before the first image: `run.json` (the four inputs with their hashes, `maxMinutes` -
-the whole-minute budget `--max-minutes` named, or `null` - the profile's license and render hash, the
-engine's version, the weight files) and `events.jsonl`. `run.json` is rewritten after the loop with
+Two files land before the first image: `run.json` (every template pair's template and grid hashes
+under `editions`, with the first pair repeated at top level, `maxMinutes` - the whole-minute budget
+`--max-minutes` named, or `null` - the profile's license and render hash, the engine's version, the
+weight files) and `events.jsonl`. `run.json` is rewritten after the loop with
 the counts the fold reports, and with `endedAt` only for a run the log says ended. The output is the
 warnings - the same `warn` and `accepted` lint lines `plan` prints
 (`prompts.md`) - then one `step` line per image as it lands - the step, `done`
@@ -333,7 +338,11 @@ report `calotype status` prints.
   nor left for `calotype resume`: it is its own count in `counts` and its own word in the `status`
   step column. Whole ordinals from 1 up, inside the edition - a skip past it is exit 3 naming the
   count - and a list that leaves nothing to render is the same empty pass `--limit 0` refuses.
-- `--template`, `--vars` - the same choice `plan` makes, from the same files.
+- `--template`, `--vars` - the same choice `plan` makes, from the same files. Both repeat as pairs
+  for one edition: one stamp, one journal and one flat step list, with one `editions` entry in
+  `run.json` per pair and each sidecar naming its own pair's template and `negative`. A single value
+  broadcasts across the other side's pairs; unequal pair counts or templates naming different
+  profiles exit 3.
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause` with `reason` and
   `after` (`signal`, `sentinel` or `budget`; a budget stop also carries the budget's `minutes`), the
   code is 0, and `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A
@@ -362,9 +371,10 @@ calotype resume [--run STAMP] [--accept-license]
 ```
 
 Finishes the edition a run began, rendering only the steps the log does not call `done` or
-`skipped`. The log is the plan and `run.json` is the inputs: the template, the grid, the profile and
-the graph are re-read and their four hashes have to be the four the manifest recorded, so a resumed
-step is rendered at the seed its sidecar will say rather than at a second draw. The output is `run`'s,
+`skipped`. The log is the plan and `run.json` is the inputs: every template pair's template and grid
+(from `manifest.editions`, falling back to the single top-level pair for older manifests), the
+profile and the graph are re-read and their hashes have to be the ones the manifest recorded, so a
+resumed step is rendered at the seed its sidecar will say rather than at a second draw. The output is `run`'s,
 because the line is one implementation: the warnings, then one `step` line per image as it lands - the
 edition's ordinal, `done` or `fail`, and the `ms` the event recorded - then a `stop` line if there was
 one, then the report `calotype status` prints.
@@ -386,7 +396,8 @@ one, then the report `calotype status` prints.
   `run.resume` is appended, so a resume that cannot happen leaves the log as the run left it), 3
   (nothing to resume; an input changed since the manifest was written; a manifest that is missing, is
   not JSON, or comes from another build; a log that plans a different number of steps than the edition
-  holds), 4 (aborted: the log is whole, and the next `resume` finishes it).
+  holds; a pair count that disagrees with the manifest), 4 (aborted: the log is whole, and the next
+  `resume` finishes it).
 - Writes into the same `runs/<stamp>/` the run opened. Never a second directory.
 
 ## calotype status

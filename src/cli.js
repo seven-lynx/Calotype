@@ -48,6 +48,7 @@ usage
                                       (default: defaultProfile in calotype.json)
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        (repeat --template/--vars)    one edition of pairs, one flat step list
         [--select NAME[,NAME]]        price only the rows named, by first-column row name
         [--from NAME]                 start at this row, from the top of the grid
         [--accept-license]          price a profile whose licence needs accepting
@@ -63,6 +64,7 @@ usage
         [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
+        (repeat --template/--vars)    one edition of pairs, one stamp and one journal
         [--select NAME[,NAME]]        render only the rows named, by first-column row name
         [--from NAME]                 start at this row, from the top of the grid
         [--limit N]                   a prefix of the edition - one row before the whole grid
