@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { main } from '../src/cli.js';
+import { PlanError } from '../src/errors.js';
+import { plan } from '../src/plan.js';
 import { fakeEngine } from './fake-engine.js';
 import { PROJECT, PROFILE, makeRoot, remove, write } from './tree.js';
 
@@ -53,6 +55,17 @@ function templateWith(count) {
 }
 
 const TWO_ROWS = 'product,surface\na matte black coffee tumbler,a weathered oak desk\na cream knit sweater,raw linen\n';
+
+/** A run's manifest and folded log under `runs/<stamp>/`, the shape a history lookup reads. */
+function history(stamp, { profile = 'klein-4b-fp8', graph = 'graphs/flux2.json', events = [] }) {
+  const lines = events.map((event, index) =>
+    JSON.stringify({ v: 1, ts: '2026-12-20T10:00:00-05:00', seq: index + 1, ...event }),
+  );
+  return {
+    [`runs/${stamp}/run.json`]: `${JSON.stringify({ profile: { name: profile }, graph: { file: graph } }, null, 2)}\n`,
+    [`runs/${stamp}/events.jsonl`]: lines.length === 0 ? '' : `${lines.join('\n')}\n`,
+  };
+}
 
 test('plan prices what init writes, at the seed and the file a run would use', async (t) => {
   const root = makeRoot();
@@ -227,6 +240,60 @@ test('minutes come from the profile, and a profile that does not say reads unkno
   );
 });
 
+test('minutes fall back to the median done step in the project log when the profile is silent', async (t) => {
+  const root = project(t, {
+    'templates/smoke.md': templateWith(1),
+    'vars/example.csv': TWO_ROWS,
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, graph: 'flux2' }, null, 2)}\n`,
+    ...history('2026-12-20T10-00-00-000Z', {
+      events: [
+        { type: 'step.done', step: 1, ms: 6000 },
+        { type: 'step.done', step: 2, ms: 8000 },
+        { type: 'step.fail', step: 3, ms: 1000, error: 'engine answered 500 at /prompt' },
+      ],
+    }),
+    ...history('2026-12-20T11-00-00-000Z', {
+      events: [
+        { type: 'step.done', step: 1, ms: 10000 },
+        { type: 'step.done', step: 2, ms: 20000 },
+      ],
+    }),
+    // Another profile, or another graph: neither belongs in this edition's measurement.
+    ...history('2026-12-20T12-00-00-000Z', {
+      profile: 'other-profile',
+      events: [{ type: 'step.done', step: 1, ms: 999000 }],
+    }),
+    ...history('2026-12-20T13-00-00-000Z', {
+      graph: 'graphs/other.json',
+      events: [{ type: 'step.done', step: 1, ms: 999000 }],
+    }),
+    // A run directory no reader can make a manifest or a log from is skipped, not a refusal.
+    'runs/broken/run.json': '{ not json',
+    'runs/empty/run.json': '{}\n',
+    'runs/nolog/run.json': `${JSON.stringify({ profile: { name: 'klein-4b-fp8' }, graph: { file: 'graphs/flux2.json' } })}\n`,
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  // Sorted ms: 6000, 8000, 10000, 20000 - median 9000 ms, 9.0 s. The failed step and the two other
+  // corpora are excluded, and the line names both halves of the corpus it did read.
+  assert.match(
+    out.join('\n'),
+    /^minutes 0\.3 - 2 images at 9\.0s each, measured over 4 done steps in 2 runs; the profile does not say expect\.secPerImage$/m,
+  );
+});
+
+test('expect.secPerImage outranks the log the project also holds', async (t) => {
+  const root = project(t, {
+    'templates/smoke.md': templateWith(1),
+    'vars/example.csv': TWO_ROWS,
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, graph: 'flux2', expect: { vramGb: 5, secPerImage: 15 } }, null, 2)}\n`,
+    ...history('2026-12-20T10-00-00-000Z', { events: [{ type: 'step.done', step: 1, ms: 1000 }] }),
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  assert.match(out.join('\n'), /^minutes 0\.5 - 2 images at 15s each, from expect\.secPerImage$/m);
+});
+
 test('the disk line is the raw arithmetic of the profile pixels, and says so', async (t) => {
   const root = project(t, { 'templates/smoke.md': templateWith(1), 'vars/example.csv': TWO_ROWS });
   const { streams, out } = capture();
@@ -254,7 +321,7 @@ test('plan refuses a flag it does not read instead of ignoring it', async (t) =>
   const root = project(t);
   const { streams, err } = capture();
   assert.equal(await main(['plan', '--nope'], streams, root), 3);
-  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --template, --vars\)/);
+  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --accept-license, --template, --vars\)/);
 });
 
 test('help lists plan, with the flags it reads', async (t) => {
@@ -263,4 +330,43 @@ test('help lists plan, with the flags it reads', async (t) => {
   const text = out.join('\n');
   assert.match(text, /^  calotype plan \[--template NAME\]     what the edition would be/m);
   assert.match(text, /^ {8}\[--vars NAME\] {17}\(default: the only template and grid in the project\)$/m);
+});
+
+// #6: the fold knows `license.ack` and `doctor` treats a non-commercial licence as fatal, and no
+// verb wrote the acknowledgement. The refusal starts in `plan`, which is where `run` and `resume`
+// already reach the profile, and it names the flag that answers it.
+
+const DEV = { ...PROFILE, name: 'dev', license: 'non-commercial' };
+const DEV_PROJECT = {
+  'profiles/dev.json': `${JSON.stringify(DEV, null, 2)}\n`,
+  'templates/dev.md': '---\nprofile: dev\n---\na cup on a desk\n',
+};
+
+test('plan refuses a non-commercial profile before it prices the edition', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan', '--template', 'dev'], streams, root), 3);
+  // Nothing of the report prints: the refusal is the whole answer, and an edition priced under a
+  // licence nobody read is a number the operator would plan around anyway.
+  assert.deepEqual(out, []);
+  const said = err.join('\n');
+  assert.match(said, /profile dev: license "non-commercial" is not licensed for commercial output/);
+  assert.match(said, /--accept-license/);
+});
+
+test('acceptLicense prices the edition an unallowed licence could not', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  assert.throws(() => plan({ root, template: 'dev' }), PlanError);
+  const priced = plan({ root, template: 'dev', acceptLicense: true });
+  assert.equal(priced.code, 0);
+  assert.equal(priced.steps.length, 1);
+  // The seeds are the edition's, not the acknowledgement's: accepting terms moves no number.
+  const plain = plan({ root, template: 'dev', licenseAck: 'non-commercial' });
+  assert.deepEqual(plain.steps.map((step) => step.seed), priced.steps.map((step) => step.seed));
+});
+
+test('a licence ack names this licence or it answers nothing', async (t) => {
+  const root = project(t, DEV_PROJECT);
+  assert.throws(() => plan({ root, template: 'dev', licenseAck: 'apache-2.0' }), PlanError);
+  assert.doesNotThrow(() => plan({ root, template: 'dev', licenseAck: 'non-commercial' }));
 });

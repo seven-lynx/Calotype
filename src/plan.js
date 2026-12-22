@@ -4,8 +4,11 @@
 // It opens no socket and writes nothing, which is the whole point of the verb: an edition that costs
 // an hour of a card is worth reading as text first, and a `plan` that probed the engine or reserved a
 // run directory would be a run with the images left out. What it decides, it decides from the three
-// files a render reads - a template, a grid, and the profile the template points at - and every
-// refusal names the file and the line the person has to go and edit.
+// files a render reads - a template, a grid, and the profile the template points at - and from the
+// runs the project already holds when the profile is silent about time: the minutes line falls back
+// to the median `step.done` `ms` folded from the logs of the same profile and graph, because the
+// record is on disk and a stopwatch is not an answer the tool should ask for. Every refusal names
+// the file and the line the person has to go and edit.
 //
 // The seed and the file name come from `seed.js` and `naming.js` rather than from a second
 // implementation in here. A plan that computed its own seed would agree with a run until the first
@@ -16,11 +19,24 @@ import path from 'node:path';
 
 import { readConfig } from './config.js';
 import { PlanError } from './errors.js';
+import { readEvents } from './journal.js';
 import { imageName } from './naming.js';
-import { TEMPLATES_DIR, VARS_DIR, templatesDir, varsDir } from './paths.js';
-import { loadProfile } from './profiles.js';
+import {
+  EVENTS_FILE,
+  GRAPHS_DIR,
+  RUNS_DIR,
+  TEMPLATES_DIR,
+  VARS_DIR,
+  eventsPath,
+  runJsonPath,
+  runsDir,
+  templatesDir,
+  varsDir,
+} from './paths.js';
+import { loadProfile, licenseOf } from './profiles.js';
 import { lintPrompt, warningLines } from './prompt.js';
 import { seed } from './seed.js';
+import { emptyState, fold, stepList } from './state.js';
 import { fillTemplate, parseTemplate } from './template.js';
 import { parseVars } from './vars.js';
 
@@ -157,21 +173,94 @@ function wordRangeOf(parsed, grid, where) {
 }
 
 /**
- * Minutes from the profile's own `expect.secPerImage`. A profile that does not say gets `unknown`
- * and the reason, never a zero: a total that read `0.0 minutes` would be a plan that decided nothing
- * and printed it as a fact.
+ * Minutes from the profile's own `expect.secPerImage`, else from the median done step this project's
+ * logs measured for the same profile and graph. A profile that does not say and a project with no
+ * matching history gets `unknown` and the reason, never a zero: a total that read `0.0 minutes`
+ * would be a plan that decided nothing and printed it as a fact.
  */
-function minutesOf(profile, images) {
-  const per = profile.expect?.secPerImage;
-  const seconds = typeof per === 'number' && Number.isFinite(per) && per > 0 ? per : null;
-  if (seconds === null) {
-    return { minutes: null, text: 'unknown - the profile does not say expect.secPerImage' };
+function minutesOf(profile, images, history) {
+  const seconds = profileSeconds(profile);
+  if (seconds !== null) {
+    const minutes = (images * seconds) / 60;
+    return {
+      minutes,
+      text: `${minutes.toFixed(1)} - ${images} ${each(images)} at ${seconds}s each, from expect.secPerImage`,
+    };
   }
-  const minutes = (images * seconds) / 60;
-  return {
-    minutes,
-    text: `${minutes.toFixed(1)} - ${images} ${each(images)} at ${seconds}s each, from expect.secPerImage`,
-  };
+  if (history !== null) {
+    const minutes = (images * history.seconds) / 60;
+    const stepsWord = history.steps === 1 ? 'step' : 'steps';
+    const runsWord = history.runs === 1 ? 'run' : 'runs';
+    return {
+      minutes,
+      text:
+        `${minutes.toFixed(1)} - ${images} ${each(images)} at ${history.seconds.toFixed(1)}s each, ` +
+        `measured over ${history.steps} done ${stepsWord} in ${history.runs} ${runsWord}; ` +
+        'the profile does not say expect.secPerImage',
+    };
+  }
+  return { minutes: null, text: 'unknown - the profile does not say expect.secPerImage' };
+}
+
+/** Seconds per image from the profile's own `expect.secPerImage`, or null when it is silent. */
+function profileSeconds(profile) {
+  const per = profile.expect?.secPerImage;
+  return typeof per === 'number' && Number.isFinite(per) && per > 0 ? per : null;
+}
+
+/** The middle of a list of milliseconds: average of the two middle values on an even count. */
+function median(values) {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+/**
+ * What this project's own logs measured for this profile and graph: the median `ms` of every done
+ * step across the runs whose manifest names the same profile (and, when the profile names a graph,
+ * the same graph file), with the corpus it came from. The runs are read best-effort: a directory
+ * under `runs/` whose manifest or log cannot be read is skipped, because a damaged artefact is not
+ * this edition's refusal and the corpus line says what was counted. `null` when nothing matched,
+ * which leaves the profile's silence as `unknown` rather than inventing a number.
+ */
+function historySeconds(root, profile) {
+  const dir = runsDir(root);
+  if (!existsSync(dir)) return null;
+  const graphWhere =
+    typeof profile.graph === 'string' && profile.graph !== ''
+      ? `${GRAPHS_DIR}/${profile.graph}.json`
+      : null;
+  const durations = [];
+  let runs = 0;
+  for (const stamp of readdirSync(dir).sort()) {
+    const manifestFile = runJsonPath(root, stamp);
+    if (!existsSync(manifestFile)) continue;
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    } catch {
+      continue;
+    }
+    if (manifest?.profile?.name !== profile.name) continue;
+    if (graphWhere !== null && manifest?.graph?.file !== graphWhere) continue;
+    const file = eventsPath(root, stamp);
+    if (!existsSync(file)) continue;
+    let state;
+    try {
+      const read = readEvents(file, { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
+      state = fold(read.events, emptyState(read.warnings));
+    } catch {
+      continue;
+    }
+    const measured = stepList(state).filter(
+      (step) => step.status === 'done' && typeof step.ms === 'number' && step.ms > 0,
+    );
+    if (measured.length === 0) continue;
+    runs += 1;
+    for (const step of measured) durations.push(step.ms);
+  }
+  if (durations.length === 0) return null;
+  return { seconds: median(durations) / 1000, steps: durations.length, runs };
 }
 
 /**
@@ -198,7 +287,14 @@ function diskOf(profile, images) {
  * bytes, so nothing here depends on the clock, the machine, or where the project sits on disk.
  */
 export function plan(options = {}) {
-  const { root = process.cwd(), config = null, template = '', vars = '' } = options;
+  const {
+    root = process.cwd(),
+    config = null,
+    template = '',
+    vars = '',
+    acceptLicense = false,
+    licenseAck = '',
+  } = options;
   const settings = config ?? readConfig(root);
 
   const source = choose({ dir: templatesDir(root), kind: 'template', name: template });
@@ -211,6 +307,20 @@ export function plan(options = {}) {
     );
   }
   const loaded = loadProfile(root, profileName);
+
+  // A licence the table says is not `ok` is a refusal before an image exists, not a warning beside
+  // the price - the sentence in `profiles.js` about `license` is this line. Two answers lift it, and
+  // they are different acts: `acceptLicense` is the operator reading the terms on this call, and
+  // `licenseAck` is the tool repeating one a journal already holds (`resume` folds it from the run's
+  // own log). An ack that names another licence is not this licence's ack: the key moved after the
+  // run was logged, and the terms accepted are not the terms in front of the operator now.
+  const license = licenseOf(loaded);
+  if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
+    throw new PlanError(
+      `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
+        'read the terms, then pass --accept-license to record that you did',
+    );
+  }
 
   const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
   const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
@@ -255,7 +365,8 @@ export function plan(options = {}) {
   }
 
   const stepWidth = Math.max(STEP_WIDTH, String(steps.length).length);
-  const minutes = minutesOf(loaded, steps.length);
+  const history = profileSeconds(loaded) === null ? historySeconds(root, loaded) : null;
+  const minutes = minutesOf(loaded, steps.length, history);
   const disk = diskOf(loaded, steps.length);
   const rows = grid.rows.length === 1 ? 'row' : 'rows';
 

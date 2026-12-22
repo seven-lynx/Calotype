@@ -224,3 +224,50 @@ export function pngColors(bytes) {
   if (read.ok !== true) return read;
   return { ok: true, colors: read.colors };
 }
+
+/**
+ * The frame shrunk to `size` by box filtering: each target pixel is the mean of the source block it
+ * covers, which is what a favicon renderer does and what a person's eye does at arm's length. Only
+ * downscaling is answered - an enlarge is an interpolation this reader has no business inventing - and
+ * the shape is `pngRead`'s, so every frame-level check reads the original or a shrunken one without
+ * knowing which. `size` is clamped to the smaller side by the caller, never here: a refusal that
+ * says `larger than the frame` is truer than a silent clamp.
+ */
+export function pngScale(bytes, size) {
+  const read = pngRead(bytes);
+  if (read.ok !== true) return read;
+  if (!Number.isInteger(size) || size < 1) return refuse(`the target is ${JSON.stringify(size)}, and a side is a whole number at least 1`);
+  const { width, height, pixels } = read;
+  if (size > Math.min(width, height)) {
+    return refuse(`${size} is larger than the frame's ${width}x${height}, and this reads pixels, not invents them`);
+  }
+  const out = Buffer.alloc(size * size * 3);
+  const seen = new Set();
+  for (let ty = 0; ty < size; ty += 1) {
+    const yFrom = Math.floor((ty * height) / size);
+    const yTo = Math.floor(((ty + 1) * height) / size);
+    for (let tx = 0; tx < size; tx += 1) {
+      const xFrom = Math.floor((tx * width) / size);
+      const xTo = Math.floor(((tx + 1) * width) / size);
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let count = 0;
+      for (let y = yFrom; y < yTo; y += 1) {
+        for (let x = xFrom; x < xTo; x += 1) {
+          const at = (y * width + x) * 3;
+          red += pixels[at];
+          green += pixels[at + 1];
+          blue += pixels[at + 2];
+          count += 1;
+        }
+      }
+      const at = (ty * size + tx) * 3;
+      out[at] = Math.round(red / count);
+      out[at + 1] = Math.round(green / count);
+      out[at + 2] = Math.round(blue / count);
+      seen.add((out[at] << 16) | (out[at + 1] << 8) | out[at + 2]);
+    }
+  }
+  return { ok: true, width: size, height: size, colors: seen.size, pixels: out };
+}

@@ -77,6 +77,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/cli.md](docs/cli.md) | every verb: what it prints, what it writes, what it exits with, and the five exit codes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | the sentence you were shown, the exit code that sent you there, and the fix |
 | [docs/prompts.md](docs/prompts.md) | how to write the sentence: order, length, positive framing, text to render, and the sources it rests on |
+| [docs/logo-example.md](docs/logo-example.md) | the logo recipe as two copyable files: a template, a four-row concept grid, and the edition read back |
 | [docs/install.md](docs/install.md) | ComfyUI, the weights, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |

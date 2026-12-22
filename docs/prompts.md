@@ -97,6 +97,42 @@ range for the whole template.
 What the lint cannot do is tell you whether the picture is good. It reads words, and a plan is a
 price rather than a review. Render the grid; the log and the images are the review.
 
+## Logos
+
+FLUX is photographic by default: a bare subject noun comes back as a picture of the thing - scene, lens
+blur, a light source with an opinion. A logo is the opposite object: flat, geometric, high-contrast, and
+meant to survive at favicon size. The gap is the whole brief, so the medium is what you ask for first.
+The recipe is the same word order as above, read sideways:
+
+1. **Medium** - `flat minimalist vector logo` or `flat geometric logo mark`, as the first words, because
+   they decide what kind of picture the model paints before it meets the subject.
+2. **Subject** - one idea: the symbol, the monogram, the wordmark. A mark that needs two ideas is two
+   marks; fine detail will not survive the size the mark is actually seen at.
+3. **Execution** - `solid fill, crisp clean edges, single colour on a plain white background, generous
+   negative space, even margins framing the mark`. Every clause names something the frame holds - the
+   negation rule bites hardest here, because the tempting words are `no gradient, no shading, no drop
+   shadow`, and each one asks FLUX.2 for exactly the thing it names.
+
+The rest of the strategy fits on this page:
+
+- **Work in black first.** The grid's ink column is `black ink` before anything is coloured, because no
+  amount of colour rescues a weak mark - the black-only render is the one-colour test.
+- **Then the reversed row.** The same mark as `white ink` on a `solid black` background; a mark that
+  only works one way is half a mark.
+- **Wordmark text**: quoted exactly, front-loaded, face named - `"ATLAS" set in bold geometric
+  sans-serif letterforms` - the same three rules as the text section above, and the reason the quoted
+  field sits early in the row rather than late.
+- **Style references are descriptors**: `mid-century geometric`, `Swiss International Typographic
+  Style`, `flat corporate identity` - never `in the style of`, which the lint already names.
+- **The grid is the concept axes.** One column per axis the brief is open on: the subject column walks
+  the logo types (symbol, wordmark, lettermark, lockup), the ink and background columns walk light and
+  dark. The seed is derived from template, row and profile, so the same row is the same concept in
+  next week's re-run and a changed row is a new one - editing the grid is sketching.
+
+[docs/logo-example.md](logo-example.md) is this recipe as a copyable template and grid. The questions the
+edition is read back against live in one place: `src/logo.js` holds the gate and score checklist, and
+`calotype critic --logo` builds its review prompt from those rows rather than from a second copy.
+
 ## Where this comes from
 
 Retrieved 2026-12-03. Re-check before quoting: BFL rewords its guide, and a four-step distilled model
@@ -110,7 +146,14 @@ is not the one the guide was written against.
 | https://docs.bfl.ai/guides/prompting_unified_building | the five-part order, quality tags |
 | https://docs.bfl.ai/guides/prompting_unified_basics | text to render, front-loading it |
 | https://docs.bfl.ai/guides/prompting_unified_reference | camera, lighting, style and composition vocabulary |
+| https://docs.bfl.ai/guides/prompting_unified_reference | camera, lighting, style and composition vocabulary |
 | https://docs.bfl.ai/guides/usecases_t2i_json_prompting | JSON prompts, if a template ever needs one |
+
+The Logos section reads the same word-order rule onto a flat subject, from practitioner sources retrieved
+2026-12-21: [Logo Design Love](https://www.logodesignlove.com/logo-design-tips) (work in black first, the
+one-inch rule), [HubSpot](https://blog.hubspot.com/marketing/logo-design-tips) (one memorable idea),
+[Shopify](https://www.shopify.com/blog/logo-design) (the logo-type taxonomy the subject column walks), and
+[WebAIM](https://webaim.org/articles/contrast/) (the contrast thresholds the checks measure against).
 
 A JSON prompt is a string in the `prompt` field, so a template body that is a JSON object with
 `{{placeholders}}` inside its string values would render today without a parser change. Nothing in

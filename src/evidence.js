@@ -55,6 +55,7 @@ import { readConfig } from './config.js';
 import { EnvironmentError, PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { readEvents } from './journal.js';
+import { LOGO_GATE, LOGO_SCORE, logoChecks, logoReviewInstruction } from './logo.js';
 import { NAME_PATTERN } from './naming.js';
 import { OllamaError, createOllama } from './ollama.js';
 import {
@@ -288,7 +289,7 @@ function bytesAt(file, where) {
  * `naming.js` judges the name the way it does in `sourcesOf`: a log that names a file this tool would not
  * have written is a hole in the record and not a file to go looking for.
  */
-function checkStep(root, stamp, step, digests) {
+function checkStep(root, stamp, step, digests, logo = false) {
   const ordinal = String(step.step).padStart(STEP_WIDTH, '0');
   const stem = stemOf(step.image);
   if (stem === '') {
@@ -380,6 +381,7 @@ function checkStep(root, stamp, step, digests) {
   // The pixel itself, which is the one question a hash cannot answer: a frame whose bytes never changed
   // can still be a single color, and a frame at another size is the wrong file wearing the right name.
   const frame = pngRead(data);
+  const logos = [];
   if (frame.ok !== true) {
     checks.push({ level: 'skip', where, message: `could not be read: ${frame.reason}` });
   } else {
@@ -401,9 +403,20 @@ function checkStep(root, stamp, step, digests) {
         });
       }
     }
+    // `--logo` asks the frame the checklist's png questions after the record's own: the gate findings,
+    // the legibility sizes the frame can be shrunk to, and the contrast. A check that passes arrives as
+    // a `match` naming its measurement, so the screen shows what was measured and not only that nothing
+    // failed; the levels are the verb's and the measuring is `src/logo.js`'s. A frame the codec refused
+    // asked no logo questions at all, because the refusal line is already the finding.
+    if (logo) {
+      for (const item of logoChecks(data)) {
+        logos.push({ level: item.ok ? 'match' : 'FAIL', where, message: `logo ${item.id}: ${item.note}` });
+      }
+    }
   }
 
   if (checks.length === 0) checks.push({ level: 'match', where, message: `${data.length} bytes, sha256 ${found}` });
+  checks.push(...logos);
   return checks;
 }
 
@@ -414,7 +427,7 @@ function checkStep(root, stamp, step, digests) {
  * and `export` were already talking about.
  */
 export function verifyEdition(options = {}) {
-  const { root = process.cwd(), run = '' } = options;
+  const { root = process.cwd(), run = '', logo = false } = options;
   const stamp = chooseStamp(root, run, 'there is nothing to verify yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
   const state = fold(read.events, emptyState(read.warnings));
@@ -433,7 +446,7 @@ export function verifyEdition(options = {}) {
     counts.skip += 1;
   }
   for (const step of done) {
-    const checks = checkStep(root, stamp, step, digests);
+    const checks = checkStep(root, stamp, step, digests, logo);
     for (const check of checks) lines.push(`${check.level.padEnd(LEVEL_WIDTH)}${check.where}  ${check.message}`);
     counts[worstOf(checks)] += 1;
   }
@@ -456,6 +469,20 @@ const REVIEW_INSTRUCTION =
   'Name anything present that the prompt did not ask for, and anything the prompt asked for that is missing. ' +
   'Describe a fault as what is in the picture, and never write "no", "without", "avoid" or "not". ' +
   'Answer in at most four sentences, with no preamble and no heading.';
+
+/**
+ * The headline lines `critic --logo` prints above its report: the gate items first, then the score
+ * items, each named by its `id` and its judge - the same rows `src/logo.js` holds and the page's
+ * reviews answer. They print above the `read` lines so a person meets the rubric and the answers in
+ * one screen, which is the whole reason the checklist is data: the report and the prompt read the
+ * same table.
+ */
+function checklistHeadlines() {
+  const lines = [];
+  for (const item of LOGO_GATE) lines.push(`gate  ${item.judge} ${item.id}: ${item.says}`);
+  for (const item of LOGO_SCORE) lines.push(`score ${item.judge} ${item.id}: ${item.says}`);
+  return lines;
+}
 
 /**
  * The two settings a review cannot be made up without, each refused by the key that sets it. `config.js`
@@ -543,8 +570,8 @@ function recordedPrompt(files, stamp) {
  * `expand` gives - the page is meant to be edited, and a person reads one picture against the sentence that
  * made it. The quote is what tells the two apart, so the review is the model's words and never this file's.
  */
-function renderReview({ stamp, model, reviews }) {
-  const images = `${reviews.length} ${reviews.length === 1 ? 'image' : 'images'}`;
+function renderReview({ stamp, model, total, reviews }) {
+  const images = `${total} ${total === 1 ? 'image' : 'images'}`;
   const lines = [`# ${RUNS_DIR}/${stamp}/ at ${model} - ${images}`, ''];
   for (const review of reviews) {
     lines.push(`## ${review.ordinal} ${review.name}`, '', `> ${review.prompt}`, '', review.review, '');
@@ -575,7 +602,7 @@ function reviewReport({ stamp, model, reviews }) {
  * claiming a review happened.
  */
 export async function reviewEdition(options = {}) {
-  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '' } = options;
+  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '', logo = false } = options;
 
   const stamp = chooseStamp(root, run, 'there is nothing to review yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
@@ -584,6 +611,10 @@ export async function reviewEdition(options = {}) {
 
   const lines = [];
   for (const warning of state.warnings) lines.push(`warn  ${warning.message}`);
+  // The checklist rides at the head of the report: the gate is what the images were read against,
+  // and a page of reviews under a rubric nobody printed is a grade without its key.
+  const pre = logo ? checklistHeadlines() : [];
+  lines.push(...pre);
   if (done.length === 0) {
     const where = `${RUNS_DIR}/${stamp}/`;
     lines.push(`${'skip'.padEnd(LEVEL_WIDTH)}${where}  no step is done, so there is no image to review`);
@@ -601,13 +632,21 @@ export async function reviewEdition(options = {}) {
   // Built the way `expand` builds it and left on the client's slow default deadline: reading a 1024 px image
   // is a generation, and a probe's timeout would fail every honest answer.
   const ollama = createOllama({ baseUrl: url, fetch });
+  const instruction = logo ? logoReviewInstruction() : REVIEW_INSTRUCTION;
+
+  // The page is a draft that survives a failure: the header lands before the first call, and each
+  // answer rewrites the whole file atomically so the sections already bought are on disk when a later
+  // call exits 2. The header counts the run's images, so a partial page still names its edition.
+  const total = planned.length;
+  const writePage = (reviews) => writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, total, reviews }));
+  writePage([]);
 
   const reviews = [];
   for (const one of planned) {
     const answer = await ollama.chat({
       model,
       messages: [
-        { role: 'system', content: REVIEW_INSTRUCTION },
+        { role: 'system', content: instruction },
         // Ollama's own vision field, so nothing here translates a message for it.
         { role: 'user', content: one.prompt, images: [readFileSync(one.image).toString('base64')] },
       ],
@@ -622,9 +661,8 @@ export async function reviewEdition(options = {}) {
       );
     }
     reviews.push({ ...one, review });
+    writePage(reviews);
   }
 
-  writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, reviews }));
-
-  return { code: 0, lines: reviewReport({ stamp, model, reviews }), file: criticPath(root, stamp), images: reviews.length };
+  return { code: 0, lines: [...pre, ...reviewReport({ stamp, model, reviews })], file: criticPath(root, stamp), images: reviews.length };
 }

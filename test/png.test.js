@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { pngColors, pngRead, pngSize } from '../src/png.js';
+import { pngColors, pngRead, pngScale, pngSize } from '../src/png.js';
 import { gradient, paletteFrame, pngOf, solid, twoColor } from './png-fixture.js';
 
 const BLACK = [0, 0, 0];
@@ -152,6 +152,53 @@ test('pngSize answers from IHDR, so a frame whose pixels are unreadable still na
   // The signature and IHDR are 33 bytes; everything after is the IDAT this case cuts away.
   assert.deepEqual(pngSize(whole.subarray(0, 33)), { ok: true, width: 4, height: 2 });
   assert.match(pngRead(whole.subarray(0, 33)).reason, /ends before IEND/);
+});
+
+test('pngScale shrinks a frame by box means and keeps the colors that survive', () => {
+  // Four columns of two colors over two rows: shrunk to 2x2, each target pixel is one column pair.
+  const frame = pngOf({
+    width: 4,
+    height: 2,
+    rows: [
+      [BLACK, BLACK, WHITE, WHITE],
+      [BLACK, BLACK, WHITE, WHITE],
+    ],
+  });
+
+  const shrunk = pngScale(frame, 2);
+  assert.equal(shrunk.ok, true, `a fair shrink was refused: ${shrunk.reason}`);
+  assert.deepEqual({ w: shrunk.width, h: shrunk.height }, { w: 2, h: 2 });
+  assert.equal(shrunk.colors, 2);
+  assert.deepEqual([...shrunk.pixels.subarray(0, 3)], [0, 0, 0]);
+  assert.deepEqual([...shrunk.pixels.subarray(3, 6)], [255, 255, 255]);
+});
+
+test('pngScale averages a block instead of sampling one pixel out of it', () => {
+  // One white pixel in three black: a shrink to 1x1 must answer the block's mean, not either pole.
+  const frame = pngOf({ width: 2, height: 2, rows: [[BLACK, WHITE], [BLACK, BLACK]] });
+  const shrunk = pngScale(frame, 1);
+  assert.equal(shrunk.ok, true);
+  assert.equal(shrunk.colors, 1);
+  const grey = shrunk.pixels[0];
+  assert.equal(grey, shrunk.pixels[1], 'the mean must stay neutral');
+  assert.equal(grey, shrunk.pixels[2]);
+  assert.ok(grey >= 63 && grey <= 64, `the block answered ${grey}, not the mean of 63.75`);
+});
+
+test('pngScale refuses to enlarge, refuses a zero side, and answers refusals as values', () => {
+  const frame = solid(8, 8, BLACK);
+
+  const up = pngScale(frame, 16);
+  assert.equal(up.ok, false);
+  assert.match(up.reason, /16 is larger than the frame's 8x8/);
+
+  const zero = pngScale(frame, 0);
+  assert.equal(zero.ok, false);
+  assert.match(zero.reason, /the target is 0/);
+
+  const junk = pngScale(Buffer.from('no png here'), 2);
+  assert.equal(junk.ok, false);
+  assert.match(junk.reason, /not the PNG signature/);
 });
 
 

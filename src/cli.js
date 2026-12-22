@@ -40,26 +40,33 @@ usage
   calotype init [--force]             write calotype.json, a profile, a template and a grid
   calotype doctor [--live]            what is missing before a run
         [--profile NAME]
+        [--accept-license]          the licence line answers terms already read
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        [--accept-license]          price a profile whose licence needs accepting
   calotype expand [--template NAME]   each row's sentence, lengthened by the text model
         [--vars NAME]                 (the same two names plan reads)
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
   calotype critic [--run STAMP]       the images the log calls done, read back by the vision model
                                       (default: the newest run in runs/)
+        [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
         [--limit N]                   a prefix of the edition - one row before the whole grid
         [--max-minutes N]             stop between images when the clock runs out: exit 4, resumable
         [--skip N[,N]]                record those ordinals: neither rendered nor left for resume
+        [--dry-run]                   the preflight only: what this run would say and spend, then stop
+        [--accept-license]          record the licence terms as read, in the log
   calotype resume [--run STAMP]       finish the steps a run's log does not call done
                                       (default: the newest run in runs/)
+        [--accept-license]          answer a licence the log does not yet name
   calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
         [--json]                      (default: the newest run in runs/)
   calotype run.csv [--run STAMP]      the same fold as a spreadsheet, written beside the log
   calotype export [--out DIR]         copy the images the log calls done, and their records
         [--run STAMP]                 (default: the newest run in runs/)
   calotype verify [--run STAMP]       re-hash those images: exit 1 when one disagrees
+        [--logo]                      and read each against the logo checklist
   calotype eject                      unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -143,6 +150,7 @@ export async function main(
         clock,
         live: opts.live === true,
         profile: typeof opts.profile === 'string' ? opts.profile : '',
+        acceptLicense: opts['accept-license'] === true,
         fetch,
       });
       printLines(streams.out, result.lines);
@@ -158,6 +166,7 @@ export async function main(
         config,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -190,6 +199,7 @@ export async function main(
         config: readConfig(root),
         fetch: deps.fetch ?? globalThis.fetch,
         run: typeof opts.run === 'string' ? opts.run : '',
+        logo: opts.logo === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -223,6 +233,12 @@ export async function main(
         // its first image, so the decision is in the log `resume` and `status` read - not a flag
         // that a second verb would have to be told again.
         skip: typeof opts.skip === 'string' ? opts.skip : '',
+        // The preflight without the invoice: `run` prints what it would spend and returns before the
+        // first write, so the operator reads the answer on the same screen as the flag that asked it.
+        dryRun: opts['dry-run'] === true,
+        // The licence answer: `plan` refuses an unaccepted licence, and the run that carries the flag
+        // records the acknowledgement as the log's first event so a `resume` needs no flag.
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -249,6 +265,9 @@ export async function main(
         signals: deps.signals,
         say: deps.say ?? streams.out,
         run: typeof opts.run === 'string' ? opts.run : '',
+        // The same answer, for the case the log does not hold it: a licence edited between the run
+        // and the resume is a refusal the flag settles by recording the acceptance in the log.
+        acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
       return result.code;
@@ -299,7 +318,13 @@ export async function main(
       // `sha256` the log recorded. No config, no engine and no clock, for the reason `run.csv` gives -
       // the log and the sidecar are already on disk - and this verb writes nothing at all, because the
       // record of a run is what the run wrote. Exit 1 is the mismatch, and 3 is a run that is not there.
-      const result = verifyEdition({ root, run: typeof opts.run === 'string' ? opts.run : '' });
+      // `--logo` adds the png legs of `src/logo.js` to every frame the codec can read: the same bytes,
+      // asked one more question each.
+      const result = verifyEdition({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        logo: opts.logo === true,
+      });
       printLines(streams.out, result.lines);
       return result.code;
     }

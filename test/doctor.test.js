@@ -78,6 +78,22 @@ test('a non-commercial profile stops the run before it starts', async (t) => {
   const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, profile: 'dev' });
   assert.equal(result.code, 3);
   assert.match(text(result), /^FAIL\s+license\s+non-commercial/m);
+  // The line that refuses is the line that shows the way out: issue #6 was a dead end because
+  // nothing named the acknowledgement, and a refusal nobody can answer is a wall.
+  assert.match(text(result), /--accept-license/);
+
+  const accepted = await doctor({
+    root, engine: fakeEngine(), live: false, fetch: noFetch, profile: 'dev', acceptLicense: true,
+  });
+  assert.equal(accepted.code, 0);
+  assert.match(text(accepted), /^ok\s+license\s+non-commercial - .*accepted by --accept-license/m);
+
+  // The flag is an answer to a refusal and not a mood: a permitted profile prints the same bill
+  // with it and without it, because `doctor` records nothing and there were no terms to accept.
+  const plain = project(t);
+  const bare = await doctor({ root: plain, engine: fakeEngine(), live: false, fetch: noFetch });
+  const waved = await doctor({ root: plain, engine: fakeEngine(), live: false, fetch: noFetch, acceptLicense: true });
+  assert.deepEqual(waved.lines, bare.lines);
 });
 
 test('a conditional license is a warning that repeats its condition every run', async (t) => {
