@@ -27,6 +27,9 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--skip is "abc"` | a skip names ordinals: whole numbers from 1 up, separated by commas, or no flag at all | `--skip 2`, `--skip 2,4`, or drop the flag |
 | `--skip 9 names step 9, and 2 steps is the whole edition` | a skip is a decision the log reads back, so it has to name a step the edition holds | name an ordinal the edition has |
 | `--skip 1,2 leaves 0 of 2 steps to render` | a run that renders nothing is the empty pass this project does not print, and a `resume` of it would have nothing to finish | skip fewer steps, or none at all |
+| `--select "nope" names no row in vars/example.csv` | a selector speaks the first column's row name, and no row in the grid carries that name | name one of the rows the sentence lists |
+| `--select "a mug" names 2 rows in vars/twice.csv (lines 2, 3)` | two rows share the first column's value, so the name does not pick one row | rename one of the rows, or select another |
+| `--select a cream knit sweater with --from a stoneware mug leaves 0 rows of vars/example.csv` | `--from` starts at its row from the top of the full grid, and the selection has no row at or after it | widen the selection, or move `--from` earlier |
 | `runs/<stamp>/run.json is missing` | a run writes its manifest before its first image, so a directory without one is not a run | name a real run, or delete the directory |
 | `changed since runs/<stamp>/run.json was written` | the template, the grid, the profile's render keys or the graph moved, and a resume finishes the edition the log began | revert the edit, or start a new run |
 | `calls 2 of 3 steps done and 0 skipped - there is nothing to resume` | the edition is finished, and a verb that renders nothing is the empty pass this project does not print | nothing to do |
