@@ -74,6 +74,13 @@ produce a clean frame, and `calotype verify` hashes bytes without reading letter
 asks the vision model to quote every visible word back exactly as it is spelled and to say where its
 letters differ from the words the prompt quoted, so a misspelling is at least written down.
 
+A single quoted word longer than eight characters is where a small checkpoint starts dropping
+letters: measured on one edition, `Nightshade` rendered as `Nightstade` and the letter-spaced form
+as `Nightsshade`, while the hyphenated `N-I-G-H-T-S-H-A-D-E` came back correct first time. For a
+wordmark that long, spell it letter by letter with hyphens and render that. `calotype plan` prints
+one `text` line per quoted run with its character count, whether it is `hyphen-spaced`, and the
+word it starts at, and the lint warns `text-shaped` when the hyphenation is missing.
+
 ## Focus
 
 Decide what the picture is for and order around it:
@@ -93,6 +100,7 @@ Decide what the picture is for and order around it:
 - opens a style with `in the style of`, which names an artist where a style belongs
 - runs under ten words, or past eighty
 - quotes text to render after the twelfth word
+- quotes a single word longer than eight characters without hyphenation - `Nightshade`
 
 A negation inside quotation marks is text to render and not an instruction, so a `"NO PARKING"` sign
 is not warned about. The word range is measured on the filled prompts rather than the body, so a

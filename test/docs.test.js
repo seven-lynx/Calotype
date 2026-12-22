@@ -257,6 +257,37 @@ test('the calotype plan section says where a silent profile measures its minutes
   assert.match(body, /expect\.secPerImage/, 'docs/cli.md plan does not name the profile source it outranks');
 });
 
+// #31: plan prints one text line per quoted run, and the prompt guide records the measured wordmark
+// evidence beside the rule the lint enforces.
+test('docs/prompts.md carries the measured wordmark evidence and the text-shaped rule', () => {
+  const body = page('prompts.md');
+  assert.match(
+    body,
+    /`Nightshade` rendered as `Nightstade`/,
+    'docs/prompts.md does not record the measured misspelling',
+  );
+  assert.match(
+    body,
+    /`N-I-G-H-T-S-H-A-D-E` came back correct first time/,
+    'docs/prompts.md does not record the hyphenated form that rendered correctly',
+  );
+  assert.match(body, /text-shaped/, 'docs/prompts.md does not name the text-shaped lint rule');
+});
+
+test('the calotype plan section names the text lines for quoted runs', () => {
+  const body = section(page('cli.md'), '## calotype plan');
+  assert.match(
+    body,
+    /one `text` line per quoted run/,
+    'docs/cli.md plan does not name the quoted-run text lines',
+  );
+  assert.match(
+    body,
+    /hyphen-spaced/,
+    'docs/cli.md plan does not say a text line marks a hyphen-spaced run',
+  );
+});
+
 test('the calotype export section refuses a target inside runs/', () => {
   const body = section(page('cli.md'), '## calotype export');
   assert.match(

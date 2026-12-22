@@ -34,7 +34,7 @@ import {
   varsDir,
 } from './paths.js';
 import { loadProfile, licenseOf } from './profiles.js';
-import { lintPrompt, warningLines } from './prompt.js';
+import { lintPrompt, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
 import { fillTemplate, parseTemplate } from './template.js';
@@ -375,11 +375,17 @@ export function plan(options = {}) {
   const rows = selected.length === 1 ? 'row' : 'rows';
 
   const lines = [];
-  // Warnings first, then a blank line, then the report - the order `run` prints them in, so a person
-  // reads the two verbs the same way. A plan with nothing to warn about opens on its header, which is
-  // not a pass: it is the absence of a finding, and `warnings` in the return says so structurally.
+  // Warnings first, then one `text` line per quoted run, then a blank line and the report - the
+  // order `run` prints its warnings in, so a person reads the two verbs the same way. A plan with
+  // nothing to warn about and no quotation opens on its header, which is not a pass: it is the
+  // absence of a finding, and `warnings` in the return says so structurally.
+  const texts = quotedRuns(parsed.body, { bodyLine: parsed.bodyLine }).map((run) => {
+    const shape = run.hyphenSpaced ? ', hyphen-spaced' : '';
+    return `text  ${run.quoted} - ${run.characters} characters${shape}, at word ${run.word}`;
+  });
   lines.push(...warningLines(warnings));
-  if (warnings.length > 0) lines.push('');
+  lines.push(...texts);
+  if (warnings.length > 0 || texts.length > 0) lines.push('');
   lines.push(
     `${'plan'.padEnd(LABEL_WIDTH)}${source.where} x ${gridFile.where} at ${loaded.name} - ` +
       `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${selected.length} ${rows}`,

@@ -77,7 +77,8 @@ calotype plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAM
 ```
 
 What the edition would be, priced from three files and the project's own run logs, with no socket:
-the lint warnings about the sentence first (`prompts.md`), then
+the lint warnings about the sentence first (`prompts.md`), then one `text` line per quoted run
+naming its character count, `hyphen-spaced` when it is, and the word it starts at, then
 
 ```
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows
