@@ -42,6 +42,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- name the critic's visible-text sentence on its page and in the prompt guide, because `docs/cli.md` still described a five-sentence instruction and `docs/prompts.md` gave text advice without saying the critic reads it back (#22): the critic section says six sentences and quotes the comparison, the Text to render section names the check, and `test/docs.test.js` adds one test pinning the page wording.
 - answer the `export --out` refusal inside `runs/` on `docs/cli.md` and under exit 3 in `docs/troubleshooting.md`, quoting the sentence the verb prints and naming a directory outside `runs/`, and pin both the section and the exit-3 row in `test/docs.test.js` (#3).
 - answer the grid selector's refusals under exit 3 in `docs/troubleshooting.md`, describe `--select` and `--from` in `docs/user-guide.md` and `docs/guide.md`, and pin the `--from`-from-the-top-of-the-grid interaction for `plan`, `expand` and `run` in `test/docs.test.js` (#9).
 - say in `docs/compat.md`, `docs/user-guide.md` and `docs/install.md` that `eject` polls `/system_stats` over a settle window and takes `--wait MS`, dropping the old caveat that both readings precede the unload and pinning the eject section's settle wording in `test/docs.test.js` (the flag and page are covered in `test/args.test.js`, `test/control.test.js` and `test/docs.test.js`).

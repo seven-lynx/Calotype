@@ -181,10 +181,12 @@ call and the page is rewritten after every answer, so a failure at exit 2 keeps 
 answered on disk; the header counts the run's images, and a rerun replaces the page from the first
 image.
 
-The instruction the model is given is `prompts.md` in five sentences, read from the other side: describe
-what the frame holds, name what the prompt asked for and is missing, and describe a fault as what is in
-the picture instead of what to leave out. It is a reading and not a check - the review refuses nothing
-and changes no status, and `calotype verify` is still the verb that compares bytes.
+The instruction the model is given is `prompts.md` in six sentences, read from the other side: describe
+what the frame holds, name what the prompt asked for and is missing, quote every visible word back
+exactly as it is spelled and say where its letters differ from the words the prompt quoted, and describe
+a fault as what is in the picture instead of what to leave out. It is a reading and not a check - the
+review refuses nothing and changes no status, and `calotype verify` is still the verb that compares
+bytes.
 
 With `--logo` the review is asked against the logo checklist instead: `src/logo.js` holds the gate items
 and the score items, each named by its judge, and the report prints the rows above the reviews, so the
