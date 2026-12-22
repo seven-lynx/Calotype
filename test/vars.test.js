@@ -77,6 +77,15 @@ test('the same column twice is a plan error, not the last one winning', () => {
   );
 });
 
+test('two rows of one name are refused, naming both lines', () => {
+  assert.throws(
+    () => parseVars('product,surface\na mug,oak\na mug,slate\n', { file: 'vars/twice.csv' }),
+    (error) =>
+      error instanceof PlanError &&
+      /^vars\/twice\.csv:3: row name "a mug" is already at line 2 -/.test(error.message),
+  );
+});
+
 test('a quote that never closes, or text after one, is refused by line', () => {
   assert.throws(
     () => parseVars('product,surface\n"a tumbler,a desk\n'),
@@ -217,7 +226,13 @@ test('a selector refuses an unknown name, an ambiguous name and an empty result 
       error instanceof PlanError &&
       /--select a cream knit sweater with --from a stoneware mug leaves 0 rows/.test(error.message),
   );
-  const twice = parseVars('product,surface\na mug,oak\na mug,slate\n', { file: 'vars/twice.csv' });
+  const twice = {
+    columns: ['product', 'surface'],
+    rows: [
+      { line: 2, name: 'a mug', values: { product: 'a mug', surface: 'oak' } },
+      { line: 3, name: 'a mug', values: { product: 'a mug', surface: 'slate' } },
+    ],
+  };
   assert.throws(
     () => selectRows(twice, { select: 'a mug' }, { where: 'vars/twice.csv' }),
     (error) =>

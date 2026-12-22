@@ -144,6 +144,14 @@ declared placeholder none of them supplies, which is the refusal `run` meets at 
 `node` table is every node the graph will submit, with the profile's values written in and the rest
 left as `{{placeholder}}`; the graph's own literals and links print as they stand.
 
+A graph file may carry a `references` block naming the conditioning link a reference chain replaces
+(`target`), the class that loads one path (`load`), the class that encodes it beside its other
+inputs (`encode`), the class that chains it onto the conditioning (`attach`), and `limit` (default
+10). `graphs/flux2.json` supports up to 10 reference images this way: each path adds a
+`reference_load_N` (`LoadImage`), `reference_encode_N` (`VAEEncode`) and `reference_attach_N`
+(`ReferenceLatent`) node before the target link. A graph without the block refuses a template that
+names references.
+
 - `PROFILE` - the profile stem, with or without `.json`. With no argument it is `defaultProfile` in
   `calotype.json`.
 - Exits 0, or 3 for a profile that cannot be loaded, a profile whose `graph` names no file, or a
@@ -176,6 +184,13 @@ is on the line. A project with no matching history still reads `unknown - the pr
 expect.secPerImage` rather than `0.0`, and `disk` is the raw four bytes per pixel with the arithmetic
 in the sentence, because a PNG compresses and a rounded number is not a measurement.
 
+The seed hashes the template, the row columns the template's `{{placeholder}}`s actually render,
+and the profile's render keys. A grid column the sentence never uses is a label: editing it moves
+no seed, so two rows that differ only in an unused column still render one image. Two rows with
+the same name are refused when the grid is read, before any selection or render. Rows are not
+de-duplicated on purpose: with a fixed seed, two identical rows rendering the same image is the
+comparison a grid exists for, not an accident to collapse.
+
 - `--template NAME` - the stem, with or without `.md`. With no flag the project has to hold exactly
   one template; two is a question, and the refusal names both. The flag repeats as a pair with
   `--vars`: `--template emblem --vars networks --template lockup --vars networks` prices one flat
@@ -193,17 +208,30 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   each edition's `cross` descriptor carries the second grid's file, columns and rows. A column name
   both grids declare, a `cross:` naming no grid, and a `cross:` naming the same grid as `--vars` exit
   3.
+- `references: PATH[,PATH]` - a template's frontmatter key naming reference image files under the
+  project root: comma-separated, relative, with no drive and no `..`. `plan` checks each is a file,
+  records the list on every step and edition, and prints a `refs` line; the profile's graph must
+  carry a `references` block or the plan exits 3 saying the graph has no reference support, and a
+  list longer than the graph's limit is refused at exit 3. The shipped `graphs/flux2.json` supports
+  up to 10 reference images on FLUX.2 klein 4B (Apache-2.0); FLUX.2 and FLUX.1 dev variants are
+  non-commercial, so commercial reference work stays on the klein model.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
-  written in, and a name no row carries, or one two rows share, is exit 3 naming the flag.
+  written in, and a name no row carries is exit 3 naming the flag. A grid holding two rows of one
+  name is refused before selection, naming the duplicate line and the first.
 - `--from NAME` - start at that row, inclusive, and price the tail of the grid. The row is found
   from the top of the full grid, not from the selection beside it, so `--select` with `--from`
   prices the selected rows at or after that anchor; an intersection that names nothing is exit 3.
+- `maxCells` - `calotype.json`'s cell cap, a whole number from 0 up (default 500; 0 turns it off).
+  An edition's images multiply rows by `count:` and by the cross grid, so a plan over the cap exits 3
+  naming the count, the cap and how to narrow it (`--select`, `--from`, a smaller `count:`), before
+  any image is priced or rendered.
 - `--accept-license` - price an edition whose profile carries a licence the table does not allow, once
   the terms are read. Without it the refusal is exit 3 naming the licence and this flag, and no line
   of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
-  more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
+  more, a grid with two rows of one name, a plan over `maxCells` or a malformed `maxCells`, a profile
+  that cannot be loaded, a licence the table does not allow and `--accept-license`
   has not answered, unequal repeated pair counts, templates naming different profiles, a cross
   grid that names no grid, shares a column with the primary grid, or is the same grid as `--vars`).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
@@ -375,6 +403,9 @@ report `calotype status` prints.
 - A template's `cross:` grid is part of the same flat edition: `run` hashes it, records
   `vars.cross: {file, sha256}` on each pair's `editions` entry (the top-level `vars` inherits the
   first pair), and each sidecar carries the combined row name and merged `vars`.
+- A template's `references:` list is passed to the graph builder, which adds one load/encode/attach
+  chain per path (`reference_load_N`, `reference_encode_N`, `reference_attach_N`) before the
+  conditioning target; the step's sidecar records `references` when the template names any.
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause` with `reason` and
   `after` (`signal`, `sentinel` or `budget`; a budget stop also carries the budget's `minutes`), the
   code is 0, and `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A
@@ -390,11 +421,41 @@ report `calotype status` prints.
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
-- Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR: compact JSON with
-  `version` (1), `seed`, `profile` and `prompt`, and non-ASCII escaped as `\uXXXX` so the text stays
-  printable ASCII inside a Latin-1 chunk. The chunk is inserted before the bytes are hashed, so the
-  sidecar's `bytes` and `sha256`, the `step.done` digest and `verify` all describe the PNG on disk;
-  a copied picture therefore carries its seed, profile and prompt with it.
+- Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR when the payload is
+  Latin-1, or an `iTXt` chunk (UTF-8) when it is wider: compact JSON with `version` (1), `seed`,
+  `profile` and `prompt`. The chunk is inserted before the bytes are hashed, so the sidecar's
+  `bytes` and `sha256`, the `step.done` digest and `verify` all describe the PNG on disk; a copied
+  picture therefore carries its seed, profile and prompt with it. See "PNG metadata" below for what
+  is written, what is not (C2PA), and why.
+
+## PNG metadata
+
+A PNG that `run` or `resume` writes carries two kinds of metadata, and only one of them is inside
+the file.
+
+What Calotype writes:
+
+- one private `calotype` chunk immediately after IHDR, before any IDAT: compact JSON with `version`
+  (1), `seed`, `profile` and `prompt`. The payload is UTF-8; `pngText` writes a Latin-1 payload as
+  `tEXt` and anything wider (or an entry with a language tag or translated keyword) as an `iTXt`
+  chunk in the spec's layout - keyword, compression flag 0 and method 0, BCP 47 language tag, null,
+  translated keyword, null, UTF-8 text. `pngTexts` reads both `tEXt` and `iTXt`, and inflates an
+  iTXt chunk written with compression flag 1 and method 0. Both chunk types are safe-to-copy; the
+  chunk is unsigned text that an editor may drop or rewrite.
+- the `.json` sidecar beside the image, as the record of the step.
+
+What Calotype does not write, and why:
+
+- **C2PA / Content Credentials.** C2PA embeds a signed manifest store in a `caBX` chunk (private,
+  not safe to copy). Its boxes are hash-bound and signed, so inserting, reordering or editing any
+  chunk after signing invalidates the manifest; the spec excludes only the `caBX` chunk itself and
+  any explicitly excluded boxes such as an XMP `iTXt`. Signing needs a signing credential, a trust
+  list and a signing tool (`c2patool` or `c2pa-rs`), none of which belongs in `png.js` or in this
+  tool's zero-dependency, offline core. C2PA is therefore a separate step after the final PNG bytes
+  are fixed - and `pngText` must not be run on a signed PNG without re-signing it.
+- **XMP.** `XML:com.adobe.xmp` is ordinary text in an uncompressed `iTXt` chunk with an empty
+  language tag and translated keyword; it is readable by ExifTool and Adobe tools, but it is not a
+  provenance guarantee and this tool writes none.
 
 ## calotype resume
 

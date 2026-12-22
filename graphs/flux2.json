@@ -35,6 +35,13 @@
     "cfg": { "node": "guider", "input": "cfg" },
     "sampler": { "node": "select", "input": "sampler_name" }
   },
+  "references": {
+    "limit": 10,
+    "target": { "node": "guider", "input": "positive" },
+    "load": { "class_type": "LoadImage", "input": "image" },
+    "encode": { "class_type": "VAEEncode", "inputs": { "vae": ["vae", 0] } },
+    "attach": { "class_type": "ReferenceLatent" }
+  },
   "graph": {
     "unet": {
       "class_type": "UNETLoader",

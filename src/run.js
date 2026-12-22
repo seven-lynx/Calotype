@@ -172,7 +172,38 @@ function valuesFor({ loaded, step, profile }) {
   for (const key of Object.keys(loaded.declare)) {
     if (pool[key] !== undefined) values[key] = pool[key];
   }
+  // References are not a declared placeholder: a graph that supports them builds its own load,
+  // encode and attach nodes from the path list. An empty list is left out so a graph without a
+  // references block still renders an edition whose template names none.
+  if (Array.isArray(step.references) && step.references.length > 0) values.references = step.references;
   return values;
+}
+
+/**
+ * The stable prompt id one shot is submitted under. ComfyUI accepts a client-supplied canonical
+ * UUID, and a value derived from the run stamp, the step and its seed is the same on the first
+ * attempt and on every resume, so a retry reconciles against the prompt that may already be
+ * queued instead of submitting a duplicate under a fresh server-generated id. Version and
+ * variant bits are set so the string is a canonical RFC 4122 UUID and not merely a hyphenated
+ * hash.
+ */
+export function shotPromptId({ stamp, step, seed }) {
+  const hex = createHash('sha256').update(`calotype:${stamp}:${step}:${seed}`).digest('hex');
+  const variant = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-5${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * The prompt a shot already has in flight, if any: `/history` first because a finished prompt is
+ * there, then `/queue` because a pending one is not in history yet. Null means neither the engine
+ * knows the id nor holds it, and only then is submitting it again safe.
+ */
+async function priorPrompt({ engine, promptId }) {
+  const entry = await engine.history(promptId);
+  if (entry !== null) return { entry, prior: 'history' };
+  const queue = await engine.queue();
+  const ids = [...(queue?.running ?? []), ...(queue?.pending ?? [])];
+  return ids.includes(promptId) ? { entry: null, prior: 'queue' } : null;
 }
 
 /**
@@ -251,13 +282,27 @@ function stepLine({ ok, ms }, step) {
 async function renderStep(context, step) {
   const { journal, engine, clock } = context;
   const started = clock.now();
-  journal.append({ type: 'step.start', step: step.step, seed: step.seed });
+  const promptId =
+    context.promptIds?.[String(step.step)] ?? shotPromptId({ stamp: context.stamp, step: step.step, seed: step.seed });
+  journal.append({ type: 'step.start', step: step.step, seed: step.seed, promptId });
   try {
     const filled = graph(context.loaded, valuesFor({ ...context, step }), `${context.graphWhere} for step ${step.step}`);
-    const { promptId } = await engine.submit(filled);
-    journal.append({ type: 'step.submit', step: step.step, seed: step.seed });
+    // A resume reconciles before it submits: the log has a step that never landed, and the engine
+    // may still hold the prompt a timed-out attempt put there. `/history` first, then `/queue`;
+    // only when neither knows the id is a fresh submission safe, because current ComfyUI does
+    // not reject a duplicate in-flight prompt id on its own.
+    const prior = context.reconcile === true ? await priorPrompt({ engine, promptId }) : null;
+    if (prior === null) {
+      await engine.submit(filled, '', promptId);
+      journal.append({ type: 'step.submit', step: step.step, seed: step.seed, promptId });
+    } else {
+      journal.append({ type: 'step.submit', step: step.step, seed: step.seed, promptId, reconciled: prior.prior });
+    }
 
-    const entry = await waitFor({ ...context, promptId, step: step.step });
+    const entry =
+      prior?.entry != null && prior.entry.state !== 'pending'
+        ? prior.entry
+        : await waitFor({ ...context, promptId, step: step.step });
     if (entry.state === 'failed' || entry.state === 'cancelled') {
       const failed = clock.now() - started;
       journal.append({
@@ -281,6 +326,7 @@ async function renderStep(context, step) {
         ...context.shared,
         template: context.templates[step.edition] ?? context.shared.template,
         negative: String(step.negative ?? ''),
+        ...(Array.isArray(step.references) && step.references.length > 0 ? { references: step.references } : {}),
         name: step.rowName,
         step: step.step,
         seed: step.seed,
@@ -320,7 +366,7 @@ async function renderStep(context, step) {
  * have to be one host: a resumed run that fetched its bytes from where the first run's engine used
  * to be would be reading another machine's output directory (D8).
  */
-function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, engine, fetch, journal, pollMs, waitMs }) {
+function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, engine, fetch, journal, pollMs, waitMs, reconcile = false, promptIds = {} }) {
   return {
     root,
     stamp,
@@ -333,6 +379,8 @@ function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, en
     journal,
     pollMs,
     waitMs,
+    reconcile,
+    promptIds,
     graphWhere: manifest.graph.file,
     baseUrl: String(engine.baseUrl ?? manifest.engine?.url ?? ''),
     // The template descriptor of each pair in the edition, in the order the manifest recorded them:
@@ -406,8 +454,8 @@ export async function run(options = {}) {
 
   // A run without an engine is a bug in the caller and not a project error: there is no file the
   // operator could edit, so it exits 1 with this sentence rather than blaming `calotype.json`.
-  if (engine === null || typeof engine.submit !== 'function' || typeof engine.history !== 'function') {
-    throw new Error('a run needs an engine with submit and history: run({ engine })');
+  if (engine === null || typeof engine.submit !== 'function' || typeof engine.history !== 'function' || typeof engine.queue !== 'function') {
+    throw new Error('a run needs an engine with submit, history and queue: run({ engine })');
   }
 
   const settings = config ?? readConfig(root);
@@ -875,8 +923,8 @@ export async function resume(options = {}) {
     acceptLicense = false,
   } = options;
 
-  if (engine === null || typeof engine.submit !== 'function' || typeof engine.history !== 'function') {
-    throw new Error('a resume needs an engine with submit and history: resume({ engine })');
+  if (engine === null || typeof engine.submit !== 'function' || typeof engine.history !== 'function' || typeof engine.queue !== 'function') {
+    throw new Error('a resume needs an engine with submit, history and queue: resume({ engine })');
   }
 
   const settings = config ?? readConfig(root);
@@ -961,6 +1009,12 @@ export async function resume(options = {}) {
   // `seq` continues the log instead of starting a second one, and a torn last line is terminated
   // before the first append: both are the journal's, because both are about this one file.
   const journal = openJournal({ file: eventsPath(root, stamp), clock, seq: state.nextSeq });
+  // The id each unfinished step was already given, so a resume reconciles against the recorded
+  // shot and not against a re-derivation that only happens to agree with it.
+  const promptIds = {};
+  for (const [ordinal, stepState] of Object.entries(state.steps)) {
+    if (typeof stepState.promptId === 'string' && stepState.promptId !== '') promptIds[ordinal] = stepState.promptId;
+  }
   const context = contextFor({
     root,
     stamp,
@@ -974,6 +1028,8 @@ export async function resume(options = {}) {
     journal,
     pollMs,
     waitMs,
+    reconcile: true,
+    promptIds,
   });
 
   // The listener outlives no resume, and it is the control `run` builds and nothing else: without it a

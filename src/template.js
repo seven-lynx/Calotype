@@ -9,6 +9,8 @@
 // before an image exists, and the refusal names the row and the column: the two things a person
 // needs in front of them to fix it.
 
+import path from 'node:path';
+
 import { PlanError } from './errors.js';
 
 const FENCE = '---';
@@ -42,7 +44,40 @@ function parseFrontmatter(lines, file) {
 }
 
 /**
- * `{ meta, body, bodyLine, placeholders }`. Placeholders are the body's `{{var}}` names in the order
+ * A template's `references:` line into the paths it names: comma-separated, trimmed, and always a
+ * relative path under the project root. A path that is absolute, climbs with `..`, or is empty is
+ * refused here, before any verb tries to open it; whether the file exists is `plan`'s check, because
+ * only `plan` knows the root.
+ */
+export function parseReferences(raw, { file = 'template' } = {}) {
+  if (raw === undefined) return [];
+  const text = String(raw).trim();
+  if (text === '') {
+    throw new PlanError(`${file}: references has no paths - name one or more paths under the project root, separated by commas`);
+  }
+  const paths = [];
+  for (const part of text.split(',')) {
+    const given = part.trim();
+    if (given === '') {
+      throw new PlanError(`${file}: references has an empty path - a reference list is comma-separated paths, none of them blank`);
+    }
+    const slashed = given.replace(/\\/g, '/');
+    if (slashed.startsWith('/') || /^[A-Za-z]:/.test(slashed) || slashed.split('/').includes('..')) {
+      throw new PlanError(
+        `${file}: reference ${JSON.stringify(given)} is not a path under the project root - a reference is relative to the project, with no drive and no ..`,
+      );
+    }
+    const clean = path.posix.normalize(slashed);
+    if (clean === '.' || clean === '' || clean.startsWith('../')) {
+      throw new PlanError(`${file}: reference ${JSON.stringify(given)} is not a path under the project root - a reference names a file in the project`);
+    }
+    paths.push(clean);
+  }
+  return paths;
+}
+
+/**
+ * `{ meta, body, bodyLine, placeholders, references }`. Placeholders are the body's `{{var}}` names in the order
  * they first appear, uniquely: the same column twice is one column, not two. `bodyLine` is the file
  * line the body starts on, 1-based and counted past the blank lines `trim()` drops: a finding that
  * says `templates/x.md:6` is a place a person can go, and `:1` is the frontmatter fence.
@@ -74,7 +109,7 @@ export function parseTemplate(text, { file = 'template' } = {}) {
     throw new PlanError(`${file}: an unclosed {{ in the body - every placeholder ends with }}`);
   }
 
-  return { meta, body, bodyLine, placeholders };
+  return { meta, body, bodyLine, placeholders, references: parseReferences(meta.references, { file }) };
 }
 
 /**

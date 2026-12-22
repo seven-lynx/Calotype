@@ -2,8 +2,10 @@
 // signature, the chunk walk, IHDR, the concatenated IDAT, `inflateSync`, then the five row filters.
 // The writer is the narrow half: RGBA bytes in, one truecolor-with-alpha frame out, filter 0 and a
 // CRC32 per chunk, because a matte has alpha to put back and no reason to invent an encoder. Plus
-// the tEXt pass: one chunk editor that puts a render's own facts after IHDR, before the hash a run
-// records, and reads them back, so a copied picture carries its seed, profile and prompt.
+// the text pass: one chunk editor that puts a render's own facts after IHDR, before the hash a run
+// records, and reads them back, so a copied picture carries its seed, profile and prompt. A payload
+// that fits Latin-1 is a tEXt chunk; anything wider is UTF-8 in an iTXt chunk, with the language tag
+// and translated keyword fields the spec defines and an optional zlib payload on read.
 //
 // The tree's only contact with the format was the eight bytes `shots.js` compares at the door, and the
 // questions a rendered frame has to answer are three: how large it is, how many distinct colors it
@@ -331,6 +333,30 @@ function latin1Ok(text) {
   return true;
 }
 
+/**
+ * Whether a string is UTF-8 text an iTXt chunk can carry: no null (the field separator inside the
+ * chunk) and no unpaired surrogate (which UTF-8 cannot encode).
+ */
+function utf8Ok(text) {
+  if (typeof text !== 'string' || text.includes('\0')) return false;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      index += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** An iTXt language tag is a printable-ASCII tag (BCP 47); empty is the usual case. */
+function languageOk(tag) {
+  return typeof tag === 'string' && /^[\x21-\x7e]*$/.test(tag);
+}
+
 /** One tEXt chunk: keyword, the null separator, and the Latin-1 text. */
 function textChunk(keyword, text) {
   const data = Buffer.concat([Buffer.from(keyword, 'latin1'), Buffer.from([0]), Buffer.from(text, 'latin1')]);
@@ -338,9 +364,47 @@ function textChunk(keyword, text) {
 }
 
 /**
- * The PNG with one tEXt chunk per entry inserted after IHDR, replacing any tEXt chunk that carries the
- * same keyword. The walk is validated first and the chunks are rebuilt with their own CRC32, so the
- * pixels are untouched and a frame pngRead cannot open is refused as a value rather than edited.
+ * One iTXt chunk: keyword, null, compression flag (0) and method (0), the language tag, null, the
+ * translated keyword, null, and the UTF-8 text. Uncompressed is what the PNG recommendation asks for
+ * XMP and what every mainstream reader accepts; the flag and method bytes are still written because
+ * the layout has no defaults.
+ */
+function itxtChunk(keyword, text, { language = '', translated = '' } = {}) {
+  const separator = Buffer.from([0]);
+  const data = Buffer.concat([
+    Buffer.from(keyword, 'latin1'),
+    separator,
+    Buffer.from([0, 0]),
+    Buffer.from(language, 'latin1'),
+    separator,
+    Buffer.from(translated, 'utf8'),
+    separator,
+    Buffer.from(text, 'utf8'),
+  ]);
+  return chunk('iTXt', data);
+}
+
+/**
+ * One entry's value as the fields a text chunk carries: a plain string is the text with an empty
+ * language and translated keyword, and an object may name `text`, `language` and `translated`.
+ */
+function textEntryOf(value) {
+  if (typeof value === 'string') return { text: value, language: '', translated: '' };
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || typeof value.text !== 'string') {
+    return null;
+  }
+  const language = value.language === undefined ? '' : value.language;
+  const translated = value.translated === undefined ? '' : value.translated;
+  if (!languageOk(language) || !utf8Ok(translated)) return null;
+  return { text: value.text, language, translated };
+}
+
+/**
+ * The PNG with one text chunk per entry inserted after IHDR, replacing any tEXt or iTXt chunk that
+ * carries the same keyword. A value that fits Latin-1 is written as tEXt; a wider one, or one with a
+ * language tag or translated keyword, is written as UTF-8 iTXt. The walk is validated first and the
+ * chunks are rebuilt with their own CRC32, so the pixels are untouched and a frame pngRead cannot
+ * open is refused as a value rather than edited.
  */
 export function pngText(bytes, entries) {
   if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) {
@@ -348,13 +412,19 @@ export function pngText(bytes, entries) {
   }
   const keys = Object.keys(entries);
   if (keys.length === 0) return refuse('pngText needs at least one keyword and text');
+  const prepared = [];
   for (const keyword of keys) {
     if (!keywordOk(keyword)) {
-      return refuse(`tEXt keyword ${JSON.stringify(keyword)} is not 1 to 79 printable Latin-1 bytes without edge or doubled spaces`);
+      return refuse(`text keyword ${JSON.stringify(keyword)} is not 1 to 79 printable Latin-1 bytes without edge or doubled spaces`);
     }
-    if (!latin1Ok(entries[keyword])) {
-      return refuse(`tEXt text for ${JSON.stringify(keyword)} is not a Latin-1 string`);
+    const entry = textEntryOf(entries[keyword]);
+    if (entry === null) {
+      return refuse(`text for ${JSON.stringify(keyword)} is not a string, or its language tag or translated keyword is malformed`);
     }
+    if (!utf8Ok(entry.text)) {
+      return refuse(`text for ${JSON.stringify(keyword)} is not UTF-8 without a null byte`);
+    }
+    prepared.push({ keyword, ...entry });
   }
   const head = headerOf(bytes);
   if (head.ok !== true) return head;
@@ -364,10 +434,13 @@ export function pngText(bytes, entries) {
   for (const item of walk.chunks) {
     if (item.type === 'IHDR') {
       parts.push(chunk('IHDR', item.data));
-      for (const keyword of keys) parts.push(textChunk(keyword, entries[keyword]));
+      for (const entry of prepared) {
+        const plain = latin1Ok(entry.text) && entry.language === '' && entry.translated === '';
+        parts.push(plain ? textChunk(entry.keyword, entry.text) : itxtChunk(entry.keyword, entry.text, entry));
+      }
       continue;
     }
-    if (item.type === 'tEXt') {
+    if (item.type === 'tEXt' || item.type === 'iTXt') {
       const separator = item.data.indexOf(0);
       if (separator !== -1 && keys.includes(item.data.subarray(0, separator).toString('latin1'))) continue;
     }
@@ -376,7 +449,7 @@ export function pngText(bytes, entries) {
   return { ok: true, bytes: Buffer.concat(parts) };
 }
 
-/** Every tEXt chunk in the file, in order, as { keyword, text }. */
+/** Every tEXt and iTXt chunk in the file, in order, as { keyword, text } (plus a non-empty language or translated keyword). */
 export function pngTexts(bytes) {
   const head = headerOf(bytes);
   if (head.ok !== true) return head;
@@ -384,12 +457,52 @@ export function pngTexts(bytes) {
   if (walk.ok !== true) return walk;
   const texts = [];
   for (const item of walk.chunks) {
-    if (item.type !== 'tEXt') continue;
-    const separator = item.data.indexOf(0);
-    if (separator === -1) return refuse('a tEXt chunk has no keyword terminator');
+    if (item.type === 'tEXt') {
+      const separator = item.data.indexOf(0);
+      if (separator === -1) return refuse('a tEXt chunk has no keyword terminator');
+      texts.push({
+        keyword: item.data.subarray(0, separator).toString('latin1'),
+        text: item.data.subarray(separator + 1).toString('latin1'),
+      });
+      continue;
+    }
+    if (item.type !== 'iTXt') continue;
+    const data = item.data;
+    const separator = data.indexOf(0);
+    if (separator === -1) return refuse('an iTXt chunk has no keyword terminator');
+    const keyword = data.subarray(0, separator).toString('latin1');
+    let at = separator + 1;
+    if (at + 2 > data.length) return refuse('an iTXt chunk ends before its compression flag');
+    const flag = data[at];
+    const method = data[at + 1];
+    at += 2;
+    if (flag !== 0 && flag !== 1) {
+      return refuse(`an iTXt chunk has compression flag ${flag}, and only 0 or 1 are defined`);
+    }
+    if (flag === 1 && method !== 0) {
+      return refuse(`an iTXt chunk uses compression method ${method}, and only 0 is defined`);
+    }
+    const languageEnd = data.indexOf(0, at);
+    if (languageEnd === -1) return refuse('an iTXt chunk has no language tag terminator');
+    const language = data.subarray(at, languageEnd).toString('latin1');
+    at = languageEnd + 1;
+    const translatedEnd = data.indexOf(0, at);
+    if (translatedEnd === -1) return refuse('an iTXt chunk has no translated keyword terminator');
+    const translated = data.subarray(at, translatedEnd).toString('utf8');
+    at = translatedEnd + 1;
+    let payload = data.subarray(at);
+    if (flag === 1) {
+      try {
+        payload = inflateSync(payload);
+      } catch (error) {
+        return refuse(`the iTXt text does not inflate: ${error.message}`);
+      }
+    }
     texts.push({
-      keyword: item.data.subarray(0, separator).toString('latin1'),
-      text: item.data.subarray(separator + 1).toString('latin1'),
+      keyword,
+      text: payload.toString('utf8'),
+      ...(language === '' ? {} : { language }),
+      ...(translated === '' ? {} : { translated }),
     });
   }
   return { ok: true, texts };

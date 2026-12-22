@@ -128,6 +128,61 @@ test('the shipped graph is the flux2 chain the profile names', () => {
     'vae',
     'width',
   ]);
+  assert.equal(loaded.references.limit, 10);
+  assert.deepEqual(loaded.references.target, { node: 'guider', input: 'positive' });
+});
+
+test('graph chains reference nodes into the conditioning link when references are supplied', () => {
+  const loaded = loadGraph(SHIPPED);
+  const before = structuredClone(loaded.graph);
+  const filled = graph(loaded, { ...VALUES, references: ['refs/a.png', 'refs/b.png'] });
+
+  assert.equal(filled.reference_load_1.class_type, 'LoadImage');
+  assert.equal(filled.reference_load_1.inputs.image, 'refs/a.png');
+  assert.deepEqual(filled.reference_encode_1.inputs.pixels, ['reference_load_1', 0]);
+  assert.deepEqual(filled.reference_encode_1.inputs.vae, ['vae', 0]);
+  assert.equal(filled.reference_attach_1.class_type, 'ReferenceLatent');
+  assert.deepEqual(filled.reference_attach_1.inputs.conditioning, ['positive', 0]);
+  assert.deepEqual(filled.reference_attach_1.inputs.latent, ['reference_encode_1', 0]);
+  assert.deepEqual(filled.reference_attach_2.inputs.conditioning, ['reference_attach_1', 0]);
+  assert.deepEqual(filled.guider.inputs.positive, ['reference_attach_2', 0]);
+  assert.deepEqual(loaded.graph, before, 'the loaded graph is not edited');
+});
+
+test('more references than the graph takes are refused with its limit', () => {
+  const refs = Array.from({ length: 11 }, (_, index) => `refs/${index}.png`);
+  assert.throws(
+    () => graph(loadGraph(SHIPPED), { ...VALUES, references: refs }),
+    (error) => error instanceof PlanError && /11 reference images, and the graph takes at most 10/.test(error.message),
+  );
+});
+
+test('a graph without a references block refuses reference images clearly', () => {
+  assert.throws(
+    () => graph(parseGraph(flux1()), { prompt: 'a cup', seed: 1, references: ['refs/a.png'] }),
+    (error) =>
+      error instanceof PlanError &&
+      /supplies references, and the graph declares no references block - a graph without reference support refuses reference images/.test(
+        error.message,
+      ),
+  );
+});
+
+test('a malformed references block is refused naming the part that is wrong', () => {
+  const shipped = JSON.parse(readFileSync(SHIPPED, 'utf8'));
+  const bad = (change, said) => {
+    const body = structuredClone(shipped);
+    change(body.references);
+    assert.throws(
+      () => parseGraph(body),
+      (error) => error instanceof PlanError && error.message.includes(said),
+      said,
+    );
+  };
+  bad((spec) => { spec.limit = 0; }, 'references.limit is 0');
+  bad((spec) => { spec.target = { node: 'guider', input: 'nope' }; }, 'has no input nope');
+  bad((spec) => { spec.encode.inputs.pixels = ['vae', 0]; }, 'references.encode.inputs names pixels');
+  bad((spec) => { spec.attach = {}; }, 'references.attach names the node class');
 });
 
 test('graph puts the row, the seed and the size in the nodes the file points at', () => {

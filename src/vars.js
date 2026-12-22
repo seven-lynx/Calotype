@@ -126,6 +126,21 @@ export function parseVars(text, { file = 'vars' } = {}) {
     throw new PlanError(`${file}: a header and no rows - a grid with nothing under it edits nothing`);
   }
 
+  // A row name is the key a filename and `--select`/`--from` speak. Two rows of one name are not two
+  // editable rows; every verb that names one would either guess or refuse later, so the grid is
+  // refused here, before any image is priced, and the refusal names both lines.
+  const seen = new Map();
+  for (const row of rows) {
+    const prior = seen.get(row.name);
+    if (prior !== undefined) {
+      throw new PlanError(
+        `${file}:${row.line}: row name ${JSON.stringify(row.name)} is already at line ${prior} - ` +
+          'two rows of one name are one row with two answers, so rename one of them',
+      );
+    }
+    seen.set(row.name, row.line);
+  }
+
   return { columns, rows };
 }
 
@@ -144,13 +159,23 @@ export function crossGrid(main, cross, { mainWhere = 'vars', crossWhere = 'vars'
     );
   }
   const rows = [];
+  const seen = new Map();
   for (const row of main.rows) {
     for (const other of cross.rows) {
+      const name = `${row.name} x ${other.name}`;
+      const where = `${mainWhere}:${row.line} (${row.name}) x ${crossWhere}:${other.line} (${other.name})`;
+      if (seen.has(name)) {
+        throw new PlanError(
+          `${where}: row name ${JSON.stringify(name)} duplicates ${seen.get(name)} - ` +
+            'the crossed row name is the filename and the selector, so two rows of one name are refused',
+        );
+      }
+      seen.set(name, where);
       rows.push({
         line: row.line,
-        name: `${row.name} x ${other.name}`,
+        name,
         values: { ...row.values, ...other.values },
-        where: `${mainWhere}:${row.line} (${row.name}) x ${crossWhere}:${other.line} (${other.name})`,
+        where,
       });
     }
   }

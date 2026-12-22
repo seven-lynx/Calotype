@@ -121,9 +121,15 @@ price rather than a review. Render the grid; the log and the images are the revi
 
 A template opens with flat `key: value` lines: `profile:` names the render profile, `count:` how
 many images each row renders, `negative:` the string the graph's negative node takes (inert on
-FLUX.2), `lint:` acknowledges a finding, and `cross: NAME` names a second grid under `vars/` whose
-rows multiply the primary grid's selected rows so subjects and compositions stay two files
-(`docs/cli.md` `calotype plan`).
+FLUX.2), `lint:` acknowledges a finding, `cross: NAME` names a second grid under `vars/` whose
+rows multiply the primary grid's selected rows so subjects and compositions stay two files, and
+`references: PATH[,PATH]` names reference image files under the project root that a graph with a
+`references` block chains into its conditioning (up to 10 on the shipped flux2 graph; a graph
+without support refuses the template at exit 3).
+
+Reference images are the cheap consistency step on FLUX.2 klein 4B, which is Apache-2.0 and
+advertises multi-reference editing without training. FLUX.2 dev and FLUX.1 dev variants are
+non-commercial: keep commercial reference work on the klein model.
 
 ## Logos
 

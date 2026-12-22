@@ -40,6 +40,28 @@ test('the placeholders are the body\'s columns, once each and in order', () => {
   assert.deepEqual(parsed.placeholders, ['product', 'surface']);
 });
 
+test('a references line is a comma-separated list of project-relative paths', () => {
+  const withRefs = parseTemplate('---\nprofile: klein-4b-fp8\nreferences: refs/logo.png, refs\\style.png\n---\na cup on a desk\n');
+  assert.deepEqual(withRefs.references, ['refs/logo.png', 'refs/style.png']);
+  assert.deepEqual(parseTemplate(TEMPLATE).references, []);
+});
+
+test('a reference path that is absolute, climbs with .. or is empty is refused', () => {
+  const ref = (line) => () => parseTemplate(`---\nprofile: klein-4b-fp8\nreferences: ${line}\n---\na cup\n`);
+  for (const [line, said] of [
+    ['/etc/passwd', 'is not a path under the project root'],
+    ['C:/refs/a.png', 'is not a path under the project root'],
+    ['../outside.png', 'is not a path under the project root'],
+    ['refs/a.png, , refs/b.png', 'has an empty path'],
+  ]) {
+    assert.throws(
+      ref(line),
+      (error) => error instanceof PlanError && error.message.includes(said),
+      line,
+    );
+  }
+});
+
 test('a nested key exits 3 rather than becoming a shape', () => {
   const nested = `${['---', 'profile: klein-4b-fp8', 'meta:', '  steps: 4', '---', 'a cup'].join('\n')}\n`;
   assert.throws(

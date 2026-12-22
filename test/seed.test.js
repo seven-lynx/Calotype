@@ -86,6 +86,17 @@ test("the order of a row's columns does not move the seed", () => {
   assert.equal(at({ row: { ...first, values: shuffled } }), 665593907688707);
 });
 
+test('an unused column moves no seed, because the template never renders it', () => {
+  const wider = { ...first, values: { ...first.values, note: 'an internal label' } };
+  assert.equal(at({ row: wider }), 665593907688707);
+
+  const narrow = parseTemplate('---\nprofile: klein-4b-fp8\n---\n{{product}}, soft window light\n');
+  const relabelled = { ...first, values: { ...first.values, surface: 'a different desk' } };
+  const a = seed({ template: narrow, row: first, profile: PROFILE });
+  const b = seed({ template: narrow, row: relabelled, profile: PROFILE });
+  assert.equal(a, b, 'only the rendered product column reaches the hash');
+});
+
 test('another row is another edition', () => {
   assert.notEqual(at({ row: rowsOf()[1] }), at());
 });

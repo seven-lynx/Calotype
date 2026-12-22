@@ -171,20 +171,19 @@ export function writeImage({ root, stamp, name, bytes } = {}) {
 
 /**
  * The three facts a copied picture must carry: the seed, the profile and the prompt the render used.
- * Non-ASCII is escaped as `\uXXXX` so the JSON stays printable ASCII inside a Latin-1 `tEXt` chunk.
+ * JSON is UTF-8 text; `pngText` writes a Latin-1 payload as `tEXt` and anything wider as UTF-8
+ * `iTXt`, so a prompt with an accent, a curly quote or a CJK name survives instead of being escaped.
  */
 function textOf(record) {
   const payload = { version: 1, seed: record.seed, profile: record.profile, prompt: record.prompt };
-  return JSON.stringify(payload).replace(
-    /[^\x20-\x7e]/g,
-    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
+  return JSON.stringify(payload);
 }
 
 /**
- * The bytes a shot hashes and writes: the PNG with its `calotype` `tEXt` chunk after IHDR. Bytes that
- * are not a walkable PNG pass through untouched, because the door checked only the signature and a
- * malformed frame is already `verify`'s and `matte`'s skip rather than a second refusal here.
+ * The bytes a shot hashes and writes: the PNG with its `calotype` text chunk after IHDR (`tEXt` when
+ * Latin-1, `iTXt` when UTF-8). Bytes that are not a walkable PNG pass through untouched, because the
+ * door checked only the signature and a malformed frame is already `verify`'s and `matte`'s skip
+ * rather than a second refusal here.
  */
 function embedded(bytes, record) {
   if (record === null || typeof record !== 'object' || Array.isArray(record)) return bytes;

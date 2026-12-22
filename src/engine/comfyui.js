@@ -4,8 +4,8 @@
 //
 // The endpoints are the ones ComfyUI has documented since 2023 and still ships: `GET
 // /system_stats` for VRAM and version, `POST /prompt` for a graph, `GET /history/<id>` for its
-// result, and `POST /free` to eject the model from VRAM. `/ws` progress lands in S3, with the
-// same injected seam.
+// result, `GET /queue` for what is still in flight, and `POST /free` to eject the model from VRAM.
+// `/ws` progress lands in S3, with the same injected seam.
 
 import { realClock } from '../clock.js';
 import { EnvironmentError } from '../errors.js';
@@ -88,6 +88,23 @@ function historyError(status, message) {
  * case between the prompt being queued and the first node finishing. `null` is reserved for the
  * engine having no entry at all, which `history()` reports.
  */
+/**
+ * `/queue` into the two id lists a caller reconciles against. ComfyUI queues each entry as
+ * `[number, prompt_id, prompt, extra_data, outputs]`; an object that already names its id is
+ * accepted too so a proxy that reshapes the answer still answers. A queue with no entries is an
+ * empty pair and not a parse failure.
+ */
+export function normalizeQueue(raw) {
+  const idsOf = (entries) =>
+    (Array.isArray(entries) ? entries : [])
+      .map((entry) => (Array.isArray(entry) ? entry[1] : entry?.prompt_id))
+      .filter((id) => typeof id === 'string' && id !== '');
+  return {
+    running: idsOf(raw?.queue_running),
+    pending: idsOf(raw?.queue_pending),
+  };
+}
+
 export function normalizeHistory(entry) {
   if (entry === null || entry === undefined) return null;
   const status = entry.status ?? {};
@@ -241,17 +258,42 @@ export function createComfy({
       return call('/object_info');
     },
 
-    /** Submit a graph in API format. Returns the id the history is keyed by. */
-    async submit(prompt, clientId = '') {
-      const answer = await call('/prompt', { method: 'POST', body: { prompt, client_id: clientId } });
-      const promptId = answer?.prompt_id ?? '';
-      if (promptId === '') {
+    /**
+     * Submit a graph in API format. Returns the id the history is keyed by. ComfyUI accepts a
+     * client-supplied `prompt_id` when it is a canonical UUID, so a retry can name the same shot
+     * instead of minting a second one; `promptId` is left out of the body when empty, which is
+     * what keeps an engine that always generates its own id working.
+     *
+     * A 200 is not proof the graph validated: ComfyUI queues the valid outputs and still includes
+     * `node_errors` for the ignored ones. A non-empty `node_errors` is therefore a refusal, in the
+     * same sentence a 400 carries, so the operator reads one shape and not two.
+     */
+    async submit(prompt, clientId = '', promptId = '') {
+      const body = { prompt, client_id: clientId };
+      if (promptId !== '') body.prompt_id = promptId;
+      const answer = await call('/prompt', { method: 'POST', body });
+      const nodeErrors = nodeErrorsOf(answer?.node_errors);
+      if (nodeErrors.length > 0) {
+        const reason = reasonOf(answer?.error);
+        throw new EngineError(
+          `engine answered 200 at /prompt: ${refusalSentence({ reason, nodeErrors })}`,
+          {
+            code: 'node_errors',
+            status: 200,
+            body: JSON.stringify(answer ?? null).slice(0, 200),
+            reason,
+            nodeErrors,
+          },
+        );
+      }
+      const id = answer?.prompt_id ?? '';
+      if (id === '') {
         throw new EngineError('engine accepted the graph but returned no prompt_id', {
           code: 'graph',
           body: JSON.stringify(answer ?? null).slice(0, 200),
         });
       }
-      return { promptId, number: Number(answer?.number ?? 0) };
+      return { promptId: id, number: Number(answer?.number ?? 0) };
     },
 
     /**
@@ -264,6 +306,14 @@ export function createComfy({
       if (answer === null) return null;
       const entry = answer[promptId] ?? (answer.outputs !== undefined || answer.status !== undefined ? answer : undefined);
       return entry === undefined ? null : normalizeHistory(entry);
+    },
+
+    /**
+     * What is still in flight, as the two id lists a resume reconciles against before it submits
+     * a shot that may already be running from a timed-out attempt.
+     */
+    async queue() {
+      return normalizeQueue(await call('/queue'));
     },
 
     /**
