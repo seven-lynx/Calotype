@@ -14,6 +14,8 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--live=yes is not a boolean` | a boolean flag takes `=true`, `=false`, `=1` or `=0`, and nothing else | write `--live`, or `--live=false` to say no |
 | `--life is not a flag of doctor - did you mean --live?` | a slipped finger, named by the nearest flag the grammar has | read the suggestion: `doctor --live` |
 | `--live is a flag of doctor, not of eject` | every verb reads only the flags it declares, so a flag of another verb is refused by name | move the flag to that verb |
+| `--all-profiles and --profile NAME cannot both be given - pick one` | `--all-profiles` checks every profile in `profiles/` and `--profile NAME` picks one, so the two flags contradict | pass one: `doctor --all-profiles` or `doctor --profile NAME` |
+| ``no profiles in profiles/ - run `calotype init` `` | `doctor --all-profiles` found no `profiles/*.json` files to check | run `calotype init`, or add a profile under `profiles/` |
 | `calotype.json is not JSON` | the project file has to be one JSON object, and `doctor` reads it before anything else | fix the file, or delete it and run `calotype init` |
 | `no profile "heavy" (have: klein-4b-fp8)` | the name is the file's stem, and `profiles/heavy.json` is not there | create the profile, or name one of the ones listed |
 | `profile klein-4b-fp8: names no graph - add "graph": "flux2"` | a profile has to name the graph file `run` fills, and `graph` reads the same pointer | add `"graph": "<family>"` to the profile |

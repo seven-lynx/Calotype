@@ -60,7 +60,7 @@ and `license`; `graph` names the graph file. The render keys hashed into every s
 ## calotype doctor
 
 ```powershell
-calotype doctor [--live] [--profile NAME] [--accept-license]
+calotype doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]
 ```
 
 One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url`,
@@ -72,14 +72,29 @@ still exits 0 - a check that decided nothing is not evidence that something work
 
 - `--live` - probe `engine.url` and `ollama.url` over HTTP. Without it no socket is opened at all.
 - `--profile NAME` - check this profile instead of `defaultProfile` in `calotype.json`.
+- `--all-profiles` - check every profile `profiles/` holds, one block per profile with its own
+  summary, and exit with the worst code: 3 when any profile has a plan FAIL, else 2 when any has an
+  environment FAIL, else 0. An empty `profiles/` is a plan FAIL naming `calotype init`, and
+  `--all-profiles` with `--profile NAME` exits 3 because the two name different checks.
+- `--fix` - write the repairs the tool already knows before checking: create any missing
+  `templates/`, `profiles/`, `vars/` or `graphs/` directory, and rewrite each checked profile whose
+  `files` disagree with the paths derived from its `model`, `textEncoder` and `vae` names (the same
+  derivation `init` uses). Each repair prints a `fix` line before the checks; a profile that cannot
+  be parsed or already matches is left alone, and without `--fix` doctor writes nothing.
+- `--json` - print one JSON document instead of the tables. The shape is `{version, code, summary,
+  reports, fixes}`: `version` is 1, `code` matches the exit code, `summary` counts `ok`, `warn`,
+  `fail` and `skip`, `reports` holds one `{profile, code, summary, checks}` per checked profile
+  (each check is `{level, label, message, scope}`), and `fixes` holds each repair as `{level, label,
+  message}` (`[]` without `--fix`). The exit code is unchanged by `--json`.
 - `--accept-license` - print the `license` line as an `ok` for terms already read, naming the flag
-  on the line. It answers this call only: `doctor` writes nothing, and the record of an acceptance
-  is the `license.ack` event `calotype run --accept-license` puts in the run's own log.
+  on the line. It answers this call only: `doctor` writes nothing except with `--fix`, and the
+  record of an acceptance is the `license.ack` event `calotype run --accept-license` puts in the
+  run's own log.
 - Exits 0 when nothing is missing, 2 when the environment is wrong (engine down, a card smaller than
   the profile's `expect.vramGb`, under 5 GiB free), 3 when the plan is wrong (no profile, a
   `calotype.json` that is not JSON, a weight file the profile names that is not there, a license that
   forbids the work and has not been accepted). A `warn` never moves the code.
-- Reads. It never writes and never repairs.
+- Reads unless `--fix` is given. It never creates a config, a profile, a template or a grid.
 
 ## calotype graph
 

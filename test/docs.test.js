@@ -121,6 +121,8 @@ test('no page names a verb the grammar has not got', () => {
 // failure a person is likely to search for, which is what makes the page load-bearing.
 const FAILURES = [
   ['## exit 3 - the plan is wrong', '--live=yes is not a boolean'],
+  ['## exit 3 - the plan is wrong', '--all-profiles and --profile NAME cannot both be given'],
+  ['## exit 3 - the plan is wrong', 'no profiles in profiles/'],
   ['## exit 3 - the plan is wrong', 'not licensed for commercial output'],
   ['## exit 3 - the plan is wrong', 'seedPolicy "random" is not supported'],
   ['## exit 3 - the plan is wrong', 'no profile "heavy"'],
@@ -554,5 +556,18 @@ test('calotype help names every verb the grammar has', async () => {
       text.includes(`calotype ${verb}`),
       `calotype help never names \`calotype ${verb}\`, so a verb that works is missing from the screen`,
     );
+  }
+});
+
+test('the doctor forms are named in help, cli.md and troubleshooting', async () => {
+  const { streams, out } = capture();
+  assert.equal(await main(['help'], streams), 0);
+  const help = out.join('\n');
+  for (const form of ['--all-profiles', '--fix', '--json']) {
+    assert.ok(help.includes(form), `calotype help does not name doctor's ${form}`);
+  }
+  const body = section(page('cli.md'), '## calotype doctor');
+  for (const phrase of ['worst code', '`reports`', '`fixes`', 'fix` line', 'never creates a config']) {
+    assert.ok(body.includes(phrase), `docs/cli.md doctor does not say ${phrase}`);
   }
 });
