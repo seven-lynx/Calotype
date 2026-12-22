@@ -93,6 +93,13 @@ test('--select and --from are flags of the verbs that read the grid', () => {
   }
 });
 
+test('--limit and --skip are flags of run and critic', () => {
+  for (const verb of ['run', 'critic']) {
+    assert.ok(VERB_FLAGS[verb].values.includes('limit'), `${verb} does not declare --limit`);
+    assert.ok(VERB_FLAGS[verb].values.includes('skip'), `${verb} does not declare --skip`);
+  }
+});
+
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));
@@ -103,7 +110,7 @@ test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   // second flag for it would be one decision told twice, so the grammar refuses it by name.
   const { streams, err } = capture();
   assert.equal(await main(['resume', '--skip', '2'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
-  assert.match(err.join('\n'), /--skip is a flag of run, not of resume/);
+  assert.match(err.join('\n'), /--skip is a flag of critic and run, not of resume/);
 });
 
 test('--wait is a value flag of eject, and another verb is told whose it is', async (t) => {
@@ -136,7 +143,7 @@ test('--accept-license is a boolean of the four verbs that reach the licence ref
 
   const { streams, err } = capture();
   assert.equal(await main(['eject', '--accept-license'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
-  assert.match(err.join('\n'), /--accept-license is a flag of doctor, not of eject/);
+  assert.match(err.join('\n'), /--accept-license is a flag of doctor, plan, run and resume, not of eject/);
 });
 
 test('coerceBooleans leaves a flag the verb does not read as text', () => {

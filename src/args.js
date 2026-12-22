@@ -79,9 +79,11 @@ export const VERB_FLAGS = {
   // `critic` asks the sidecar's vision model to read back the images a run's log calls done, so the flags
   // it reads are which run - the same stamp `verify` takes and for the same reason - and `--logo`, which
   // swaps the review instruction for the checklist `src/logo.js` carries: the same pictures, the questions
-  // a logo has to answer. No `--out`: the review belongs beside the log it reads, because a review in the
-  // operator's own directory is a file nothing beside the run will ever open again.
-  critic: { booleans: ['logo'], values: ['run'] },
+  // a logo has to answer. `--limit` and `--skip` come from the same `src/selection.js` parser `run` uses,
+  // counting over the edition's ordinals so the two verbs agree on what a selection is. No `--out`: the
+  // review belongs beside the log it reads, because a review in the operator's own directory is a file
+  // nothing beside the run will ever open again.
+  critic: { booleans: ['logo'], values: ['run', 'limit', 'skip'] },
   // A document and a table are two renderings of one report, so `--json` is a boolean beside them
   // and not a third verb; `--run` names one run out of the ones in `runs/`.
   status: { booleans: ['json'], values: ['run'] },
@@ -211,7 +213,12 @@ export function nearestFlag(name, candidates = declaredFlags()) {
 
 function unknownFlag(name, verb, table) {
   const owners = verbsDeclaring(name).filter((owner) => owner !== verb);
-  if (owners.length > 0) return `--${name} is a flag of ${owners[0]}, not of ${verb}`;
+  // A flag several verbs share names all of them, so a refusal that sends the person to `critic` does
+  // not hide that `run` reads the same flag.
+  if (owners.length > 0) {
+    const who = owners.length === 1 ? owners[0] : `${owners.slice(0, -1).join(', ')} and ${owners.at(-1)}`;
+    return `--${name} is a flag of ${who}, not of ${verb}`;
+  }
   const nearest = nearestFlag(name);
   if (nearest !== null) return `--${name} is not a flag of ${verb} - did you mean --${nearest}?`;
   const reads = [...table.booleans, ...table.values].map((flag) => `--${flag}`);

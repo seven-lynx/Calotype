@@ -209,9 +209,12 @@ Verbs:
   one Ollama chat call per selected row, writes `prompts/<template>--<vars>.md` (default) or
   `--out`. Model is `ollama.textModel` (default qwen3:8b). Exit 0, 2 (sidecar
   down/5xx/empty), 3 (src/expand.js; docs/cli.md "expand").
-- `critic [--run STAMP]` - one vision call per image the log calls done, writes
-  `runs/<stamp>/critic.md`. Model `ollama.visionModel` (default qwen3-vl:8b). Exit 0, 2, 3;
-  a run with no done step prints `skip` and exits 0 (src/evidence.js reviewEdition).
+- `critic [--run STAMP] [--limit N] [--skip N[,N]] [--logo]` - one vision call per image the
+  log calls done, prints `read  n/N  <name>` as each answer lands, writes
+  `runs/<stamp>/critic.md`. `--limit N` reviews a prefix of the edition and `--skip N[,N]`
+  leaves ordinals out, both over the edition's ordinals; a selection that leaves no done
+  image exits 3. Model `ollama.visionModel` (default qwen3-vl:8b). Exit 0, 2, 3; a run with
+  no done step prints `skip` and exits 0 (src/evidence.js reviewEdition).
 - `run [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--limit N] [--max-minutes N] [--skip N[,N]]` -
   renders the edition one image at a time. `--select` renders only the named rows and
   `--from` starts at its row inclusive from the top of the full grid; the selection is

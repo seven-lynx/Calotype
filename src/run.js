@@ -40,6 +40,7 @@ import { EVENTS_FILE, GRAPHS_DIR, PAUSE_FILE, PROFILES_DIR, RUNS_DIR, RUN_JSON, 
 import { plan } from './plan.js';
 import { licenseOf, renderSubset } from './profiles.js';
 import { warningLines } from './prompt.js';
+import { limitOf, skipOf } from './selection.js';
 import { fetchView, sha256, writeShot } from './shots.js';
 import { emptyState, fold } from './state.js';
 import { chooseStamp, status } from './status.js';
@@ -65,27 +66,6 @@ const CHUNK = 1024 ** 2;
 const LABEL_WIDTH = 8;
 
 /**
- * `--limit N` renders a prefix of the edition. It arrives as a string because a flag is text, and it
- * is read here as a whole number rather than trusted: a limit of zero is an edition of nothing that
- * would exit 0, which is the empty pass this project keeps refusing to print.
- */
-function limitOf(raw, total, lines) {
-  const text = String(raw ?? '').trim();
-  if (text === '') return total;
-  const count = /^\d+$/.test(text) ? Number(text) : 0;
-  if (!Number.isSafeInteger(count) || count < 1) {
-    throw new PlanError(
-      `--limit is ${JSON.stringify(raw)}, and a limit renders a prefix of the edition - a whole number from 1 up, or no flag at all`,
-    );
-  }
-  if (count > total) {
-    lines.push(`warn  --limit ${count} is more steps than the edition holds (${total}) - rendering all of it`);
-    return total;
-  }
-  return count;
-}
-
-/**
  * `--max-minutes N` stops the edition at the first image boundary past N minutes. It is read here
  * rather than trusted, the way `--limit` is: a budget of zero renders one image and calls it a stop,
  * and a budget that is not a number is a run that never ends. Whole minutes, one up - the same shape
@@ -101,34 +81,6 @@ function budgetOf(raw) {
   }
   const minutes = Number(text);
   return { minutes, limitMs: minutes * 60 * 1000 };
-}
-
-/**
- * `--skip 2,4` records those steps as a decision instead of rendering them. It arrives as text and is
- * read here rather than trusted, the way `--limit` is: a skip is an ordinal the fold can name, so one
- * outside the edition is a decision about a step the edition has not got. A comma list and not a
- * repeated flag, because `parseArgs` keeps the last writing of one.
- */
-function skipOf(raw, total) {
-  const text = String(raw ?? '').trim();
-  if (text === '') return [];
-  const steps = new Set();
-  for (const part of text.split(',')) {
-    const name = part.trim();
-    if (!/^\d+$/.test(name) || !Number.isSafeInteger(Number(name)) || Number(name) < 1) {
-      throw new PlanError(
-        `--skip is ${JSON.stringify(raw)}, and a skip names ordinals - whole numbers from 1 up, separated by commas, or no flag at all`,
-      );
-    }
-    const step = Number(name);
-    if (step > total) {
-      throw new PlanError(
-        `--skip ${text} names step ${step}, and ${total} steps is the whole edition - a skip is a decision the log reads back, so it has to name one of them`,
-      );
-    }
-    steps.add(step);
-  }
-  return [...steps].sort((left, right) => left - right);
 }
 
 /** A file's sha256, in pieces, because the weights are gigabytes and the manifest is not. */

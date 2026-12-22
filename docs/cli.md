@@ -162,27 +162,32 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
 ## calotype critic
 
 ```powershell
-calotype critic [--run STAMP] [--logo]
+calotype critic [--run STAMP] [--limit N] [--skip N[,N]] [--logo]
 ```
 
 The images a run's log calls done, read back by the model `ollama.visionModel` names - `qwen3-vl:8b` by
-default - each shown the sentence its own sidecar recorded. One vision call per image, with the page
-written as the answers arrive:
+default - each shown the sentence its own sidecar recorded. One vision call per image, with a
+`read  n/N  <name>` progress line spoken as each answer lands and the page written as it arrives:
 
 ```
+read  1/2  a matte black coffee tumbler
+read  2/2  a cream knit sweater
 critic  runs/2026-12-02T14-31-08-123Z/ at qwen3-vl:8b - 2 images
 read  runs/2026-12-02T14-31-08-123Z/images/0001__a-matte-black-coffee-tumbler__s665593907688707.png  a matte black coffee tumbler
 read  runs/2026-12-02T14-31-08-123Z/images/0002__a-cream-knit-sweater__s3760414491458818.png  a cream knit sweater
 wrote   runs/2026-12-02T14-31-08-123Z/critic.md
 ```
 
+The `read  n/N  <name>` lines print as each answer lands, so a long pass shows its progress instead
+of a blank screen until the report; the report then repeats the file each answer belongs to.
+
 The page is `# runs/<stamp>/ at qwen3-vl:8b - 2 images`, then one `## <step> <row>` heading per image,
 the sentence the image was rendered from quoted under the heading, and the review under the quote. It is
 a draft to read beside the pictures: the heading and the quote are the record's, the review is the
 model's, and the prompt it argues with is the one in the sidecar. The header lands before the first
 call and the page is rewritten after every answer, so a failure at exit 2 keeps the sections already
-answered on disk; the header counts the run's images, and a rerun replaces the page from the first
-image.
+answered on disk; the header counts the images this review asked for, and a rerun replaces the page
+from the first image.
 
 The instruction the model is given is `prompts.md` in six sentences, read from the other side: describe
 what the frame holds, name what the prompt asked for and is missing, quote every visible word back
@@ -198,16 +203,23 @@ prompt is built from it, and `docs/prompts.md` points at it rather than recopyin
 
 - `--run STAMP` - which run, by its whole directory name. With no flag it is the newest in `runs/`, the
   same choice `status`, `run.csv`, `export` and `verify` make.
+- `--limit N` - review only a prefix of the edition, counted by the edition's ordinals from 1 up; more
+  than the edition holds reviews all of it with a warning. The page header counts the selected scope.
+- `--skip N[,N]` - leave those step ordinals out of the review: a comma list (for example `--skip 2,4`),
+  counted over the edition's ordinals the same way `run --skip` counts. A selection that leaves no done
+  image is refused at exit 3 before a vision call is made.
 - `--logo` - ask each image the logo checklist instead of the prompt match: the `critic` items of
   `src/logo.js`, one sentence each, built into the system message by `logoReviewInstruction`.
 - Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing at all - a failure mid-review
   leaves the sections already answered in `critic.md`) or 3 (no `runs/`, a stamp that is not there, a
   `calotype.json` that emptied `ollama.url` or `ollama.visionModel`, a done step whose image or sidecar
-  is missing, a sidecar that records no prompt).
+  is missing, a sidecar that records no prompt, a bad `--limit` or `--skip`, or a selection that
+  leaves 0 done steps to review).
 - A run with no step done prints `skip` and exits 0, and writes no page: there is no image to read, and
   a page with no section is a file claiming a review happened.
 - Writes `runs/<stamp>/critic.md` and nothing else. It opens no run and appends no event, so the log
-  after a review is the log before it - the fold it was made from is the fold it leaves.
+  after a review is the log before it - the fold it was made from is the fold it leaves. `--limit` and
+  `--skip` narrow which done images that page reviews; they record no decision in the log.
 - The images come from the fold and never from a listing of `images/`: a PNG an interrupted render left
   behind is not part of the edition, exactly as `run.csv` treats it. Every image and sidecar is judged
   before the first one is sent, so a hole on step three costs no answer.
