@@ -60,11 +60,13 @@ import { LOGO_GATE, LOGO_SCORE, logoChecks, logoReviewInstruction } from './logo
 import { NAME_PATTERN } from './naming.js';
 import { OllamaError, createOllama } from './ollama.js';
 import {
+  CONTACT_PNG,
   CRITIC_MD,
   EVENTS_FILE,
   IMAGES_DIR,
   RUNS_DIR,
   RUN_CSV,
+  contactPngPath,
   criticPath,
   eventsPath,
   imagePath,
@@ -617,9 +619,10 @@ function recordedPrompt(files, stamp) {
  * `expand` gives - the page is meant to be edited, and a person reads one picture against the sentence that
  * made it. The quote is what tells the two apart, so the review is the model's words and never this file's.
  */
-function renderReview({ stamp, model, total, reviews }) {
+function renderReview({ stamp, model, total, reviews, hasContact = false }) {
   const images = `${total} ${total === 1 ? 'image' : 'images'}`;
   const lines = [`# ${RUNS_DIR}/${stamp}/ at ${model} - ${images}`, ''];
+  if (hasContact) lines.push(`![contact sheet](${CONTACT_PNG})`, '');
   for (const review of reviews) {
     lines.push(`## ${review.ordinal} ${review.name}`, '', `> ${review.prompt}`, '', review.review, '');
   }
@@ -719,8 +722,17 @@ export async function reviewEdition(options = {}) {
   // The page is a draft that survives a failure: the header lands before the first call, and each
   // answer rewrites the whole file atomically so the sections already bought are on disk when a later
   // call exits 2. The header counts the images this review asked for, so a partial page still names its scope.
+  // A contact sheet beside the log is named under the heading, so the review and the sheet read together.
   const total = planned.length;
-  const writePage = (reviews) => writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, total, reviews }));
+  const contactWhere = contactPngPath(root, stamp);
+  let hasContact = false;
+  try {
+    hasContact = statSync(contactWhere).isFile();
+  } catch {
+    hasContact = false;
+  }
+  const writePage = (reviews) =>
+    writeAtomic(criticPath(root, stamp), renderReview({ stamp, model, total, reviews, hasContact }));
   writePage([]);
 
   const reviews = [];

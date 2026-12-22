@@ -27,6 +27,7 @@ import {
   RUN_JSON,
   contactMdPath,
   contactPngPath,
+  criticPath,
   eventsPath,
   imagePath,
   runJsonPath,
@@ -286,7 +287,7 @@ function renderSheet(cells, size) {
 }
 
 /** The `contact.md` page: what the sheet is, the inputs it names, and one row per step in order. */
-function renderContact({ stamp, manifest, size, columns, steps }) {
+function renderContact({ stamp, manifest, size, columns, steps, hasCritic }) {
   const drawn = steps.filter((step) => step.drawn).length;
   const skipped = steps.length - drawn;
   const thumbnails = `${drawn} ${drawn === 1 ? 'thumbnail' : 'thumbnails'}`;
@@ -299,6 +300,11 @@ function renderContact({ stamp, manifest, size, columns, steps }) {
     '',
     `![contact sheet](${CONTACT_PNG})`,
     '',
+  ];
+  if (hasCritic) {
+    lines.push("See also [critic.md](critic.md) - the vision model's reading of these images.", '');
+  }
+  lines.push(
     `- profile: ${manifest.profile}${manifest.hash === '' ? '' : ` (${manifest.hash})`}`,
     `- template: ${manifest.template}`,
     `- vars: ${manifest.vars}`,
@@ -309,7 +315,7 @@ function renderContact({ stamp, manifest, size, columns, steps }) {
     '',
     '| step | image | row | sheet |',
     '| --- | --- | --- | --- |',
-  ];
+  );
   for (const step of steps) {
     lines.push(
       `| ${String(step.step).padStart(STEP_WIDTH, '0')} | ${step.stem}.png | ${step.row} | ${step.drawn ? 'drawn' : 'skip'} |`,
@@ -317,6 +323,34 @@ function renderContact({ stamp, manifest, size, columns, steps }) {
   }
   lines.push('');
   return lines.join('\n');
+}
+
+/**
+ * Adds the sheet link to a `critic.md` that predates the sheet, after its first heading and only once:
+ * the page belongs to `critic`, and a second pass of `contact` has nothing to add to a review that
+ * already names it. A missing or unreadable review is not this verb's failure to report.
+ */
+function linkCritic(root, stamp) {
+  const file = criticPath(root, stamp);
+  if (!isFile(file)) return false;
+  let markdown;
+  try {
+    markdown = readFileSync(file, 'utf8');
+  } catch {
+    return false;
+  }
+  if (markdown.includes(`](${CONTACT_PNG})`)) return false;
+  const lines = markdown.split(/\r?\n/);
+  const entry = `![contact sheet](${CONTACT_PNG})`;
+  if (lines.length > 0 && lines[0].startsWith('# ')) {
+    let at = 1;
+    if (lines[at] === '') at += 1;
+    lines.splice(at, 0, entry, '');
+  } else {
+    lines.unshift(entry, '');
+  }
+  writeAtomic(file, lines.join('\n'));
+  return true;
 }
 
 /**
@@ -379,13 +413,15 @@ export function contactSheet(options = {}) {
   }
 
   const sheet = renderSheet(cells, edge);
+  const hasCritic = isFile(criticPath(root, stamp));
   // Record first, image second, the order `shots.js` and `matte.js` write in: a kill between the two
   // leaves a record whose image is absent, which a second pass overwrites, never an image nobody can name.
   writeAtomic(
     contactMdPath(root, stamp),
-    renderContact({ stamp, manifest, size: edge, columns: sheet.columns, steps }),
+    renderContact({ stamp, manifest, size: edge, columns: sheet.columns, steps, hasCritic }),
   );
   writeAtomic(contactPngPath(root, stamp), sheet.bytes);
+  linkCritic(root, stamp);
 
   const skipNote = skipped === 0 ? '' : `, ${skipped} skip`;
   const drawn = cells.length;

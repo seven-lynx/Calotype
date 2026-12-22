@@ -15,6 +15,7 @@ import { imageName } from '../src/naming.js';
 import {
   contactMdPath,
   contactPngPath,
+  criticPath,
   eventsPath,
   imagePath,
   runDir,
@@ -317,4 +318,36 @@ test('main contact draws the run it is given, names itself in help, and refuses 
   const foreign = capture();
   assert.equal(await main(['contact', '--live'], foreign.streams, root), 3);
   assert.ok(foreign.err.some((line) => /--live is a flag of doctor, not of contact/.test(line)));
+});
+
+test('contact links an existing critic page once and contact.md names the review', (t) => {
+  const root = project(t);
+  edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
+  const review = `# runs/${STAMP}/ at qwen3-vl:8b - 2 images\n\n## 0001 a key field\n\n> a key field on oak\n\nReviewed\n`;
+  write(root, { [`runs/${STAMP}/critic.md`]: review });
+
+  contactSheet({ root, size: '32' });
+
+  const page = readFileSync(contactMdPath(root, STAMP), 'utf8');
+  assert.match(page, /See also \[critic\.md\]\(critic\.md\) - the vision model's reading of these images\./);
+  const critic = readFileSync(criticPath(root, STAMP), 'utf8');
+  assert.ok(
+    critic.startsWith(`# runs/${STAMP}/ at qwen3-vl:8b - 2 images\n\n![contact sheet](contact.png)\n\n## 0001 a key field\n`),
+    'the sheet link is not under the critic heading',
+  );
+  assert.equal(critic.split('![contact sheet](contact.png)').length - 1, 1);
+
+  contactSheet({ root, size: '32' });
+  assert.equal(readFileSync(criticPath(root, STAMP), 'utf8'), critic, 'a second pass leaves one link line');
+  assert.equal(readFileSync(contactMdPath(root, STAMP), 'utf8'), page);
+});
+
+test('contact.md carries no critic link when no review exists yet', (t) => {
+  const root = project(t);
+  edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);
+
+  contactSheet({ root, size: '32' });
+
+  assert.doesNotMatch(readFileSync(contactMdPath(root, STAMP), 'utf8'), /critic\.md/);
+  assert.equal(existsSync(criticPath(root, STAMP)), false);
 });

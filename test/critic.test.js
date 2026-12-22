@@ -137,6 +137,21 @@ test('critic writes one page: a section per done image, its prompt quoted, the r
   assert.match(text, /^wrote {3}runs\/.+\/critic\.md$/m);
 });
 
+test('critic names the contact sheet under its heading when one is beside the log', async (t) => {
+  const root = project(t);
+  painted(root);
+  write(root, { [`runs/${STAMP}/contact.png`]: 'png bytes' });
+  const { streams } = capture();
+  assert.equal(await main(['critic'], streams, root, { fetch: sidecar().fetch }), 0);
+
+  const page = read(root, `runs/${STAMP}/critic.md`);
+  assert.ok(
+    page.startsWith(`# runs/${STAMP}/ at qwen3-vl:8b - 2 images\n\n![contact sheet](contact.png)\n\n## 0001 `),
+    'the review does not link the contact sheet under its heading',
+  );
+  assert.equal(page.split('![contact sheet](contact.png)').length - 1, 1);
+});
+
 test('critic says a read line as each answer lands, before the final report', async (t) => {
   const root = project(t);
   painted(root);
