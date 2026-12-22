@@ -54,6 +54,8 @@ usage
         [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
+        [--select NAME[,NAME]]        render only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--limit N]                   a prefix of the edition - one row before the whole grid
         [--max-minutes N]             stop between images when the clock runs out: exit 4, resumable
         [--skip N[,N]]                record those ordinals: neither rendered nor left for resume
@@ -231,6 +233,8 @@ export async function main(
         say: deps.say ?? streams.out,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         limit: typeof opts.limit === 'string' ? opts.limit : '',
         maxMinutes: typeof opts['max-minutes'] === 'string' ? opts['max-minutes'] : '',
         // The steps the operator has decided against. `run` appends a `step.skip` for each before

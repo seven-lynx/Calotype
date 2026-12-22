@@ -206,7 +206,7 @@ prompt is built from it, and `docs/prompts.md` points at it rather than recopyin
 ## calotype run
 
 ```powershell
-calotype run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run] [--accept-license]
+calotype run [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run] [--accept-license]
 ```
 
 The edition, one image at a time. It prices the edition exactly as `plan` does, reads the engine
@@ -230,6 +230,12 @@ says ended. The output is the warnings, then one `step` line per image as it lan
 or `fail`, and the `ms` the event recorded for it - then a `stop` line if there was one, then the
 report `calotype status` prints.
 
+- `--select NAME[,NAME]` - render only the rows named, by the first column's row name. The edition
+  is the selected rows in grid order, numbered from 1, and each seed is the one the whole grid
+  derives for that row. `--limit` and `--skip` then count over this selected edition, and the
+  selector is recorded in `run.json` so `calotype resume` finishes the same rows.
+- `--from NAME` - start at that row, inclusive, found from the top of the full grid; beside
+  `--select` the selection is intersected with that tail, and an empty intersection is exit 3.
 - `--limit N` - render a prefix of the edition. A whole number from 1 up; more than the edition holds
   warns and renders all of it.
 - `--max-minutes N` - stop at the first image boundary past the budget. Whole minutes from 1 up.

@@ -97,12 +97,18 @@ export const VERB_FLAGS = {
   // one run's files.
   verify: { booleans: ['logo'], values: ['run'] },
   // `run` renders the edition `plan` priced: `--template` and `--vars` choose it the same way, and
-  // `--limit` renders a prefix, which is how a first edition is tried before the whole grid is spent.
-  // `--max-minutes` stops at the first image boundary past a budget, so a run longer than the evening
-  // costs the images it rendered and not the night. `--skip` takes ordinals - a comma list, because
-  // `parseArgs` keeps the last writing of a repeated flag - and records them as a decision the fold
-  // reads back; `resume` declares none, because a skip is a decision and not a second run's choice.
-  run: { booleans: ['dry-run', 'accept-license'], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
+  // `--select` and `--from` narrow the grid through the same reader, so the count `plan` prints is
+  // the count this verb renders. `--limit` renders a prefix of that edition, which is how a first
+  // edition is tried before the whole grid is spent. `--max-minutes` stops at the first image
+  // boundary past a budget, so a run longer than the evening costs the images it rendered and not
+  // the night. `--skip` takes ordinals - a comma list, because `parseArgs` keeps the last writing of
+  // a repeated flag - and records them as a decision the fold reads back; `resume` declares none,
+  // because a skip is a decision and not a second run's choice. The selector is recorded in
+  // `run.json` so a `resume` finishes the selected edition the log began.
+  run: {
+    booleans: ['dry-run', 'accept-license'],
+    values: ['template', 'vars', 'select', 'from', 'limit', 'max-minutes', 'skip'],
+  },
   // `resume` finishes the edition a run's own manifest names, so the flags it reads are which run,
   // and the same acceptance the run was started on for the log that has no ack in it (a licence
   // edited between the two verbs). `--template`, `--vars` and `--limit` do not appear here, because
