@@ -15,7 +15,6 @@ import { seed, seedText } from '../src/seed.js';
 const TEMPLATE = `---
 profile: klein-4b-fp8
 count: 1
-negative: text, watermark, logo, extra fingers
 ---
 {{product}} on {{surface}}, soft window light, 35mm film, no text overlays
 `;
@@ -56,7 +55,7 @@ const at = (over = {}) =>
   seed({ template: parseTemplate(TEMPLATE), row: first, profile: PROFILE, ...over });
 
 test('the golden vector: one template, one grid, one profile, one integer', () => {
-  assert.equal(at(), 665593907688707);
+  assert.equal(at(), 4168407998093056);
 });
 
 test('a seed is an integer the engine and the log can both hold', () => {
@@ -78,17 +77,17 @@ test('the preimage names each of its four parts', () => {
 test('the same four parts give the same number twice, and after a second parse', () => {
   assert.equal(at(), at());
   const again = parseTemplate(TEMPLATE);
-  assert.equal(seed({ template: again, row: rowsOf()[0], profile: { ...PROFILE } }), 665593907688707);
+  assert.equal(seed({ template: again, row: rowsOf()[0], profile: { ...PROFILE } }), 4168407998093056);
 });
 
 test("the order of a row's columns does not move the seed", () => {
   const shuffled = { surface: first.values.surface, product: first.values.product };
-  assert.equal(at({ row: { ...first, values: shuffled } }), 665593907688707);
+  assert.equal(at({ row: { ...first, values: shuffled } }), 4168407998093056);
 });
 
 test('an unused column moves no seed, because the template never renders it', () => {
   const wider = { ...first, values: { ...first.values, note: 'an internal label' } };
-  assert.equal(at({ row: wider }), 665593907688707);
+  assert.equal(at({ row: wider }), 4168407998093056);
 
   const narrow = parseTemplate('---\nprofile: klein-4b-fp8\n---\n{{product}}, soft window light\n');
   const relabelled = { ...first, values: { ...first.values, surface: 'a different desk' } };
@@ -106,9 +105,13 @@ test('a changed body is a different edition, because it is a different prompt', 
   assert.notEqual(at({ template: edited }), at());
 });
 
-test('a changed negative is a different edition: the card is not the only thing read', () => {
-  const edited = parseTemplate(TEMPLATE.replace('extra fingers', 'extra fingers, blur'));
-  assert.notEqual(at({ template: edited }), at());
+test('a negative line moves no seed: the template contributes its body only', () => {
+  const plain = parseTemplate('---\nprofile: klein-4b-fp8\n---\n{{product}}, soft window light\n');
+  const withNegative = parseTemplate('---\nprofile: klein-4b-fp8\nnegative: blur, watermark\n---\n{{product}}, soft window light\n');
+  assert.equal(
+    seed({ template: plain, row: first, profile: PROFILE }),
+    seed({ template: withNegative, row: first, profile: PROFILE }),
+  );
 });
 
 test('a count says how many images arrive, not which one this is', () => {
@@ -118,7 +121,7 @@ test('a count says how many images arrive, not which one this is', () => {
 
 test('a comment moves no seed, and a step count does', () => {
   assert.equal(at({ profile: { ...PROFILE, note: 'rewritten prose' } }), at());
-  assert.equal(at({ profile: { ...PROFILE, files: ['elsewhere.safetensors'] } }), 665593907688707);
+  assert.equal(at({ profile: { ...PROFILE, files: ['elsewhere.safetensors'] } }), 4168407998093056);
   assert.notEqual(at({ profile: { ...PROFILE, steps: 8 } }), at());
 });
 

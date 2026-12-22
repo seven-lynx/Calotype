@@ -396,7 +396,7 @@ test('the calotype graph section shows the placeholder and node tables and exit 
   assert.match(body, /calotype graph \[PROFILE\]/, 'docs/cli.md graph does not show the positional profile');
   assert.match(
     body,
-    /graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders/,
+    /graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 10 placeholders/,
     'docs/cli.md graph does not show the header',
   );
   assert.match(body, /placeholder\s+source\s+value/, 'docs/cli.md graph does not show the placeholder table');
@@ -633,4 +633,20 @@ test('docs/guide.md says resume prints one step line per image and points at the
     /`docs\/cli\.md`'s `calotype resume` section/,
     'docs/guide.md does not point at the resume section for the shape',
   );
+});
+
+// #13: a step Verify runs on this machine and offline; the OS matrix reports after the landing.
+test('docs/user-guide.md says a step Verify is local and offline and the CI matrix is a second reader', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /a step's `Verify:` is local and offline/);
+  assert.match(user, /CI OS matrix/);
+  assert.match(user, /post-landing second reader, not a step gate/);
+});
+
+// #2: the shipped graph declares no negative placeholder, pins cfg 1, and docs/cli.md says so.
+test('docs/cli.md graph section records the negative ruling and the pinned CFG scale', () => {
+  const body = section(page('cli.md'), '## calotype graph');
+  assert.doesNotMatch(body, /^negative\s+template\s+/m, 'docs/cli.md graph still lists a negative placeholder');
+  assert.match(body, /declares no `negative` placeholder and pins/);
+  assert.match(body, /`CFGGuider` at `cfg 1`/);
 });

@@ -25,11 +25,11 @@ import { solid } from './png-fixture.js';
 import { PROFILE, fastClock, makeRoot, read, remove, write } from './tree.js';
 
 /** The seeds and prompts `init`'s own template and grid resolve to, pinned by `test/plan.test.js`. */
-const FIRST_SEED = 699181577982742;
-const SECOND_SEED = 4012455434747627;
+const FIRST_SEED = 111268747263604;
+const SECOND_SEED = 3692251092261053;
 const FIRST_PROMPT = 'a matte black coffee tumbler on a weathered oak desk, soft window light, 35mm film, no text overlays';
-const FIRST_IMAGE = '0001__a-matte-black-coffee-tumbler__s699181577982742';
-const SECOND_IMAGE = '0002__a-cream-knit-sweater__s4012455434747627';
+const FIRST_IMAGE = '0001__a-matte-black-coffee-tumbler__s111268747263604';
+const SECOND_IMAGE = '0002__a-cream-knit-sweater__s3692251092261053';
 
 /**
  * The shape a run speaks in, one line per image: the verb's label, the step's ordinal as the report's
@@ -135,7 +135,7 @@ test('the init edition renders two images and two sidecars, and the manifest cou
   // implementation of the line, so whoever read the plan reads nothing new here.
   assert.match(
     out.join('\n'),
-    /^warn {2}templates\/smoke\.md:6: "no text overlays" names what is not there/m,
+    /^warn {2}templates\/smoke\.md:5: "no text overlays" names what is not there/m,
   );
 });
 
@@ -212,7 +212,7 @@ test('a run with no say answers with the lines it always did, and no step line a
   );
   // The drain is conditional, so a caller that hands in no `say` keeps the warnings in `lines`: the
   // answer this verb gave before it had a screen at all.
-  assert.match(result.lines.join('\n'), /^warn {2}templates\/smoke\.md:6:/m);
+  assert.match(result.lines.join('\n'), /^warn {2}templates\/smoke\.md:5:/m);
   assert.match(result.lines.join('\n'), /^status\s+done$/m);
 });
 
@@ -251,7 +251,7 @@ test('a repeated template and vars pair renders one stamp, one journal and sidec
   assert.equal(sidecars.length, 4);
   const byStep = [...sidecars].sort((left, right) => left.step - right.step);
   assert.equal(byStep[0].template.file, 'templates/smoke.md');
-  assert.equal(byStep[0].negative, 'text, watermark, logo, extra fingers');
+  assert.equal(byStep[0].negative, '');
   assert.equal(byStep[2].template.file, 'templates/lockup.md');
   assert.equal(byStep[2].negative, 'text, logo');
   assert.equal(byStep[2].template.sha256, manifest.editions[1].template.sha256);
@@ -313,7 +313,7 @@ test('the sidecar beside an image is the record of that image, and its sha256 is
   assert.equal(sidecar.seed, FIRST_SEED);
   assert.equal(sidecar.name, 'a matte black coffee tumbler');
   assert.equal(sidecar.prompt, FIRST_PROMPT);
-  assert.equal(sidecar.negative, 'text, watermark, logo, extra fingers');
+  assert.equal(sidecar.negative, '');
   assert.deepEqual(sidecar.vars, { product: 'a matte black coffee tumbler', surface: 'a weathered oak desk' });
   // The graph's bytes are in the sidecar because they are a render input the seed cannot see.
   assert.equal(sidecar.graph.file, 'graphs/flux2.json');
@@ -352,7 +352,7 @@ test('the graph is submitted filled: the prompt, the seed, the size and the prof
 
   const graph = engine.calls.submits[0];
   assert.equal(graph.positive.inputs.text, FIRST_PROMPT);
-  assert.equal(graph.negative.inputs.text, 'text, watermark, logo, extra fingers');
+  assert.equal(graph.negative.inputs.text, '');
   assert.equal(graph.noise.inputs.noise_seed, FIRST_SEED);
   assert.equal(graph.schedule.inputs.steps, 4);
   assert.equal(graph.schedule.inputs.width, 1024);

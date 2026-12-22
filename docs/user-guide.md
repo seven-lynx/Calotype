@@ -133,8 +133,8 @@ sections 4-5).
 
 Terms, one line each:
 
-- template: `templates/*.md`, a prompt family. Flat frontmatter (`profile:`, `count:`,
-  `negative:`) plus a body with `{{placeholders}}` (src/template.js).
+- template: `templates/*.md`, a prompt family. Flat frontmatter (`profile:`, `count:`)
+  plus a body with `{{placeholders}}` (src/template.js).
 - vars grid: `vars/*.csv`, the table the template expands over. A header row of columns;
   the first column is the row name (src/vars.js).
 - profile: `profiles/*.json`, everything a render needs except the prompt: model files,
@@ -309,7 +309,7 @@ EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
 - Template: first line `---`, flat `key: value` frontmatter between two `---` fences (no
   nesting, no lists, no quotes), then a body with `{{name}}` placeholders
   (src/template.js:parseFrontmatter). Real example written by init (src/init.js TEMPLATE):
-  `profile: klein-4b-fp8`, `count: 1`, `negative: text, watermark, logo, extra fingers`,
+  `profile: klein-4b-fp8`, `count: 1`,
   body `{{product}} on {{surface}}, soft window light, 35mm film, no text overlays`.
 - Vars CSV: header row then one row per entry, RFC-4180 subset (quote wraps a whole
   field, no embedded newline, every row fills every column). First column is the row name
@@ -444,7 +444,10 @@ What an agent must never do:
   coerceBoolean), not a skipped probe.
 
 Gates: `doctor` is the pre-run gate (exit 0/2/3); `verify` is the post-run gate (exit 1
-on any disagreement); a step's `Verify:` must be able to fail; the run directory is
+on any disagreement); a step's `Verify:` is local and offline on the machine the session
+runs on, and the CI OS matrix (`.github/workflows/test.yml`: ubuntu, windows and macos at
+Node 22 and 24) is an explicit post-landing second reader, not a step gate; a step's
+`Verify:` must be able to fail; the run directory is
 created only after the engine answers `stats` (src/run.js: "The engine is read before
 anything lands on disk"), so a run that cannot happen leaves nothing behind. Source of
 truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.

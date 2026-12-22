@@ -24,7 +24,6 @@ const VALUES = {
   textEncoder: 'qwen3-4b-fp8.safetensors',
   vae: 'flux2-vae.safetensors',
   prompt: 'a matte black tumbler on a weathered oak desk, soft window light',
-  negative: 'text, watermark, logo, extra fingers',
   seed: 665593907688707,
   steps: 4,
   width: 768,
@@ -119,7 +118,6 @@ test('the shipped graph is the flux2 chain the profile names', () => {
     'cfg',
     'height',
     'model',
-    'negative',
     'prompt',
     'sampler',
     'seed',
@@ -130,6 +128,13 @@ test('the shipped graph is the flux2 chain the profile names', () => {
   ]);
   assert.equal(loaded.references.limit, 10);
   assert.deepEqual(loaded.references.target, { node: 'guider', input: 'positive' });
+});
+
+test('the shipped graph declares no negative placeholder and pins the CFG scale at 1', () => {
+  const loaded = loadGraph(SHIPPED);
+  assert.equal(Object.hasOwn(loaded.declare, 'negative'), false);
+  assert.equal(loaded.graph.guider.inputs.cfg, 1);
+  assert.equal(loaded.graph.negative.inputs.text, '');
 });
 
 test('graph chains reference nodes into the conditioning link when references are supplied', () => {
@@ -193,7 +198,7 @@ test('graph puts the row, the seed and the size in the nodes the file points at'
   assert.equal(filled.clip.inputs.type, 'flux2');
   assert.equal(filled.vae.inputs.vae_name, VALUES.vae);
   assert.equal(filled.positive.inputs.text, VALUES.prompt);
-  assert.equal(filled.negative.inputs.text, VALUES.negative);
+  assert.equal(filled.negative.inputs.text, '');
   assert.equal(filled.noise.inputs.noise_seed, VALUES.seed);
   assert.equal(filled.schedule.inputs.steps, VALUES.steps);
 
@@ -228,20 +233,20 @@ test('a placeholder the file does not declare is refused by name, with what it d
     () => graph(loadGraph(SHIPPED), { ...VALUES, lora: 'film-grain.safetensors' }),
     (error) =>
       error instanceof PlanError &&
-      /supplies lora, and the graph declares no placeholder for it \(declares: cfg, height, model, negative, prompt, sampler, seed, steps, textEncoder, vae, width\)/.test(
+      /supplies lora, and the graph declares no placeholder for it \(declares: cfg, height, model, prompt, sampler, seed, steps, textEncoder, vae, width\)/.test(
         error.message,
       ),
   );
 });
 
 test('a declared placeholder nothing fills is refused at the row that left it out', () => {
-  const { negative, ...withoutNegative } = VALUES;
-  assert.equal(negative, VALUES.negative);
+  const { prompt, ...withoutPrompt } = VALUES;
+  assert.equal(prompt, VALUES.prompt);
   assert.throws(
-    () => graph(loadGraph(SHIPPED), withoutNegative, 'row 2 (a matte black tumbler)'),
+    () => graph(loadGraph(SHIPPED), withoutPrompt, 'row 2 (a matte black tumbler)'),
     (error) =>
       error instanceof PlanError &&
-      /row 2 \(a matte black tumbler\) has no negative, and the graph reads it at negative\.text/.test(error.message),
+      /row 2 \(a matte black tumbler\) has no prompt, and the graph reads it at positive\.text/.test(error.message),
   );
 });
 
@@ -361,7 +366,6 @@ test('init writes the graph its profile names, and that graph fills from the pro
     textEncoder: profile.textEncoder,
     vae: profile.vae,
     prompt: 'a cup on a desk',
-    negative: '',
     seed: 1,
     steps: profile.steps,
     width: profile.width,
@@ -384,17 +388,16 @@ test('graphReport prints each placeholder with its source and each resolved node
   const result = graphReport({ root, profile: 'klein-4b-fp8' });
   assert.equal(result.code, 0);
   const text = result.lines.join('\n');
-  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders$/m);
+  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 10 placeholders$/m);
   assert.match(text, /^placeholder\s+source\s+value$/m);
   assert.match(text, /^model\s+profile\s+flux-2-klein-4b-fp8\.safetensors$/m);
   assert.match(text, /^steps\s+profile\s+4$/m);
   assert.match(text, /^prompt\s+template\s+the template body, filled per grid row$/m);
-  assert.match(text, /^negative\s+template\s+/m);
   assert.match(text, /^seed\s+step\s+derived per step from the template, grid and profile$/m);
   assert.match(text, /^node\s+class_type\s+inputs$/m);
   assert.match(text, /^unet\s+UNETLoader\s+unet_name=flux-2-klein-4b-fp8\.safetensors, weight_dtype=default$/m);
   assert.match(text, /^positive\s+CLIPTextEncode\s+clip=\["clip",0\], text=\{\{prompt\}\}$/m);
-  assert.match(text, /^negative\s+CLIPTextEncode\s+clip=\["clip",0\], text=\{\{negative\}\}$/m);
+  assert.match(text, /^negative\s+CLIPTextEncode\s+clip=\["clip",0\], text=$/m);
   assert.match(text, /^noise\s+RandomNoise\s+noise_seed=\{\{seed\}\}$/m);
   assert.match(text, /^schedule\s+Flux2Scheduler\s+steps=4, width=1024, height=1024$/m);
   assert.match(text, /^latent\s+EmptyFlux2LatentImage\s+width=1024, height=1024, batch_size=1$/m);

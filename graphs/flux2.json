@@ -21,7 +21,6 @@
     "textEncoder": { "node": "clip", "input": "clip_name" },
     "vae": { "node": "vae", "input": "vae_name" },
     "prompt": { "node": "positive", "input": "text" },
-    "negative": { "node": "negative", "input": "text" },
     "seed": { "node": "noise", "input": "noise_seed" },
     "steps": { "node": "schedule", "input": "steps" },
     "width": [

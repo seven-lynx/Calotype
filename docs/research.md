@@ -124,13 +124,12 @@ Three consequences, and one of them is still open.
    opened by an artist's name, a length outside the bands, and text that arrives too late. All of
    them are warnings: `plan` prints them so an edition is read before it is rendered, and no exit
    code moves, because none of this is a fact about a picture.
-3. **Open.** `src/seed.js` hashes a template's `negative`, and `graphs/flux2.json` declares one at
-   `negative.text` with `cfg: 1`. CFG is `uncond + cfg x (cond - uncond)`, so at `cfg 1` the negative
-   branch carries no weight by arithmetic - and FLUX.2 does not support the field at all. That would
-   make the key a seed mover that renders nothing, which is the defect class of B6. **It has not
-   been measured on this machine**, so the tool does not act on it yet: the A/B that settles it is
-   `negative.ruling` in `.rundown/plan/rulings.md`, and the decision is D in that file rather than
-   one taken here.
+3. **Resolved.** `src/seed.js` hashed a template's `negative`, and `graphs/flux2.json` declared one
+   at `negative.text` with `cfg: 1`. CFG is `uncond + cfg x (cond - uncond)`, so at `cfg 1` the
+   negative branch carries no weight by arithmetic - and FLUX.2 does not support the field at all,
+   which made the key a seed mover that rendered nothing, the defect class of B6. The ruling drops
+   the `negative:` line from the init template, the flux2 declare list and `TEMPLATE_KEYS`, leaves
+   the negative node as an empty encoder wired to the guider, and pins `cfg: 1` in a graph test (#2).
 
 ## 8. What to re-check before trusting this file
 
