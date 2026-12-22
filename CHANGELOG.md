@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Fixed
 
+- poll `/system_stats` over a settle window after `eject`'s `/free` instead of reading the card once before the ComfyUI worker acts, because a 3 GiB unload printed `0.0 GiB reclaimed - the engine took the request and unloaded nothing` (#19): `eject` reads the card every 250 ms for up to 2 s, stops early only once free VRAM has risen and held for one interval, and prints the settled difference with the elapsed wait, so `0.0` is reported only after the whole window; the clock is injected so the suite proves delayed rise, early settle and full-window zero without sleeping (`test/control.test.js`: 1 new test, 2 updated - 3 in the eject block).
 - keep every critic answer already bought when a later image fails, because the page was written once after the last vision call and one 5xx at minute 22 discarded the whole review: `reviewEdition` wrote `runs/<stamp>/critic.md`'s header before the first call and rewrote the page through `writeAtomic` after each answer, so a failure at exit 2 leaves the sections answered so far, and `test/critic.test.js` proves the header is on disk during the first call and a second-call 500 leaves the first section and the run's full image count.
 
 ### Added

@@ -337,7 +337,7 @@ export async function main(
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
       const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
-      const result = await eject({ engine });
+      const result = await eject({ engine, clock });
       printLines(streams.out, result.lines);
       return result.code;
     }

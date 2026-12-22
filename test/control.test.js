@@ -90,22 +90,28 @@ function scriptedEngine({ onStep = () => {} } = {}) {
 
 /**
  * An engine holding `before` bytes free, and `after` once it has been asked to let go, so the number
- * `eject` prints is a difference and not a reading. `order` is the sequence of calls: the second
- * `stats` is the whole point, because `/free` answers a request and not a measurement.
+ * `eject` prints is a difference and not a reading. `order` is the sequence of calls: the readings
+ * after `free` are the whole point, because `/free` answers a request and not a measurement.
+ *
+ * `afterReads` is how many readings after `/free` still see `before` before the worker acts, so a
+ * test can put the rise one poll later than the response.
  *
  * `refuse` is the `/free` an engine answers with an error - a proxy's 500, a worker that is gone -
  * which is the machine's failure and not the project's, so the verb has to exit 2 on it.
  */
-function freeingEngine({ before = 0, after = before, refuse = null } = {}) {
+function freeingEngine({ before = 0, after = before, refuse = null, afterReads = 0 } = {}) {
   const calls = { stats: 0, free: 0, order: [] };
   let letGo = false;
+  let readsSinceFree = 0;
   return {
     baseUrl: 'http://127.0.0.1:8188',
     calls,
     async stats() {
       calls.stats += 1;
       calls.order.push('stats');
-      return { version: '0.3.60', devices: [], vramTotal: 8 * GIB, vramFree: letGo ? after : before };
+      if (letGo) readsSinceFree += 1;
+      const held = letGo && readsSinceFree > afterReads;
+      return { version: '0.3.60', devices: [], vramTotal: 8 * GIB, vramFree: held ? after : before };
     },
     async free() {
       calls.free += 1;
@@ -722,22 +728,42 @@ test('eject prints the GiB the engine freed, measured after the request and not 
   // 1.6 GiB free before and 5.0 after: the line is the difference, not either reading and not the
   // `5.0` the card happens to have. Nothing was asked for, so nothing could be echoed back.
   const engine = freeingEngine({ before: 1.6 * GIB, after: 5 * GIB });
-  const { code, out } = await render(root, ['eject'], { engine });
+  const { code, out } = await render(root, ['eject'], { engine, clock: fastClock(0) });
 
   assert.equal(code, 0, 'a verb that measured the machine is a success');
-  assert.deepEqual(out, ['eject   3.4 GiB reclaimed']);
-  assert.deepEqual(engine.calls.order, ['stats', 'free', 'stats'], 'the memory is read again after the request');
+  assert.deepEqual(out, ['eject   3.4 GiB reclaimed after 0.3s']);
+  assert.deepEqual(
+    engine.calls.order,
+    ['stats', 'free', 'stats', 'stats'],
+    'the memory is read after the request and once more to see the rise hold',
+  );
 });
 
-test('eject says 0.0 reclaimed when the engine took the request and unloaded nothing', async (t) => {
+test('eject keeps polling when the worker has not unloaded on the first reading', async (t) => {
   const root = await project(t);
-  // `/free` sets a flag the worker acts on; a 200 with the model still resident is the case
-  // `docs/install.md` calls the honest report, and it is not an error.
-  const engine = freeingEngine({ before: 2 * GIB, after: 2 * GIB });
-  const { code, out } = await render(root, ['eject'], { engine });
+  // The response arrives before the worker acts: the first reading still sees 1.6 GiB, the next
+  // poll sees 5.0, and the poll after that sees it hold, so the wait stops one interval later.
+  const engine = freeingEngine({ before: 1.6 * GIB, after: 5 * GIB, afterReads: 1 });
+  const { code, out } = await render(root, ['eject'], { engine, clock: fastClock(0) });
 
   assert.equal(code, 0);
-  assert.deepEqual(out, ['eject   0.0 GiB reclaimed - the engine took the request and unloaded nothing']);
+  assert.deepEqual(out, ['eject   3.4 GiB reclaimed after 0.5s']);
+  assert.deepEqual(engine.calls.order, ['stats', 'free', 'stats', 'stats', 'stats']);
+});
+
+test('eject says 0.0 reclaimed only after the whole settle window', async (t) => {
+  const root = await project(t);
+  // `/free` sets a flag the worker acts on; a 200 with the model still resident is the case
+  // `docs/install.md` calls the honest report, and it is not an error - but it is only reported
+  // after 2 s of polling, because the worker could still act on the next poll.
+  const engine = freeingEngine({ before: 2 * GIB, after: 2 * GIB });
+  const { code, out } = await render(root, ['eject'], { engine, clock: fastClock(0) });
+
+  assert.equal(code, 0);
+  assert.deepEqual(out, [
+    'eject   0.0 GiB reclaimed - the engine took the request and unloaded nothing after 2.0s',
+  ]);
+  assert.ok(engine.calls.stats > 2, 'the card is polled for the whole window, not read once');
 });
 
 test('a refused /free exits 2 with the engine sentence, and measures nothing after it', async (t) => {
