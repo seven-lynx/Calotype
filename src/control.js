@@ -22,7 +22,7 @@
 import { existsSync, unlinkSync } from 'node:fs';
 
 import { realClock } from './clock.js';
-import { EnvironmentError } from './errors.js';
+import { EnvironmentError, PlanError } from './errors.js';
 import { PAUSE_FILE } from './paths.js';
 
 /** The three answers a loop can get, spelled once so `run` branches on a name and not on a string. */
@@ -158,6 +158,22 @@ function seconds(ms) {
 }
 
 /**
+ * `--wait MS` is the settle window in milliseconds. It arrives as text and is read here rather
+ * than trusted, the way `run` reads `--max-minutes`: a window that is not a whole number of
+ * milliseconds is a wait nobody asked for, and zero means read once and print.
+ */
+function waitOf(raw) {
+  const text = String(raw ?? '').trim();
+  if (text === '') return DEFAULT_WAIT_MS;
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) {
+    throw new PlanError(
+      `--wait is ${JSON.stringify(raw)}, and a settle window is a whole number of milliseconds from 0 up - or no flag at all`,
+    );
+  }
+  return Number(text);
+}
+
+/**
  * `eject`: ask the engine to let go of every model, then measure what actually came back.
  *
  * `/free` sets a flag for the worker to act on - a 200 is the engine accepting the request and not
@@ -176,7 +192,8 @@ function seconds(ms) {
  * Nothing is written and no run is opened. An engine that refuses, or is not there, is an
  * `EngineError` and reaches the shell as exit 2 through `main`'s mapping - it is the machine.
  */
-export async function eject({ engine, clock = realClock(), waitMs = DEFAULT_WAIT_MS } = {}) {
+export async function eject({ engine, clock = realClock(), wait = '' } = {}) {
+  const waitMs = waitOf(wait);
   const before = await engine.stats();
   await engine.free();
 

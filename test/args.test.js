@@ -99,6 +99,18 @@ test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   assert.match(err.join('\n'), /--skip is a flag of run, not of resume/);
 });
 
+test('--wait is a value flag of eject, and another verb is told whose it is', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+
+  assert.ok(VERB_FLAGS.eject.values.includes('wait'), 'eject does not declare --wait');
+  assert.ok(!VERB_FLAGS.eject.booleans.includes('wait'), 'eject declares --wait as a boolean, so it would read no value');
+  const { streams, err } = capture();
+  assert.equal(await main(['doctor', '--wait', '100'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /--wait is a flag of eject, not of doctor/);
+});
+
 test('--accept-license is a boolean of the four verbs that reach the licence refusal', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));

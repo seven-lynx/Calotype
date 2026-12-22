@@ -781,6 +781,52 @@ test('a refused /free exits 2 with the engine sentence, and measures nothing aft
   assert.deepEqual(engine.calls.order, ['stats', 'free'], 'the second reading is only for a request that landed');
 });
 
+test('eject --wait 0 reads once and prints immediately', async (t) => {
+  const root = await project(t);
+  const engine = freeingEngine({ before: 1.6 * GIB, after: 5 * GIB });
+  const { code, out } = await render(root, ['eject', '--wait', '0'], { engine, clock: fastClock(0) });
+
+  assert.equal(code, 0);
+  assert.deepEqual(out, ['eject   3.4 GiB reclaimed after 0.0s']);
+  assert.deepEqual(engine.calls.order, ['stats', 'free', 'stats']);
+});
+
+test('eject --wait MS caps the settle window when the card never rises', async (t) => {
+  const root = await project(t);
+  const engine = freeingEngine({ before: 2 * GIB, after: 2 * GIB });
+  const { code, out } = await render(root, ['eject', '--wait', '500'], { engine, clock: fastClock(0) });
+
+  assert.equal(code, 0);
+  assert.deepEqual(out, [
+    'eject   0.0 GiB reclaimed - the engine took the request and unloaded nothing after 0.5s',
+  ]);
+  assert.deepEqual(engine.calls.order, ['stats', 'free', 'stats', 'stats', 'stats']);
+});
+
+test('eject --wait that is not whole milliseconds is a plan error before the engine is asked', async (t) => {
+  const root = await project(t);
+  const engine = freeingEngine({ before: 2 * GIB, after: 2 * GIB });
+  const { code, out, err } = await render(root, ['eject', '--wait', 'soon'], { engine });
+
+  assert.equal(code, 3);
+  assert.deepEqual(out, []);
+  assert.match(
+    err.join('\n'),
+    /--wait is "soon", and a settle window is a whole number of milliseconds from 0 up - or no flag at all/,
+  );
+  assert.deepEqual(engine.calls.order, [], 'a refused flag asks nothing of the engine');
+});
+
+test('eject --wait without a value is refused by the grammar', async (t) => {
+  const root = await project(t);
+  const engine = freeingEngine({ before: 2 * GIB, after: 2 * GIB });
+  const { code, err } = await render(root, ['eject', '--wait'], { engine });
+
+  assert.equal(code, 3);
+  assert.match(err.join('\n'), /--wait takes a value/);
+  assert.deepEqual(engine.calls.order, []);
+});
+
 test('eject writes nothing into the project: no runs/ and no log', async (t) => {
   const root = await project(t);
   const engine = freeingEngine({ before: 1 * GIB, after: 4 * GIB });
@@ -794,7 +840,7 @@ test('eject writes nothing into the project: no runs/ and no log', async (t) => 
   assert.equal(existsSync(runsDir(root)), false);
 });
 
-test('eject reads no flags, so a probe flag is refused by name and the engine is not asked', async (t) => {
+test('eject refuses another verb\'s flag by name, and the engine is not asked', async (t) => {
   const root = await project(t);
   const engine = freeingEngine({ before: 1 * GIB, after: 3 * GIB });
   const { code, err } = await render(root, ['eject', '--live'], { engine });

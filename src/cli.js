@@ -67,7 +67,7 @@ usage
         [--run STAMP]                 (default: the newest run in runs/)
   calotype verify [--run STAMP]       re-hash those images: exit 1 when one disagrees
         [--logo]                      and read each against the logo checklist
-  calotype eject                      unload the models, then print the GiB that came back
+  calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
 
@@ -337,7 +337,11 @@ export async function main(
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
       const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
-      const result = await eject({ engine, clock });
+      const result = await eject({
+        engine,
+        clock,
+        wait: typeof opts.wait === 'string' ? opts.wait : '',
+      });
       printLines(streams.out, result.lines);
       return result.code;
     }

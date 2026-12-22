@@ -400,21 +400,26 @@ other: the flag widens what is checked and changes nothing about how the report 
 ## calotype eject
 
 ```powershell
-calotype eject
+calotype eject [--wait MS]
 ```
 
-Two readings and one request, in that order: `/system_stats`, then `POST /free`, then
-`/system_stats` again, and the line is the difference - `eject   3.4 GiB reclaimed`. The route sets a
-flag for the worker to act on, so a 200 is the engine accepting the request and not proof that
-anything left the card; `0.0 GiB reclaimed - the engine took the request and unloaded nothing` is a
-real answer, and the one to act on before the next run budgets VRAM it does not have.
+One request and a settle window: `/system_stats`, then `POST /free`, then `/system_stats` every
+250 ms for up to 2000 ms, and the line is the settled difference - `eject   3.4 GiB reclaimed after
+0.3s`. The route sets a flag for the worker to act on, so a 200 is the engine accepting the request
+and not proof that anything left the card. The readings stop early only once free VRAM has risen
+and held for one poll; a card that never rises is polled for the whole window, so
+`0.0 GiB reclaimed - the engine took the request and unloaded nothing after 2.0s` is a real answer
+only after the wait, and the one to act on before the next run budgets VRAM it does not have.
+
+`--wait MS` sets the settle window: a whole number of milliseconds from 0 up (default 2000), and
+`--wait 0` reads once and prints immediately. Anything else is a plan error naming the flag.
 
 `unload_models` is not per-model, so the models the loaded graph names are dropped along with
 everything else, which is why this verb opens no profile and no `graphs/` file: a memory verb that
 exited 3 on a broken template would be the wrong verb at the moment it is reached for.
 
-- Reads no flags.
-- Exits 0, or 2 when the engine is not there.
+- Reads `--wait MS`.
+- Exits 0, 3 for a bad `--wait`, or 2 when the engine is not there.
 - Writes nothing and opens no run.
 
 ## calotype help
