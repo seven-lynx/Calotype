@@ -613,3 +613,24 @@ test('the doctor forms are named in help, cli.md and troubleshooting', async () 
     assert.ok(body.includes(phrase), `docs/cli.md doctor does not say ${phrase}`);
   }
 });
+
+// #17: `resume` gained the per-image `step` line, and docs/guide.md still said it printed none. The
+// page pins the corrected sentence and its pointer at the surface page.
+test('docs/guide.md says resume prints one step line per image and points at the resume section', () => {
+  const guide = page('guide.md');
+  assert.doesNotMatch(
+    guide,
+    /no line per image/,
+    'docs/guide.md still says resume prints no line per image',
+  );
+  assert.match(
+    guide,
+    /one `step` line per image it renders/,
+    'docs/guide.md does not say resume prints one step line per image',
+  );
+  assert.match(
+    guide,
+    /`docs\/cli\.md`'s `calotype resume` section/,
+    'docs/guide.md does not point at the resume section for the shape',
+  );
+});

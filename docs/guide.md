@@ -219,11 +219,12 @@ step  status     file
 0006  done       0006__a-glass-bud-vase__s4491376680165620.png
 ```
 
-93.6 s for the two, and no line per image: the heartbeat is `run`'s loop, and `resume` says what it
-did when it is done. `resume` renders the steps the log does not call done, at the seeds the grid and
-`run.json` already fixed, so it writes into the same directory and never a second one - and it
-re-reads the template, the grid, the profile and the graph, refusing if any of those four hashes has
-moved since the manifest was written.
+`resume` renders the steps the log does not call done, at the seeds the grid and `run.json` already
+fixed, so it writes into the same directory and never a second one - and it re-reads the template,
+the grid, the profile and the graph, refusing if any of those four hashes has moved since the
+manifest was written. It prints one `step` line per image it renders, carrying the `ms` the log
+recorded, then the report shown above; `docs/cli.md`'s `calotype resume` section shows the shape.
+The transcript above predates that line and shows the report alone.
 
 Ctrl-C during `run` pauses instead of killing: the image in flight is finished, the log ends on
 `run.pause`, and the same `resume` finishes the edition - unless the image in flight was the last one,
