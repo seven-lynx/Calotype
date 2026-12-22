@@ -204,8 +204,8 @@ export async function main(
       const result = plan({
         root,
         config,
-        template: typeof opts.template === 'string' ? opts.template : '',
-        vars: typeof opts.vars === 'string' ? opts.vars : '',
+        template: opts.template ?? '',
+        vars: opts.vars ?? '',
         select: typeof opts.select === 'string' ? opts.select : '',
         from: typeof opts.from === 'string' ? opts.from : '',
         acceptLicense: opts['accept-license'] === true,

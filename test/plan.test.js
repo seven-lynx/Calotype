@@ -261,6 +261,82 @@ test('two templates are a question, and --template answers it', async (t) => {
   assert.deepEqual(suffixed.out, named.out);
 });
 
+test('repeated template and vars pairs price one flat edition with each step carrying its own template', async (t) => {
+  const emblem = '---\nprofile: klein-4b-fp8\nnegative: blur, watermark\n---\n{{product}} emblem on {{surface}}\n';
+  const lockup = '---\nprofile: klein-4b-fp8\nnegative: text, logo\n---\n{{product}} lockup on {{surface}}\n';
+  const networks = 'product,surface\nnet one,oak\nnet two,slate\n';
+  const root = project(t, {
+    'templates/emblem.md': emblem,
+    'templates/lockup.md': lockup,
+    'vars/networks.csv': networks,
+  });
+  const argv = [
+    'plan',
+    '--template', 'emblem', '--vars', 'networks',
+    '--template', 'lockup', '--vars', 'networks',
+  ];
+  const { streams, out, err } = capture();
+  assert.equal(await main(argv, streams, root), 0, err.join('\n'));
+  assert.equal(table(out).length, 4, 'two pairs over two rows make four steps');
+  assert.match(
+    out.join('\n'),
+    /^plan    templates\/emblem\.md x vars\/networks\.csv \+ templates\/lockup\.md x vars\/networks\.csv at klein-4b-fp8 - 1024x1024, 4 steps, 4 rows$/m,
+  );
+  const both = plan({ root, template: ['emblem', 'lockup'], vars: ['networks', 'networks'] });
+  const emblemOnly = plan({ root, template: 'emblem', vars: 'networks' });
+  const lockupOnly = plan({ root, template: 'lockup', vars: 'networks' });
+  assert.deepEqual(both.steps.map((step) => step.step), [1, 2, 3, 4]);
+  assert.deepEqual(both.steps.map((step) => step.edition), [0, 0, 1, 1]);
+  assert.deepEqual(both.steps.map((step) => step.negative), ['blur, watermark', 'blur, watermark', 'text, logo', 'text, logo']);
+  assert.equal(both.steps[0].seed, emblemOnly.steps[0].seed);
+  assert.equal(both.steps[2].seed, lockupOnly.steps[0].seed);
+  assert.notEqual(both.steps[0].seed, both.steps[2].seed, 'two templates over one row derive different seeds');
+  assert.equal(both.editions.length, 2);
+  assert.equal(both.editions[1].template.where, 'templates/lockup.md');
+  assert.equal(both.editions[1].grid.where, 'vars/networks.csv');
+});
+
+test('a single template or vars broadcasts across repeated pairs, and unequal lists are refused', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\n---\n{{product}} on {{surface}}\n';
+  const root = project(t, {
+    'templates/emblem.md': template,
+    'templates/lockup.md': template,
+    'vars/networks.csv': 'product,surface\nnet one,oak\n',
+  });
+  const { streams, out, err } = capture();
+  assert.equal(
+    await main(['plan', '--template', 'emblem', '--template', 'lockup', '--vars', 'networks'], streams, root),
+    0,
+    err.join('\n'),
+  );
+  assert.equal(table(out).length, 2, 'one grid is broadcast to both templates');
+  assert.match(out.join('\n'), /^plan    templates\/emblem\.md x vars\/networks\.csv \+ templates\/lockup\.md x vars\/networks\.csv/m);
+
+  const unequal = capture();
+  assert.equal(
+    await main(
+      ['plan', '--template', 'emblem', '--template', 'lockup', '--vars', 'networks', '--vars', 'networks', '--vars', 'networks'],
+      unequal.streams,
+      root,
+    ),
+    3,
+  );
+  assert.match(unequal.err.join('\n'), /--template is given 2 times and --vars 3 times/);
+});
+
+test('templates that name different profiles are refused before a report line', async (t) => {
+  const root = project(t, {
+    'templates/emblem.md': '---\nprofile: klein-4b-fp8\n---\na cup on a desk\n',
+    'templates/lockup.md': '---\nprofile: other\n---\na cup on a desk\n',
+  });
+  const { streams, err } = capture();
+  assert.equal(
+    await main(['plan', '--template', 'emblem', '--template', 'lockup', '--vars', 'example'], streams, root),
+    3,
+  );
+  assert.match(err.join('\n'), /templates\/lockup\.md names profile other and templates\/emblem\.md names klein-4b-fp8/);
+});
+
 test('a template nobody wrote lists the ones there are, and a missing directory says what to do', async (t) => {
   const root = project(t);
   const named = capture();
