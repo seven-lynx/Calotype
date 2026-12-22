@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { lintPrompt, quotedRuns } from '../src/prompt.js';
+import { PlanError } from '../src/errors.js';
+import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from '../src/prompt.js';
 
 /** What `init` writes to `templates/smoke.md`, body only, on the line it sits on. */
 const SMOKE = '{{product}} on {{surface}}, soft window light, 35mm film, no text overlays';
@@ -77,6 +78,53 @@ test('the length rule reads the edition, and says nothing when no grid was hande
 
   // No grid in hand is not a pass on length: it is a rule with nothing to read, so it says nothing.
   assert.deepEqual(lintPrompt('a kettle'), []);
+});
+
+test('a widened long band clears a long prompt and still warns past it', () => {
+  assert.deepEqual(lintPrompt('a kettle', { words: { min: 111, max: 111 }, long: 140 }), []);
+  const past = lintPrompt('a kettle', { words: { min: 141, max: 141 }, long: 140 });
+  assert.equal(past[0].code, 'length');
+  assert.match(past[0].message, /past the 140 a long prompt needs/);
+  const accepted = lintPrompt('a kettle', { words: { min: 111, max: 111 }, accept: ['length'] });
+  assert.equal(accepted[0].level, 'accepted');
+});
+
+test('an accepted finding keeps its place and prints accepted instead of warn', () => {
+  const findings = lintPrompt('a beautiful kettle', { where: 'templates/x.md', accept: ['vague'] });
+  assert.deepEqual(
+    findings.map((finding) => [finding.code, finding.level]),
+    [['vague', 'accepted']],
+  );
+  const lines = warningLines([...findings, ...lintPrompt('no clouds', { where: 'templates/x.md' })]);
+  assert.match(lines[0], /^accepted {2}templates\/x\.md:1: "beautiful" is an adjective/);
+  assert.match(lines[1], /^warn {2}templates\/x\.md:1: "no clouds"/);
+});
+
+test('parseLintMeta reads accepted codes and a widened long band', () => {
+  assert.deepEqual(parseLintMeta(undefined), { accept: [], long: 80 });
+  assert.deepEqual(parseLintMeta('length, text-shaped'), { accept: ['length', 'text-shaped'], long: 80 });
+  assert.deepEqual(parseLintMeta('length=140, text-shaped'), { accept: ['text-shaped'], long: 140 });
+});
+
+test('parseLintMeta refuses an unknown code, a bad value and a band that does not widen', () => {
+  assert.throws(
+    () => parseLintMeta('lenght', { where: 'templates/x.md' }),
+    (error) =>
+      error instanceof PlanError &&
+      /templates\/x\.md: lint "lenght" is not a finding code - one of negative, quality-tag/.test(error.message),
+  );
+  assert.throws(
+    () => parseLintMeta('length=wide'),
+    (error) => error instanceof PlanError && /lint length="wide" is not a whole number of words/.test(error.message),
+  );
+  assert.throws(
+    () => parseLintMeta('length=80'),
+    (error) => error instanceof PlanError && /does not widen the 80-word long band/.test(error.message),
+  );
+  assert.throws(
+    () => parseLintMeta('length,,'),
+    (error) => error instanceof PlanError && /lint has an empty entry/.test(error.message),
+  );
 });
 
 test('text to render is left alone when it arrives early, and named when it arrives late', () => {

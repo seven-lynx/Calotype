@@ -87,7 +87,9 @@ step  seed              file
 0001  1584392716044863  0001__a-matte-black-coffee-tumbler__s1584392716044863.png
 ```
 
-then `images`, `minutes` and `disk`. `minutes` reads `expect.secPerImage` when the profile sets it;
+then `images`, `minutes` and `disk`. A template's `lint:` frontmatter widens the long band
+(`length=140`) or accepts a finding code, and an accepted finding prints as `accepted  file:line: ...`
+instead of `warn` (`prompts.md`). `minutes` reads `expect.secPerImage` when the profile sets it;
 when the profile is silent it folds the project's own runs and takes the median `ms` of their done
 steps for the same profile and graph, printing `measured over K done steps in R runs` so the corpus
 is on the line. A project with no matching history still reads `unknown - the profile does not say
@@ -233,7 +235,8 @@ kill can leave a step the fold calls underway - never an image the log never men
 Two files land before the first image: `run.json` (the four inputs with their hashes, the profile's
 license and render hash, the engine's version, the weight files) and `events.jsonl`. `run.json` is
 rewritten after the loop with the counts the fold reports, and with `endedAt` only for a run the log
-says ended. The output is the warnings, then one `step` line per image as it lands - the step, `done`
+says ended. The output is the warnings - the same `warn` and `accepted` lint lines `plan` prints
+(`prompts.md`) - then one `step` line per image as it lands - the step, `done`
 or `fail`, and the `ms` the event recorded for it - then a `stop` line if there was one, then the
 report `calotype status` prints.
 

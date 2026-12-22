@@ -34,7 +34,7 @@ import {
   varsDir,
 } from './paths.js';
 import { loadProfile, licenseOf } from './profiles.js';
-import { lintPrompt, quotedRuns, warningLines } from './prompt.js';
+import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
 import { fillTemplate, parseTemplate } from './template.js';
@@ -335,10 +335,13 @@ export function plan(options = {}) {
   // What the sentence says, read before it is priced. Warnings and not refusals: the rules are
   // BFL's guidance about pictures, and `plan` is a price rather than a review (docs/prompts.md).
   const words = wordRangeOf(parsed, chosen, gridFile.where);
+  const lintAck = parseLintMeta(parsed.meta.lint, { where: source.where });
   const warnings = lintPrompt(parsed.body, {
     where: source.where,
     bodyLine: parsed.bodyLine,
     words,
+    accept: lintAck.accept,
+    long: lintAck.long,
   });
 
   const steps = [];

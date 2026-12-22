@@ -107,6 +107,13 @@ is not warned about. The word range is measured on the filled prompts rather tha
 placeholder counts as whatever its row says and a grid whose rows differ in length still reports one
 range for the whole template.
 
+A template can acknowledge a finding in its frontmatter with a `lint:` line, so the decision lives in
+the file that needs it instead of being scrolled past on every plan. `lint: length=140` widens the
+long band to 140 words; a bare code such as `lint: length` or `lint: text-shaped` accepts that
+finding code, and an accepted finding still prints once as `accepted  file:line: ...` so the record
+shows it was a choice. The value is comma-separated, as in `lint: length=140, text-shaped`, and an
+unknown code or a length that does not widen the 80-word band is a plan error at exit 3.
+
 What the lint cannot do is tell you whether the picture is good. It reads words, and a plan is a
 price rather than a review. Render the grid; the log and the images are the review.
 
