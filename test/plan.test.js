@@ -91,6 +91,34 @@ test('plan prices what init writes, at the seed and the file a run would use', a
   ]);
 });
 
+test('plan prints one text line per quoted run, with hyphen spacing when it has it', async (t) => {
+  const spaced =
+    '---\nprofile: klein-4b-fp8\n---\n' +
+    'a sign reading "N-I-G-H-T-S-H-A-D-E" and "OPEN", soft window light and shallow focus\n';
+  const root = project(t, { 'templates/smoke.md': spaced, 'vars/example.csv': TWO_ROWS });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  assert.deepEqual(out.slice(0, 4), [
+    'text  "N-I-G-H-T-S-H-A-D-E" - 19 characters, hyphen-spaced, at word 4',
+    'text  "OPEN" - 4 characters, at word 6',
+    '',
+    'plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows',
+  ]);
+
+  const plain =
+    '---\nprofile: klein-4b-fp8\n---\na sign reading "Nightshade", soft window light and shallow focus\n';
+  write(root, { 'templates/smoke.md': plain });
+  const second = capture();
+  assert.equal(await main(['plan'], second.streams, root), 0);
+  assert.match(
+    second.out[0],
+    /^warn  templates\/smoke\.md:4: quoted text "Nightshade" is 10 characters/,
+  );
+  assert.equal(second.out[1], 'text  "Nightshade" - 10 characters, at word 4');
+  assert.equal(second.out[2], '');
+  assert.equal(second.out[3].startsWith('plan    templates/smoke.md'), true);
+});
+
 test('a template with nothing to warn about opens on its header', async (t) => {
   const clean =
     '---\nprofile: klein-4b-fp8\n---\n' +
