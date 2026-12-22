@@ -30,6 +30,9 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--template is given 2 times and --vars 3 times - repeated pairs need the same count on both sides, or a single value broadcast across the other side` | repeated `--template`/`--vars` flags pair by position, and two lists longer than one have to match | repeat the pair, or give one value on the shorter side so it broadcasts |
 | `templates/lockup.md names profile other and templates/emblem.md names klein-4b-fp8 - one edition has one profile` | an edition renders one profile, and every template pair has to name it | point the pairs at one profile, or price a separate edition |
 | `asks for {{surface}}, and vars/example.csv names: product` | every placeholder is a column of the grid | add the column, or fix the spelling in the template |
+| `vars/example.csv and vars/looks.csv both name column "surface"` | a placeholder takes one value, and both grids declare that column name | rename the column in one grid |
+| `templates/smoke.md: cross "missing" - no vars "missing"` | the template's `cross:` key names a grid under `vars/` that does not exist | write the grid, name one of the grids the sentence lists, or remove the `cross:` line |
+| `templates/smoke.md: cross "looks" picks the same grid as --vars` | a cross grid multiplies two different tables, and the primary flag named the same file | name another primary grid with `--vars`, or point `cross:` at the second table |
 | `count is "0", and a count says how many images each row renders` | `count:` is a whole number from 1 up; zero would be an edition that exits 0 having rendered nothing | write `count: 1`, or remove the line |
 | `lint "lenght" is not a finding code` | a template's `lint:` frontmatter accepts finding codes or `length=<N>` to widen the long band, and any other entry is a typo | use one of the lint codes, or `length=140` to widen the long band above 80 |
 | `--limit is "0"` | a limit renders a prefix: a whole number from 1 up, or no flag at all | drop the flag, or use `--limit 1` |
@@ -42,7 +45,8 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `--select "a mug" names 2 rows in vars/twice.csv (lines 2, 3)` | two rows share the first column's value, so the name does not pick one row | rename one of the rows, or select another |
 | `--select a cream knit sweater with --from a stoneware mug leaves 0 rows of vars/example.csv` | `--from` starts at its row from the top of the full grid, and the selection has no row at or after it | widen the selection, or move `--from` earlier |
 | `runs/<stamp>/run.json is missing` | a run writes its manifest before its first image, so a directory without one is not a run | name a real run, or delete the directory |
-| `changed since runs/<stamp>/run.json was written` | a template pair's template or grid, the profile's render keys or the graph moved, and a resume finishes the edition the log began | revert the edit, or start a new run |
+| `changed since runs/<stamp>/run.json was written` | a template pair's template or grid, or its cross grid, the profile's render keys or the graph moved, and a resume finishes the edition the log began | revert the edit, or start a new run |
+| `vars/looks.csv changed since runs/<stamp>/run.json was written` | the cross grid a template's `cross:` names is part of the edition, so a resume refuses an edit to it the way it refuses an edited template or primary grid | revert the edit, or start a new run |
 | `calls 2 of 3 steps done and 0 skipped - there is nothing to resume` | the edition is finished, and a verb that renders nothing is the empty pass this project does not print | nothing to do |
 | `no runs in runs/` | no run has been written, so there is no log to report on | `calotype run`, then `calotype status` |
 | `no run "2026-12-02" (have: none in runs/)` | a stamp is the whole directory name, in UTC | copy one from the list the refusal prints |

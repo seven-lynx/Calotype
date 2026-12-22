@@ -106,7 +106,7 @@ flags
 a project holds
   calotype.json       engine url, ComfyUI home, ollama url, default profile
   profiles/NAME.json  model files, size, steps, license, expected VRAM
-  templates/*.md      a prompt family, with frontmatter
+  templates/*.md      a prompt family, with frontmatter; cross: NAME multiplies a second vars grid
   vars/*.csv          the grid a template is expanded over
   prompts/*.md        what expand wrote - one heading per grid row, and the sentence under it
   runs/<stamp>/       run.json, events.jsonl, images/ - never committed

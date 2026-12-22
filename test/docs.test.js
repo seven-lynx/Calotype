@@ -129,6 +129,9 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'names no graph - add "graph": "flux2"'],
   ['## exit 3 - the plan is wrong', 'graphs/flux2.json is not JSON'],
   ['## exit 3 - the plan is wrong', 'asks for {{surface}}'],
+  ['## exit 3 - the plan is wrong', 'both name column'],
+  ['## exit 3 - the plan is wrong', 'cross "missing" - no vars "missing"'],
+  ['## exit 3 - the plan is wrong', 'picks the same grid as --vars'],
   ['## exit 3 - the plan is wrong', 'there is nothing to resume'],
   ['## exit 3 - the plan is wrong', 'no runs in runs/'],
   ['## exit 3 - the plan is wrong', '--out takes a file, not a directory'],
@@ -295,6 +298,45 @@ test('the repeated template and vars pair form is named in help, cli.md and trou
   assert.match(trouble, /--template is given 2 times and --vars 3 times/, 'docs/troubleshooting.md does not answer unequal repeated pairs');
   assert.match(trouble, /one edition has one profile/, 'docs/troubleshooting.md does not answer disagreeing profiles');
   assert.match(trouble, /a template pair's template or grid/, 'docs/troubleshooting.md does not name a changed pair on resume');
+});
+
+test('the cross-grid form is named in help, cli.md, guide.md, prompts.md and troubleshooting', async () => {
+  const { streams, out } = capture();
+  assert.equal(await main(['help'], streams), 0);
+  assert.match(out.join('\n'), /cross: NAME multiplies a second vars grid/, 'calotype help does not name the cross key');
+
+  const planBody = section(page('cli.md'), '## calotype plan');
+  assert.match(planBody, /`cross: NAME`/, 'docs/cli.md plan does not name the cross key');
+  assert.match(planBody, /primary-then-cross order/, 'docs/cli.md plan does not say the product order');
+  assert.match(planBody, /<primary> x <cross>/, 'docs/cli.md plan does not name combined rows');
+  assert.match(planBody, /both grids declare/, 'docs/cli.md plan does not name the shared-column refusal');
+
+  const expandBody = section(page('cli.md'), '## calotype expand');
+  assert.match(expandBody, /`cross: NAME`/, 'docs/cli.md expand does not name the cross key');
+  assert.match(
+    expandBody,
+    /prompts\/<template>--<vars>--<cross>\.md/,
+    'docs/cli.md expand does not name the cross page path',
+  );
+
+  const runBody = section(page('cli.md'), '## calotype run');
+  assert.match(runBody, /`vars\.cross: \{file, sha256\}`/, 'docs/cli.md run does not name the manifest cross record');
+  const resumeBody = section(page('cli.md'), '## calotype resume');
+  assert.match(resumeBody, /changed cross grid/, 'docs/cli.md resume does not name the cross-grid refusal');
+
+  const guide = page('guide.md');
+  assert.match(guide, /cross: looks/, 'docs/guide.md does not show the cross key');
+  assert.match(
+    guide,
+    /templates\/edition\.md x vars\/subjects\.csv x vars\/looks\.csv/,
+    'docs/guide.md does not show the three-file plan transcript',
+  );
+  assert.match(page('prompts.md'), /`cross: NAME`/, 'docs/prompts.md does not list the cross frontmatter key');
+
+  const trouble = page('troubleshooting.md');
+  assert.match(trouble, /both name column/, 'docs/troubleshooting.md does not answer a shared column');
+  assert.match(trouble, /cross "missing" - no vars "missing"/, 'docs/troubleshooting.md does not answer an unknown cross grid');
+  assert.match(trouble, /cross grid/, 'docs/troubleshooting.md does not answer a changed cross grid on resume');
 });
 
 test('the calotype plan section says where a silent profile measures its minutes', () => {
