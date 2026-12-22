@@ -65,14 +65,17 @@ export const VERB_FLAGS = {
   // types the second command, and it lifts the FAIL line the same way - a check that refuses
   // without naming the flag that proceeds is the dead end (issue #6).
   doctor: { booleans: ['live', 'accept-license'], values: ['profile'] },
-  // `plan` declares one boolean and two values, so `plan --nope` is refused rather than read and
+  // `plan` declares one boolean and four values, so `plan --nope` is refused rather than read and
   // forgotten: a verb that ignores a flag is a verb that reported on a project nobody asked about.
-  plan: { booleans: ['accept-license'], values: ['template', 'vars'] },
-  // `expand` asks the sidecar for one longer sentence per grid row, so it reads the two names `plan`
-  // reads - the same edition, chosen the same way - and `--out`, which is where the page lands when
-  // `prompts/<template>--<vars>.md` is not the place the person wants it. No `--limit` and no
-  // `--count`: a count is how many images a row renders, and this verb writes one sentence per row.
-  expand: { booleans: [], values: ['template', 'vars', 'out'] },
+  // `--select` and `--from` narrow the grid through `selectRows` before the edition is priced, so
+  // the count `plan` prints is the count `run` renders.
+  plan: { booleans: ['accept-license'], values: ['template', 'vars', 'select', 'from'] },
+  // `expand` asks the sidecar for one longer sentence per grid row, so it reads the names `plan`
+  // reads - the same edition, chosen the same way, including `--select` and `--from` through the
+  // same reader - and `--out`, which is where the page lands when `prompts/<template>--<vars>.md`
+  // is not the place the person wants it. No `--limit` and no `--count`: a count is how many images
+  // a row renders, and this verb writes one sentence per row.
+  expand: { booleans: [], values: ['template', 'vars', 'out', 'select', 'from'] },
   // `critic` asks the sidecar's vision model to read back the images a run's log calls done, so the flags
   // it reads are which run - the same stamp `verify` takes and for the same reason - and `--logo`, which
   // swaps the review instruction for the checklist `src/logo.js` carries: the same pictures, the questions
@@ -95,12 +98,18 @@ export const VERB_FLAGS = {
   // one run's files.
   verify: { booleans: ['logo'], values: ['run'] },
   // `run` renders the edition `plan` priced: `--template` and `--vars` choose it the same way, and
-  // `--limit` renders a prefix, which is how a first edition is tried before the whole grid is spent.
-  // `--max-minutes` stops at the first image boundary past a budget, so a run longer than the evening
-  // costs the images it rendered and not the night. `--skip` takes ordinals - a comma list, because
-  // `parseArgs` keeps the last writing of a repeated flag - and records them as a decision the fold
-  // reads back; `resume` declares none, because a skip is a decision and not a second run's choice.
-  run: { booleans: ['dry-run', 'accept-license'], values: ['template', 'vars', 'limit', 'max-minutes', 'skip'] },
+  // `--select` and `--from` narrow the grid through the same reader, so the count `plan` prints is
+  // the count this verb renders. `--limit` renders a prefix of that edition, which is how a first
+  // edition is tried before the whole grid is spent. `--max-minutes` stops at the first image
+  // boundary past a budget, so a run longer than the evening costs the images it rendered and not
+  // the night. `--skip` takes ordinals - a comma list, because `parseArgs` keeps the last writing of
+  // a repeated flag - and records them as a decision the fold reads back; `resume` declares none,
+  // because a skip is a decision and not a second run's choice. The selector is recorded in
+  // `run.json` so a `resume` finishes the selected edition the log began.
+  run: {
+    booleans: ['dry-run', 'accept-license'],
+    values: ['template', 'vars', 'select', 'from', 'limit', 'max-minutes', 'skip'],
+  },
   // `resume` finishes the edition a run's own manifest names, so the flags it reads are which run,
   // and the same acceptance the run was started on for the log that has no ack in it (a licence
   // edited between the two verbs). `--template`, `--vars` and `--limit` do not appear here, because

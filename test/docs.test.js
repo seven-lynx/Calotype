@@ -128,6 +128,9 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'no runs in runs/'],
   ['## exit 3 - the plan is wrong', '--out takes a file, not a directory'],
   ['## exit 3 - the plan is wrong', 'names no ollama.textModel'],
+  ['## exit 3 - the plan is wrong', 'names no row in vars/example.csv'],
+  ['## exit 3 - the plan is wrong', 'names 2 rows in vars/twice.csv'],
+  ['## exit 3 - the plan is wrong', 'leaves 0 rows of vars/example.csv'],
   ['## exit 3 - the plan is wrong', '--run takes a stamp, not a path'],
   ['## exit 3 - the plan is wrong', 'export needs --out DIR'],
   ['## exit 3 - the plan is wrong', 'is never merged into half of one'],
@@ -258,6 +261,16 @@ test('the calotype eject section describes the settle window and --wait', () => 
   assert.match(body, /settle window/, 'docs/cli.md eject does not name the settle window');
   assert.match(body, /250 ms/, 'docs/cli.md eject does not name the poll interval');
   assert.match(body, /--wait MS/, 'docs/cli.md eject does not name --wait MS');
+});
+
+test('docs/cli.md spells out how --from and --select interact on each grid verb', () => {
+  const planBody = section(page('cli.md'), '## calotype plan');
+  assert.match(planBody, /from the top of the full grid, not from the selection beside it/);
+  for (const verb of ['expand', 'run']) {
+    const body = section(page('cli.md'), `## calotype ${verb}`);
+    assert.match(body, /--select/, `the calotype ${verb} section does not name --select`);
+    assert.match(body, /top of the full grid/, `the calotype ${verb} section does not say where --from counts from`);
+  }
 });
 
 test('the calotype run section names the spreadsheet its log folds into', () => {

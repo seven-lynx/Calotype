@@ -20,7 +20,7 @@ import { OllamaError, createOllama } from './ollama.js';
 import { promptPath, templatesDir, varsDir } from './paths.js';
 import { choose } from './plan.js';
 import { fillTemplate, parseTemplate } from './template.js';
-import { parseVars } from './vars.js';
+import { parseVars, selectRows } from './vars.js';
 
 /** The label column of the report: one space past `expand`, which is the widest label it prints. */
 const LABEL_WIDTH = 8;
@@ -129,6 +129,8 @@ export async function expand(options = {}) {
     fetch = globalThis.fetch,
     template = '',
     vars = '',
+    select = '',
+    from = '',
     out = '',
   } = options;
   const settings = config ?? readConfig(root);
@@ -142,11 +144,12 @@ export async function expand(options = {}) {
   const parsed = parseTemplate(readFileSync(source.file, 'utf8'), { file: source.where });
   const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
   const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
+  const selected = selectRows(grid, { select, from }, { where: gridFile.where });
 
   const target = targetOf({ root, template: source, vars: gridFile, out });
 
   const rows = [];
-  for (const row of grid.rows) {
+  for (const row of selected) {
     const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
     const answer = await ollama.chat({
       model,

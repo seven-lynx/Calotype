@@ -43,15 +43,21 @@ usage
         [--accept-license]          the licence line answers terms already read
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
         [--vars NAME]                 (default: the only template and grid in the project)
+        [--select NAME[,NAME]]        price only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--accept-license]          price a profile whose licence needs accepting
   calotype expand [--template NAME]   each row's sentence, lengthened by the text model
         [--vars NAME]                 (the same two names plan reads)
+        [--select NAME[,NAME]]        lengthen only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
   calotype critic [--run STAMP]       the images the log calls done, read back by the vision model
                                       (default: the newest run in runs/)
         [--logo]                      ask each image the logo checklist instead
   calotype run [--template NAME]      the edition, one image at a time, as the log records it
         [--vars NAME]                 (the same template and grid plan prices)
+        [--select NAME[,NAME]]        render only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--limit N]                   a prefix of the edition - one row before the whole grid
         [--max-minutes N]             stop between images when the clock runs out: exit 4, resumable
         [--skip N[,N]]                record those ordinals: neither rendered nor left for resume
@@ -166,6 +172,8 @@ export async function main(
         config,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         acceptLicense: opts['accept-license'] === true,
       });
       printLines(streams.out, result.lines);
@@ -183,6 +191,8 @@ export async function main(
         fetch: deps.fetch ?? globalThis.fetch,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         out: typeof opts.out === 'string' ? opts.out : '',
       });
       printLines(streams.out, result.lines);
@@ -227,6 +237,8 @@ export async function main(
         say: deps.say ?? streams.out,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         limit: typeof opts.limit === 'string' ? opts.limit : '',
         maxMinutes: typeof opts['max-minutes'] === 'string' ? opts['max-minutes'] : '',
         // The steps the operator has decided against. `run` appends a `step.skip` for each before

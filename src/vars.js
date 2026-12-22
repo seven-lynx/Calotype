@@ -128,3 +128,58 @@ export function parseVars(text, { file = 'vars' } = {}) {
 
   return { columns, rows };
 }
+
+/**
+ * The rows a selector names: `--select NAME[,NAME]` and `--from NAME`, both speaking the first
+ * column's row name - the slug the filename carries and the person types. `--from` starts at that
+ * row inclusive and is measured from the top of the full grid; a `--select` beside it is
+ * intersected with that suffix. Rows come back in grid order, because the edition's ordinals and
+ * filenames follow it.
+ */
+export function selectRows(grid, { select = '', from = '' } = {}, { where = 'vars' } = {}) {
+  const rows = grid?.rows ?? [];
+  const names = rows.map((row) => row.name);
+  const find = (raw, flag) => {
+    const name = String(raw ?? '').trim();
+    if (name === '') {
+      throw new PlanError(
+        `--${flag} is empty, and a selector names a row of ${where} - one of: ${names.join(', ')}`,
+      );
+    }
+    const hits = rows.filter((row) => row.name === name);
+    if (hits.length === 0) {
+      throw new PlanError(
+        `--${flag} ${JSON.stringify(name)} names no row in ${where} - the rows are: ${names.join(', ')}`,
+      );
+    }
+    if (hits.length > 1) {
+      const lines = hits.map((row) => row.line).join(', ');
+      throw new PlanError(
+        `--${flag} ${JSON.stringify(name)} names ${hits.length} rows in ${where} (lines ${lines}) - ` +
+          'a selection has to name one row, so rename one of them',
+      );
+    }
+    return hits[0];
+  };
+
+  const selectText = String(select ?? '').trim();
+  const fromText = String(from ?? '').trim();
+  let chosen = rows;
+  if (fromText !== '') {
+    chosen = rows.slice(rows.indexOf(find(fromText, 'from')));
+  }
+  if (selectText !== '') {
+    const picked = new Set();
+    for (const part of selectText.split(',')) picked.add(find(part, 'select'));
+    chosen = chosen.filter((row) => picked.has(row));
+  }
+  if (chosen.length === 0) {
+    const flags = [];
+    if (selectText !== '') flags.push(`--select ${selectText}`);
+    if (fromText !== '') flags.push(`--from ${fromText}`);
+    throw new PlanError(
+      `${flags.join(' with ')} leaves 0 rows of ${where} - a selection that names nothing would be an edition of no images`,
+    );
+  }
+  return chosen;
+}

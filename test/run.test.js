@@ -306,6 +306,91 @@ test('--limit 0 and --limit two are refused before a run directory exists', asyn
   assert.equal(existsSync(runsDir(root)), false);
 });
 
+test('--select renders only the named row, at the seed the whole edition would give it', async (t) => {
+  const root = await project(t);
+  const { code, engine } = await render(root, ['run', '--select', 'a cream knit sweater']);
+  assert.equal(code, 0);
+  assert.equal(engine.calls.submits.length, 1);
+
+  const stamp = onlyStamp(root);
+  assert.deepEqual(shots(root, stamp).images, [`0001__a-cream-knit-sweater__s${SECOND_SEED}.png`]);
+  const sidecar = JSON.parse(
+    readFileSync(path.join(imagesDir(root, stamp), `0001__a-cream-knit-sweater__s${SECOND_SEED}.json`), 'utf8'),
+  );
+  assert.equal(sidecar.seed, SECOND_SEED);
+  assert.match(sidecar.prompt, /cream knit sweater/);
+  const { manifest } = manifestAndState(root, stamp);
+  assert.deepEqual(manifest.counts, { planned: 1, done: 1, failed: 0, skipped: 0 });
+  assert.equal(manifest.vars.select, 'a cream knit sweater');
+  assert.equal(manifest.vars.from, '');
+});
+
+test('--from renders the tail of the grid, and --select intersects it from the top', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'vars/example.csv':
+      'product,surface\na matte black coffee tumbler,a weathered oak desk\na cream knit sweater,raw linen\na stoneware mug,a slate counter\n',
+  });
+  const tail = await render(root, ['run', '--from', 'a cream knit sweater']);
+  assert.equal(tail.code, 0);
+  assert.equal(tail.engine.calls.submits.length, 2);
+
+  const stamp = onlyStamp(root);
+  const landed = shots(root, stamp).images;
+  assert.equal(landed.length, 2);
+  assert.match(landed[0], /^0001__a-cream-knit-sweater__s/);
+  assert.match(landed[1], /^0002__a-stoneware-mug__s/);
+  assert.equal(manifestAndState(root, stamp).manifest.vars.from, 'a cream knit sweater');
+});
+
+test('a selected run records its selector, and resume finishes the same selection', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'vars/example.csv':
+      'product,surface\na matte black coffee tumbler,a weathered oak desk\na cream knit sweater,raw linen\na stoneware mug,a slate counter\n',
+  });
+  const first = await render(root, [
+    'run',
+    '--select',
+    'a matte black coffee tumbler,a stoneware mug',
+    '--limit',
+    '1',
+  ]);
+  assert.equal(first.code, 0);
+  const stamp = onlyStamp(root);
+  assert.equal(shots(root, stamp).images.length, 1);
+  const before = manifestAndState(root, stamp);
+  assert.equal(before.manifest.vars.select, 'a matte black coffee tumbler,a stoneware mug');
+  assert.deepEqual(before.manifest.counts, { planned: 2, done: 1, failed: 0, skipped: 0 });
+  assert.equal(before.state.counts.pending, 1);
+
+  const resumed = await render(root, ['resume']);
+  assert.equal(resumed.code, 0);
+  assert.equal(resumed.engine.calls.submits.length, 1);
+  const landed = shots(root, stamp).images;
+  assert.deepEqual(landed.map((name) => name.slice(0, 4)), ['0001', '0002']);
+  assert.match(landed[1], /^0002__a-stoneware-mug__s/);
+  assert.match(resumed.out.join('\n'), /2 planned, 2 done/);
+});
+
+test('--select and --from refuse an unknown row and an empty intersection before a run directory exists', async (t) => {
+  const root = await project(t);
+  const unknown = await render(root, ['run', '--select', 'nope']);
+  assert.equal(unknown.code, 3);
+  assert.match(unknown.err.join('\n'), /--select "nope" names no row/);
+  const empty = await render(root, [
+    'run',
+    '--from',
+    'a cream knit sweater',
+    '--select',
+    'a matte black coffee tumbler',
+  ]);
+  assert.equal(empty.code, 3);
+  assert.match(empty.err.join('\n'), /leaves 0 rows/);
+  assert.equal(existsSync(runsDir(root)), false);
+  assert.equal(unknown.engine.calls.stats, 0);
+});
+
 test('--skip records a decision instead of rendering the step, and the log says so first', async (t) => {
   const root = await project(t);
   const { code, out } = await render(root, ['run', '--skip', '2']);

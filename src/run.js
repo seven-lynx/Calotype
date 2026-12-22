@@ -434,6 +434,8 @@ export async function run(options = {}) {
     clock = realClock(),
     template = '',
     vars = '',
+    select = '',
+    from = '',
     limit = '',
     maxMinutes = '',
     skip = '',
@@ -452,7 +454,7 @@ export async function run(options = {}) {
   }
 
   const settings = config ?? readConfig(root);
-  const edition = plan({ root, config: settings, template, vars, acceptLicense });
+  const edition = plan({ root, config: settings, template, vars, select, from, acceptLicense });
   const profile = edition.profile;
   const loaded = graphFor(root, profile);
   const graphWhere = `${GRAPHS_DIR}/${loaded.family}.json`;
@@ -507,7 +509,7 @@ export async function run(options = {}) {
   // the tree still holds no `runs/` entry for it. No journal opens, no manifest is written, and the
   // engine has seen the one `/system_stats` a real run asks before its first image.
   if (dryRun) {
-    lines.push(...preflightLines({ stamp, graphWhere, hash: hashes.graph, weights, profile, stats, renderable, total, prefix, skipped }));
+    lines.push(...preflightLines({ stamp, graphWhere, hash: hashes.graph, weights, profile, stats, renderable, total, prefix, skipped, select, from }));
     if (say !== null && lines.length > 0) {
       for (const line of lines.splice(0)) say(line);
     }
@@ -546,7 +548,15 @@ export async function run(options = {}) {
     startedAt: localIso(clock.now()),
     endedAt: null,
     template: { file: edition.template.where, sha256: hashes.template },
-    vars: { file: edition.grid.where, sha256: hashes.vars, steps: total },
+    vars: {
+      file: edition.grid.where,
+      sha256: hashes.vars,
+      steps: total,
+      // The selector is part of the edition a resume re-plans: without it a selected run would
+      // disagree with the full grid's count and resume would refuse the edition it began.
+      select: String(select ?? '').trim(),
+      from: String(from ?? '').trim(),
+    },
     profile: { name: profile.name, hash: profile.hash, license: profile.license },
     graph: { file: graphWhere, sha256: hashes.graph },
     engine: { url: String(engine.baseUrl ?? settings.engine?.url ?? ''), version: String(stats?.version ?? '') },
@@ -681,7 +691,7 @@ export async function run(options = {}) {
  * system RAM" sentence - because two wordings of one finding are two chances to disagree, and this
  * is the check the operator runs between `plan` and a spent evening.
  */
-function preflightLines({ stamp, graphWhere, hash, weights, profile, stats, renderable, total, prefix, skipped }) {
+function preflightLines({ stamp, graphWhere, hash, weights, profile, stats, renderable, total, prefix, skipped, select = '', from = '' }) {
   const lines = [];
   lines.push(`${'stamp'.padEnd(LABEL_WIDTH)}${stamp} - the run this would be, not written`);
   lines.push(`${'graph'.padEnd(LABEL_WIDTH)}${graphWhere} ${short(hash)}`);
@@ -703,6 +713,8 @@ function preflightLines({ stamp, graphWhere, hash, weights, profile, stats, rend
   }
 
   const priced = [];
+  if (String(select ?? '').trim() !== '') priced.push(`--select ${String(select).trim()}`);
+  if (String(from ?? '').trim() !== '') priced.push(`--from ${String(from).trim()}`);
   if (prefix < total) priced.push(`--limit ${prefix}`);
   if (skipped.length > 0) priced.push(`--skip ${skipped.join(',')}`);
   const why = priced.length === 0 ? 'the whole edition' : priced.join(', ');
@@ -870,6 +882,8 @@ export async function resume(options = {}) {
     config: settings,
     template: stemOfFile(manifest.template.file, '.md'),
     vars: stemOfFile(manifest.vars.file, '.csv'),
+    select: typeof manifest.vars.select === 'string' ? manifest.vars.select : '',
+    from: typeof manifest.vars.from === 'string' ? manifest.vars.from : '',
     // The run the flag started does not need the flag again: the acceptance is in the log this verb
     // folds, and `plan` lifts a licence the journal already names. An ack of another licence - a
     // profile whose key moved between the two verbs - is no answer, which is the same rule `plan`

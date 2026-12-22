@@ -142,6 +142,12 @@ the count's contradiction rather than a summary of it.
 `--limit` is how a first edition is tried before a whole grid is spent, and the log is the record of
 those four. The other two are `resume`'s:
 
+A single row is addressed by its name in the grid's first column: `calotype run --select "a stoneware
+mug"` renders that row alone, and `--from "a cream knit sweater"` starts at that row and runs to the
+end. `--from` counts from the top of the full grid, not from the selection beside it, so the two
+flags intersect; `plan` and `expand` take the same pair through the same reader. The selector is
+recorded in `run.json`, so a `resume` finishes the rows the run chose.
+
 ```powershell
 calotype resume
 ```

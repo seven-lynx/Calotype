@@ -86,6 +86,13 @@ test('--dry-run is a boolean of run, and its name is its value', () => {
   );
 });
 
+test('--select and --from are flags of the verbs that read the grid', () => {
+  for (const verb of ['plan', 'run', 'expand']) {
+    assert.ok(VERB_FLAGS[verb].values.includes('select'), `${verb} does not declare --select`);
+    assert.ok(VERB_FLAGS[verb].values.includes('from'), `${verb} does not declare --from`);
+  }
+});
+
 test('--skip is a flag of run, and resume is told whose it is', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));

@@ -199,23 +199,28 @@ Verbs:
   missing, 2 environment (engine down, card too small, less than 5 GiB free), 3 plan (no
   profile, unparseable JSON, missing weight, forbidden license). Reads, never writes or
   repairs (src/doctor.js; docs/cli.md "doctor").
-- `plan [--template NAME] [--vars NAME]` - prices the edition: seeds, file names,
-  images/minutes/disk. No engine, no socket, no clock. `--template`/`--vars` take a stem
-  (with or without extension); with no flag the project must hold exactly one of each; a
-  path is refused. Exit 0 or 3 (src/plan.js; docs/cli.md "plan").
-- `expand [--template NAME] [--vars NAME] [--out FILE]` - one Ollama chat call per row,
-  writes `prompts/<template>--<vars>.md` (default) or `--out`. Model is
-  `ollama.textModel` (default qwen3:8b). Exit 0, 2 (sidecar down/5xx/empty), 3
-  (src/expand.js; docs/cli.md "expand").
+- `plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME]` - prices the
+  edition: seeds, file names, images/minutes/disk. No engine, no socket, no clock.
+  `--template`/`--vars` take a stem (with or without extension); with no flag the project must
+  hold exactly one of each; a path is refused. `--select` prices only the named rows and
+  `--from` starts at its row inclusive; the row is found from the top of the full grid, not
+  from the selection, and the two intersect. Exit 0 or 3 (src/plan.js; docs/cli.md "plan").
+- `expand [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--out FILE]` -
+  one Ollama chat call per selected row, writes `prompts/<template>--<vars>.md` (default) or
+  `--out`. Model is `ollama.textModel` (default qwen3:8b). Exit 0, 2 (sidecar
+  down/5xx/empty), 3 (src/expand.js; docs/cli.md "expand").
 - `critic [--run STAMP]` - one vision call per image the log calls done, writes
   `runs/<stamp>/critic.md`. Model `ollama.visionModel` (default qwen3-vl:8b). Exit 0, 2, 3;
   a run with no done step prints `skip` and exits 0 (src/evidence.js reviewEdition).
-- `run [--template NAME] [--vars NAME] [--limit N] [--max-minutes N] [--skip N[,N]]` -
-  renders the edition one image at a time. `--limit N` a prefix (whole number 1 up);
-  `--max-minutes N` stops at the first image boundary past the budget (whole minutes 1
-  up); `--skip N[,N]` records ordinals as decided-against (comma list). Exit 0 (finished
-  or paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3
-  (plan), 4 (aborted or out of budget) (src/run.js; docs/cli.md "run").
+- `run [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--limit N] [--max-minutes N] [--skip N[,N]]` -
+  renders the edition one image at a time. `--select` renders only the named rows and
+  `--from` starts at its row inclusive from the top of the full grid; the selection is
+  recorded in `run.json` so `resume` finishes the same rows. `--limit N` a prefix of the
+  selected edition (whole number 1 up); `--max-minutes N` stops at the first image boundary
+  past the budget (whole minutes 1 up); `--skip N[,N]` records ordinals as decided-against
+  (comma list). Exit 0 (finished or paused), 1 (a step failed), 2 (engine absent, asked
+  before the dir is created), 3 (plan), 4 (aborted or out of budget) (src/run.js;
+  docs/cli.md "run").
 - `resume [--run STAMP]` - finishes the steps a run's log does not call done, at the
   seeds the manifest recorded, re-reading template/grid/profile/graph and refusing if any
   of the four hashes moved. Exit 0/1/2/3/4 (src/run.js resume; docs/cli.md "resume").

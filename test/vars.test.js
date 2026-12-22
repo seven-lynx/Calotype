@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PlanError } from '../src/errors.js';
-import { parseVars } from '../src/vars.js';
+import { parseVars, selectRows } from '../src/vars.js';
 
 /** What `init` writes to `vars/example.csv`, trailing newline and all. */
 const GRID = `product,surface
@@ -125,5 +125,66 @@ test('a header with nothing under it is refused rather than returned empty', () 
   assert.throws(
     () => parseVars(''),
     (error) => error instanceof PlanError && /^vars:1: the first line has to be the header row/.test(error.message),
+  );
+});
+
+const SELECTOR_GRID = parseVars(
+  'product,surface\na matte black tumbler,an oak desk\na cream knit sweater,raw linen\na stoneware mug,a slate counter\n',
+  { file: 'vars/grid.csv' },
+);
+
+function names(rows) {
+  return rows.map((row) => row.name);
+}
+
+test('--select picks the rows a person names, in grid order', () => {
+  const one = selectRows(SELECTOR_GRID, { select: 'a stoneware mug' }, { where: 'vars/grid.csv' });
+  assert.deepEqual(names(one), ['a stoneware mug']);
+  const two = selectRows(
+    SELECTOR_GRID,
+    { select: 'a stoneware mug, a matte black tumbler' },
+    { where: 'vars/grid.csv' },
+  );
+  assert.deepEqual(names(two), ['a matte black tumbler', 'a stoneware mug']);
+  const whole = selectRows(SELECTOR_GRID, {}, { where: 'vars/grid.csv' });
+  assert.deepEqual(names(whole), names(SELECTOR_GRID.rows));
+});
+
+test('--from starts at its row inclusive, measured from the top of the grid', () => {
+  const tail = selectRows(SELECTOR_GRID, { from: 'a cream knit sweater' }, { where: 'vars/grid.csv' });
+  assert.deepEqual(names(tail), ['a cream knit sweater', 'a stoneware mug']);
+  // The anchor is the row's place in the whole grid, not in the selection written beside it.
+  const both = selectRows(
+    SELECTOR_GRID,
+    { from: 'a cream knit sweater', select: 'a matte black tumbler, a stoneware mug' },
+    { where: 'vars/grid.csv' },
+  );
+  assert.deepEqual(names(both), ['a stoneware mug']);
+});
+
+test('a selector refuses an unknown name, an ambiguous name and an empty result by flag', () => {
+  assert.throws(
+    () => selectRows(SELECTOR_GRID, { select: 'nope' }, { where: 'vars/grid.csv' }),
+    (error) =>
+      error instanceof PlanError &&
+      /--select "nope" names no row in vars\/grid\.csv/.test(error.message) &&
+      /a matte black tumbler/.test(error.message),
+  );
+  assert.throws(
+    () => selectRows(SELECTOR_GRID, { from: 'nope' }, { where: 'vars/grid.csv' }),
+    (error) => error instanceof PlanError && /--from "nope" names no row/.test(error.message),
+  );
+  assert.throws(
+    () => selectRows(SELECTOR_GRID, { select: 'a cream knit sweater', from: 'a stoneware mug' }, { where: 'vars/grid.csv' }),
+    (error) =>
+      error instanceof PlanError &&
+      /--select a cream knit sweater with --from a stoneware mug leaves 0 rows/.test(error.message),
+  );
+  const twice = parseVars('product,surface\na mug,oak\na mug,slate\n', { file: 'vars/twice.csv' });
+  assert.throws(
+    () => selectRows(twice, { select: 'a mug' }, { where: 'vars/twice.csv' }),
+    (error) =>
+      error instanceof PlanError &&
+      /--select "a mug" names 2 rows in vars\/twice\.csv \(lines 2, 3\)/.test(error.message),
   );
 });

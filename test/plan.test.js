@@ -317,11 +317,61 @@ test('two grids are a question too, and --vars answers it', async (t) => {
   assert.match(named.out.join('\n'), /^plan    templates\/smoke\.md x vars\/second\.csv/m);
 });
 
+const THREE_ROWS =
+  'product,surface\na matte black coffee tumbler,a weathered oak desk\na cream knit sweater,raw linen\na stoneware mug,a slate counter\n';
+
+function rowSeeds(out) {
+  return table(out).map((row) => ({ step: row[0], seed: row[1], file: row[2] }));
+}
+
+test('plan prices only the rows --select names, at the same seed as the whole edition', async (t) => {
+  const root = project(t, { 'templates/smoke.md': templateWith(1), 'vars/example.csv': THREE_ROWS });
+  const full = capture();
+  assert.equal(await main(['plan'], full.streams, root), 0);
+  const whole = rowSeeds(full.out);
+  assert.equal(whole.length, 3);
+
+  const picked = capture();
+  assert.equal(await main(['plan', '--select', 'a stoneware mug'], picked.streams, root), 0);
+  const rows = rowSeeds(picked.out);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].step, '0001');
+  assert.equal(rows[0].seed, whole[2].seed);
+  assert.match(rows[0].file, /^0001__a-stoneware-mug__s/);
+  assert.match(picked.out.join('\n'), /^plan .* - 1024x1024, 4 steps, 1 row$/m);
+  assert.match(picked.out.join('\n'), /^images  1$/m);
+});
+
+test('plan --from starts at a row and intersects with --select from the top of the grid', async (t) => {
+  const root = project(t, { 'templates/smoke.md': templateWith(1), 'vars/example.csv': THREE_ROWS });
+  const tail = capture();
+  assert.equal(await main(['plan', '--from', 'a cream knit sweater'], tail.streams, root), 0);
+  assert.equal(rowSeeds(tail.out).length, 2);
+  assert.match(tail.out.join('\n'), /^images  2$/m);
+
+  const both = capture();
+  assert.equal(
+    await main(
+      ['plan', '--from', 'a cream knit sweater', '--select', 'a matte black coffee tumbler,a stoneware mug'],
+      both.streams,
+      root,
+    ),
+    0,
+  );
+  const rows = rowSeeds(both.out);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0].file, /a-stoneware-mug/);
+
+  const unknown = capture();
+  assert.equal(await main(['plan', '--select', 'nope'], unknown.streams, root), 3);
+  assert.match(unknown.err.join('\n'), /--select "nope" names no row/);
+});
+
 test('plan refuses a flag it does not read instead of ignoring it', async (t) => {
   const root = project(t);
   const { streams, err } = capture();
   assert.equal(await main(['plan', '--nope'], streams, root), 3);
-  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --accept-license, --template, --vars\)/);
+  assert.match(err.join('\n'), /--nope is not a flag of plan \(it reads --accept-license, --template, --vars, --select, --from\)/);
 });
 
 test('help lists plan, with the flags it reads', async (t) => {
@@ -330,6 +380,8 @@ test('help lists plan, with the flags it reads', async (t) => {
   const text = out.join('\n');
   assert.match(text, /^  calotype plan \[--template NAME\]     what the edition would be/m);
   assert.match(text, /^ {8}\[--vars NAME\] {17}\(default: the only template and grid in the project\)$/m);
+  assert.match(text, /^ {8}\[--select NAME\[,NAME\]\] {8}price only the rows named, by first-column row name$/m);
+  assert.match(text, /^ {8}\[--from NAME\] {17}start at this row, from the top of the grid$/m);
 });
 
 // #6: the fold knows `license.ack` and `doctor` treats a non-commercial licence as fatal, and no
