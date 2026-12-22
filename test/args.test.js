@@ -47,6 +47,50 @@ test('a written boolean stays text until it is coerced', () => {
   });
 });
 
+test('a repeated --template or --vars keeps every value in order, and a single value stays a string', () => {
+  assert.deepEqual(
+    parseArgs(['plan', '--template', 'emblem', '--vars', 'networks', '--template', 'lockup', '--vars', 'networks'], BOOLEANS),
+    {
+      positional: ['plan'],
+      opts: { template: ['emblem', 'lockup'], vars: ['networks', 'networks'] },
+    },
+  );
+  assert.deepEqual(parseArgs(['plan', '--template', 'emblem', '--vars', 'networks'], BOOLEANS), {
+    positional: ['plan'],
+    opts: { template: 'emblem', vars: 'networks' },
+  });
+  assert.deepEqual(parseArgs(['plan', '--template=a', '--template=b'], BOOLEANS).opts.template, ['a', 'b']);
+});
+
+test('a non-repeatable value flag keeps the last writing, and checkFlags accepts a list only where it repeats', () => {
+  assert.equal(parseArgs(['plan', '--select', 'a', '--select', 'b'], BOOLEANS).opts.select, 'b');
+  assert.doesNotThrow(() => checkFlags({ template: ['a', 'b'], vars: ['x', 'y'] }, 'plan'));
+  assert.throws(() => checkFlags({ select: ['a', 'b'] }, 'plan'), /--select takes a value/);
+});
+
+test('a repeated --template on expand still reads the last value', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const template = '---\nprofile: klein-4b-fp8\n---\n{{product}} on {{surface}}\n';
+  write(root, {
+    'templates/smoke.md': template,
+    'templates/other.md': template.replace('{{product}}', '{{product}} beside {{surface}}'),
+    'vars/grid.csv': 'product,surface\na cup,an oak desk\n',
+  });
+  const fetch = async () =>
+    new Response(JSON.stringify({ message: { role: 'assistant', content: 'a longer sentence' } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  const { streams, out, err } = capture();
+  assert.equal(
+    await main(['expand', '--template', 'nope', '--template', 'smoke', '--vars', 'grid'], streams, root, { fetch }),
+    0,
+    err.join('\n'),
+  );
+  assert.match(out.join('\n'), /templates\/smoke\.md x vars\/grid\.csv/);
+});
+
 test('coerceBoolean reads true, false, 1 and 0, and reads them without care for case', () => {
   const words = [['true', true], ['1', true], ['false', false], ['0', false], [' TRUE ', true], ['FALSE', false]];
   for (const [text, expected] of words) assert.equal(coerceBoolean('live', text), expected, text);

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { BOOLEANS, booleanNames, checkFlags, coerceBooleans, parseArgs } from './args.js';
+import { BOOLEANS, REPEATED, booleanNames, checkFlags, coerceBooleans, parseArgs } from './args.js';
 import { realClock } from './clock.js';
 import { readConfig } from './config.js';
 import { eject } from './control.js';
@@ -139,6 +139,14 @@ export async function main(
   const { positional, opts } = parseArgs(argv, BOOLEANS);
   const clock = deps.clock ?? realClock();
   const verb = positional[0] ?? 'help';
+
+  // Only `plan` and `run` read a repeated `--template`/`--vars` list; every other verb keeps the
+  // last writing it always had, so `expand` with two `--template` flags still expands one.
+  if (verb !== 'plan' && verb !== 'run') {
+    for (const name of REPEATED) {
+      if (Array.isArray(opts[name])) opts[name] = opts[name].at(-1);
+    }
+  }
 
   try {
     coerceBooleans(opts, booleanNames(verb));
