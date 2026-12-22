@@ -463,6 +463,20 @@ test('the calotype init section names seedPolicy and its derived-only refusal', 
   );
 });
 
+// #10: each rendered PNG carries its render facts in a calotype tEXt chunk, and the run section says so.
+test('the calotype run section and the guide name the calotype PNG text chunk', () => {
+  const runBody = section(page('cli.md'), '## calotype run');
+  assert.match(runBody, /`calotype` `tEXt` chunk/, 'docs/cli.md run does not name the calotype tEXt chunk');
+  for (const key of ['version', 'seed', 'profile', 'prompt']) {
+    assert.match(runBody, new RegExp(`\`${key}\``), `docs/cli.md run does not name the ${key} field`);
+  }
+  assert.match(runBody, /after IHDR/, 'docs/cli.md run does not say where the chunk sits');
+  assert.match(runBody, /before the bytes are hashed/, 'docs/cli.md run does not say the chunk precedes the hash');
+  const guide = page('guide.md');
+  assert.match(guide, /`calotype`\s+`tEXt` chunk/, 'docs/guide.md does not name the calotype tEXt chunk');
+  assert.match(guide, /seed, profile and prompt/, 'docs/guide.md does not say which facts the PNG carries');
+});
+
 test('the run and status sections name the manifest budget, the stop line and elapsed minutes', () => {
   const runBody = section(page('cli.md'), '## calotype run');
   assert.match(runBody, /maxMinutes/, 'docs/cli.md run does not name the manifest budget');

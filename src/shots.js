@@ -18,8 +18,12 @@ import { createHash } from 'node:crypto';
 
 import { EngineError } from './engine/comfyui.js';
 import { writeAtomic } from './fsx.js';
+import { PNG_MAGIC, pngText } from './png.js';
 import { isLegal } from './naming.js';
 import { imagePath, sidecarPath } from './paths.js';
+
+/** Re-exported so callers that reach the signature through this module keep their import. */
+export { PNG_MAGIC };
 
 /** The `version` every sidecar carries (D6). Bumped only when a field's meaning changes. */
 export const SIDECAR_VERSION = 1;
@@ -28,11 +32,10 @@ export const SIDECAR_VERSION = 1;
 const FROM_BYTES = ['version', 'bytes', 'sha256'];
 
 /**
- * The first eight bytes of every PNG. A 200 whose body is something else is an auth proxy or a
- * captive portal in front of ComfyUI answering for it, and refusing at the door is better than
- * writing an HTML login page as `0002__a-cup__s42.png` and finding out at open time.
+ * The first eight bytes of every PNG. Defined in `png.js` with the format; compared at the door here
+ * so a 200 whose body is an auth proxy or a captive portal answering for ComfyUI is refused rather
+ * than written as `0002__a-cup__s42.png` and found out at open time.
  */
-export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** The hash a sidecar records and the test recomputes: the identity of one image's bytes. */
 export function sha256(data) {
@@ -167,12 +170,36 @@ export function writeImage({ root, stamp, name, bytes } = {}) {
 }
 
 /**
+ * The three facts a copied picture must carry: the seed, the profile and the prompt the render used.
+ * Non-ASCII is escaped as `\uXXXX` so the JSON stays printable ASCII inside a Latin-1 `tEXt` chunk.
+ */
+function textOf(record) {
+  const payload = { version: 1, seed: record.seed, profile: record.profile, prompt: record.prompt };
+  return JSON.stringify(payload).replace(
+    /[^\x20-\x7e]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+/**
+ * The bytes a shot hashes and writes: the PNG with its `calotype` `tEXt` chunk after IHDR. Bytes that
+ * are not a walkable PNG pass through untouched, because the door checked only the signature and a
+ * malformed frame is already `verify`'s and `matte`'s skip rather than a second refusal here.
+ */
+function embedded(bytes, record) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) return bytes;
+  const written = pngText(bytes, { calotype: textOf(record) });
+  return written.ok === true ? written.bytes : bytes;
+}
+
+/**
  * One image and its record, sidecar first. The state a kill leaves is the sidecar alone, so a reader
  * that finds an image always finds the sentence that explains it; and an image that cannot land
  * leaves a sidecar the next run overwrites, not a file with no provenance.
  */
 export function writeShot({ root, stamp, name, bytes, record } = {}) {
-  const data = asImage(bytes);
+  const raw = asImage(bytes);
+  const data = embedded(raw, record);
   const digest = sha256(data);
   const sidecar = writeSidecar({ root, stamp, name, record: sidecarOf(record, { bytes: data.length, sha256: digest }) });
   const image = writeImage({ root, stamp, name, bytes: data });

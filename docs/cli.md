@@ -349,6 +349,11 @@ report `calotype status` prints.
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
   `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
+- Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR: compact JSON with
+  `version` (1), `seed`, `profile` and `prompt`, and non-ASCII escaped as `\uXXXX` so the text stays
+  printable ASCII inside a Latin-1 chunk. The chunk is inserted before the bytes are hashed, so the
+  sidecar's `bytes` and `sha256`, the `step.done` digest and `verify` all describe the PNG on disk;
+  a copied picture therefore carries its seed, profile and prompt with it.
 
 ## calotype resume
 
