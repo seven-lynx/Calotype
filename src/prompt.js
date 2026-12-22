@@ -42,6 +42,15 @@ const LONG = 80;
 /** Past this word, the text to render arrives after the model has decided what the picture is. */
 const LATE_TEXT = 12;
 
+/**
+ * Longer than this, a single quoted word is where a small checkpoint starts dropping letters:
+ * `Nightshade` rendered as `Nightstade`, while the hyphen-spaced form came back correct.
+ */
+const TEXT_LONG = 8;
+
+/** Letters or digits separated by hyphens: the shape that measurement rendered correctly. */
+const HYPHEN_SPACED = /^[\p{L}\p{N}](?:-[\p{L}\p{N}])+$/u;
+
 /** How far into the prompt an index sits, counted in words. */
 function wordsBefore(text, at) {
   return text.slice(0, at).split(/\s+/).filter((word) => word !== '').length;
@@ -57,6 +66,27 @@ function lineAt(text, at, first) {
 /** `15-18 words`, or `14 words` when every prompt in the edition is the same length. */
 function rangeOf({ min, max }) {
   return min === max ? `${min}` : `${min}-${max}`;
+}
+
+/**
+ * Every quoted run in a body, with the facts `plan` prints and the lint reads: the inner text, the
+ * line, the word it starts at, its character count and whether it is hyphen-spaced. One locator for
+ * both verbs means a `text` line and a finding can never disagree about where a quotation sits.
+ */
+export function quotedRuns(body, { bodyLine = 1 } = {}) {
+  const text = String(body ?? '');
+  return [...text.matchAll(QUOTED)].map((match) => {
+    const inner = match[0].slice(1, -1);
+    return {
+      quoted: match[0],
+      text: inner,
+      at: match.index,
+      line: lineAt(text, match.index, bodyLine),
+      word: wordsBefore(text, match.index) + 1,
+      characters: inner.length,
+      hyphenSpaced: HYPHEN_SPACED.test(inner),
+    };
+  });
 }
 
 /**
@@ -77,10 +107,8 @@ export function warningLines(findings) {
  */
 export function lintPrompt(body, { where = 'template', bodyLine = 1, words = null } = {}) {
   const text = String(body ?? '');
-  const quotations = [...text.matchAll(QUOTED)].map((match) => ({
-    from: match.index,
-    to: match.index + match[0].length,
-  }));
+  const runs = quotedRuns(text, { bodyLine });
+  const quotations = runs.map((run) => ({ from: run.at, to: run.at + run.quoted.length }));
   const findings = [];
   const finding = (code, at, message) => {
     findings.push({ level: 'warn', code, where, line: lineAt(text, at, bodyLine), message });
@@ -147,14 +175,28 @@ export function lintPrompt(body, { where = 'template', bodyLine = 1, words = nul
     );
   }
 
-  for (const match of text.matchAll(QUOTED)) {
-    const before = wordsBefore(text, match.index);
+  for (const run of runs) {
+    const before = run.word - 1;
     if (before < LATE_TEXT) continue;
     finding(
       'text-order',
-      match.index,
-      `the text to render starts at word ${before + 1} - FLUX renders it best when the words ` +
+      run.at,
+      `the text to render starts at word ${run.word} - FLUX renders it best when the words ` +
         'come early',
+    );
+  }
+
+  for (const run of runs) {
+    if (run.hyphenSpaced || run.characters <= TEXT_LONG || /\s/.test(run.text)) continue;
+    const suggested = run.text
+      .toUpperCase()
+      .split('')
+      .join('-');
+    finding(
+      'text-shaped',
+      run.at,
+      `quoted text ${run.quoted} is ${run.characters} characters - a small checkpoint can ` +
+        `misspell a word this long; hyphenate it letter by letter (${JSON.stringify(suggested)})`,
     );
   }
 

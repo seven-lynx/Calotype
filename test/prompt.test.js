@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { lintPrompt } from '../src/prompt.js';
+import { lintPrompt, quotedRuns } from '../src/prompt.js';
 
 /** What `init` writes to `templates/smoke.md`, body only, on the line it sits on. */
 const SMOKE = '{{product}} on {{surface}}, soft window light, 35mm film, no text overlays';
@@ -89,6 +89,45 @@ test('text to render is left alone when it arrives early, and named when it arri
 
 test('text meant for the image is not an instruction to the model', () => {
   // The sign says NO PARKING; the prompt is not asking for an empty street.
+  assert.deepEqual(lintPrompt('a roadside sign reading "NO PARKING", empty asphalt'), []);
+});
+
+test('quoted runs carry the text, line, word, character count and hyphen spacing', () => {
+  const [plain] = quotedRuns('a sign reads "Nightshade" here');
+  assert.deepEqual(plain, {
+    quoted: '"Nightshade"',
+    text: 'Nightshade',
+    at: 13,
+    line: 1,
+    word: 4,
+    characters: 10,
+    hyphenSpaced: false,
+  });
+
+  const [spaced] = quotedRuns('a sign reads "N-I-G-H-T-S-H-A-D-E" here');
+  assert.equal(spaced.characters, 19);
+  assert.equal(spaced.hyphenSpaced, true);
+  assert.equal(spaced.word, 4);
+
+  const [curly] = quotedRuns('a sign reads “ATLAS” here');
+  assert.equal(curly.quoted, '“ATLAS”');
+  assert.equal(curly.text, 'ATLAS');
+
+  const [second] = quotedRuns('line one\n"ATLAS" here', { bodyLine: 6 });
+  assert.equal(second.line, 7);
+  assert.equal(second.word, 3);
+});
+
+test('a long single-word quotation is warned to hyphenate, and other shapes are left alone', () => {
+  const [finding, ...rest] = lintPrompt('a kettle reading "Nightshade" in warm light');
+  assert.deepEqual(rest, []);
+  assert.equal(finding.code, 'text-shaped');
+  assert.equal(finding.line, 1);
+  assert.match(finding.message, /^quoted text "Nightshade" is 10 characters/);
+  assert.match(finding.message, /misspell a word this long; hyphenate it letter by letter \("N-I-G-H-T-S-H-A-D-E"\)$/);
+
+  assert.deepEqual(lintPrompt('a kettle reading "N-I-G-H-T-S-H-A-D-E" in warm light'), []);
+  assert.deepEqual(lintPrompt('a kettle reading "OPEN" in warm light'), []);
   assert.deepEqual(lintPrompt('a roadside sign reading "NO PARKING", empty asphalt'), []);
 });
 
