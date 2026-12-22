@@ -138,6 +138,19 @@ test('submit posts the prompt and stores a b64_json response for the render path
   assert.equal(calls.length, 1, 'a known prompt id is reconciled without a second generation');
 });
 
+test('submit accepts JPEG bytes from duck and names the file .jpg', async () => {
+  const JPEG_A = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const { fetch } = responder({
+    '/v1/images/generations': { created: 1, data: [{ b64_json: JPEG_A.toString('base64') }] },
+  });
+  const engine = createDuck({ fetch, baseUrl: 'http://127.0.0.1:4141' });
+  await engine.submit(GRAPH, '', 'prompt-jpg');
+  const entry = await engine.history('prompt-jpg');
+  assert.match(entry.outputs.duck.images[0].filename, /^duck-prompt-jpg\.jpg$/);
+  const image = await engine.fetchImage({ ref: entry.outputs.duck.images[0] });
+  assert.deepEqual(image.bytes, JPEG_A);
+});
+
 test('submit fetches a url response once and returns the PNG bytes', async () => {
   const { fetch, calls } = responder({
     '/v1/images/generations': {
