@@ -210,6 +210,10 @@ export async function main(
         fetch: deps.fetch ?? globalThis.fetch,
         run: typeof opts.run === 'string' ? opts.run : '',
         logo: opts.logo === true,
+        // The screen this verb speaks to while it reads: a long review prints one `read` line as
+        // each answer lands, and the default lives here for `run`'s reason - this is the only place
+        // a real stream is reached, and a caller that hands in no `say` gets the report alone.
+        say: deps.say ?? streams.out,
       });
       printLines(streams.out, result.lines);
       return result.code;

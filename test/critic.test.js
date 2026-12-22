@@ -129,6 +129,28 @@ test('critic writes one page: a section per done image, its prompt quoted, the r
   assert.match(text, /^wrote {3}runs\/.+\/critic\.md$/m);
 });
 
+test('critic says a read line as each answer lands, before the final report', async (t) => {
+  const root = project(t);
+  painted(root);
+  const base = sidecar();
+  const { streams, out } = capture();
+  let beforeSecond = [];
+  const fetch = async (url, init = {}) => {
+    if (base.calls.length === 1) beforeSecond = out.slice();
+    return base.fetch(url, init);
+  };
+  assert.equal(await main(['critic'], streams, root, { fetch }), 0);
+  assert.ok(
+    beforeSecond.includes('read  1/2  a matte black coffee tumbler'),
+    'the first answer landed and its progress line was not spoken before the second call',
+  );
+  assert.ok(!beforeSecond.includes('read  2/2  a cream knit sweater'), 'the second line was spoken before its answer');
+  const text = out.join('\n');
+  assert.match(text, /^read  1\/2  a matte black coffee tumbler$/m);
+  assert.match(text, /^read  2\/2  a cream knit sweater$/m);
+  assert.ok(text.indexOf('read  1/2') < text.indexOf(`critic  runs/${STAMP}/`), 'the progress line came after the report');
+});
+
 test('each image is one call, with the vision model, the recorded prompt and the bytes', async (t) => {
   const root = project(t);
   painted(root);

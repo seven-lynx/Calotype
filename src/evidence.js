@@ -611,6 +611,15 @@ function reviewReport({ stamp, model, reviews }) {
 }
 
 /**
+ * The line `critic` speaks as each answer lands: how far the review has got and which row the answer
+ * is for. It carries the same `read` label the final report uses, with the count where the report
+ * puts the file, so a long pass shows progress without waiting for the page or the report.
+ */
+function readProgress(answered, total, name) {
+  return `${'read'.padEnd(LEVEL_WIDTH)}${answered}/${total}  ${name}`;
+}
+
+/**
  * `{ code, lines, file, images }`, shaped like `runCsv`. Every code is 0: a sidecar that is down, that
  * answered a status or that answered nothing is an `OllamaError` and exits 2, and everything about the run
  * itself - no `runs/`, a `--run` nobody wrote, a done step without its image - is a plan error at exit 3, so
@@ -620,7 +629,7 @@ function reviewReport({ stamp, model, reviews }) {
  * claiming a review happened.
  */
 export async function reviewEdition(options = {}) {
-  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '', logo = false } = options;
+  const { root = process.cwd(), config = null, fetch = globalThis.fetch, run = '', logo = false, say = null } = options;
 
   const stamp = chooseStamp(root, run, 'there is nothing to review yet');
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
@@ -680,6 +689,7 @@ export async function reviewEdition(options = {}) {
     }
     reviews.push({ ...one, review });
     writePage(reviews);
+    if (say !== null) say(readProgress(reviews.length, total, one.name));
   }
 
   return { code: 0, lines: [...pre, ...reviewReport({ stamp, model, reviews })], file: criticPath(root, stamp), images: reviews.length };
