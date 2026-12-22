@@ -69,6 +69,11 @@ settle it; until that lands, treat `negative:` as inert.
 Front-load it. FLUX renders quoted text best when the words to render arrive early rather than at the
 end of a long scene, so text that arrives at word fourteen is text the model may not render at all.
 
+Rendered text is the fragile part: a small checkpoint can spell a quoted wordmark wrong and still
+produce a clean frame, and `calotype verify` hashes bytes without reading letters. `calotype critic`
+asks the vision model to quote every visible word back exactly as it is spelled and to say where its
+letters differ from the words the prompt quoted, so a misspelling is at least written down.
+
 ## Focus
 
 Decide what the picture is for and order around it:

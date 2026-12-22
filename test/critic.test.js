@@ -146,6 +146,25 @@ test('each image is one call, with the vision model, the recorded prompt and the
   assert.equal(fake.calls[1].body.messages.at(-1).content, ROWS[1].prompt);
 });
 
+test('the instruction asks the model to quote visible words back and name where they differ', async (t) => {
+  const root = project(t);
+  painted(root);
+  const fake = sidecar();
+  assert.equal(await main(['critic'], capture().streams, root, { fetch: fake.fetch }), 0);
+
+  const instruction = fake.calls[0].body.messages[0].content;
+  assert.match(
+    instruction,
+    /quote back every word visible in the image exactly as it is spelled/i,
+    'the critic instruction never asks the model to read and quote the letters in the frame',
+  );
+  assert.match(
+    instruction,
+    /say where the letters differ from the words the prompt quoted/i,
+    'the critic instruction never compares the visible letters with the prompt quotation',
+  );
+});
+
 test('a step the log never finished is not reviewed, even though its PNG is in images/', async (t) => {
   const root = project(t);
   painted(root, { doneUpTo: 1 });

@@ -475,13 +475,16 @@ export function verifyEdition(options = {}) {
  * What the vision model is told, which is `docs/prompts.md` handed to a model that looks at a picture
  * instead of writing a sentence. Every clause is a rule that page already argues for: a negation is read
  * as the thing it names, so a fault is described rather than forbidden; a quality tag is a word no pixel
- * can answer, so the answer adds none; and the prompt's own objects are what the image is read against,
- * because the question is whether this picture is the one the sentence asked for.
+ * can answer, so the answer adds none; the prompt's own objects are what the image is read against,
+ * because the question is whether this picture is the one the sentence asked for; and the visible words
+ * are quoted back against the prompt's own quotation, because a renderer cannot spell and `verify`
+ * cannot see a letter.
  */
 const REVIEW_INSTRUCTION =
   'You are shown one image rendered by a text-to-image model, and the prompt it was rendered from. ' +
   'Describe what the image holds, then say whether every object, material and color the prompt names is visible in it. ' +
   'Name anything present that the prompt did not ask for, and anything the prompt asked for that is missing. ' +
+  'Quote back every word visible in the image exactly as it is spelled, and say where the letters differ from the words the prompt quoted. ' +
   'Describe a fault as what is in the picture, and never write "no", "without", "avoid" or "not". ' +
   'Answer in at most four sentences, with no preamble and no heading.';
 

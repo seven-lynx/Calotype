@@ -266,6 +266,17 @@ test('the calotype export section refuses a target inside runs/', () => {
   );
 });
 
+test('the calotype critic section asks the model to quote visible words and compare them with the prompt', () => {
+  const body = section(page('cli.md'), '## calotype critic');
+  assert.match(body, /in six sentences/, 'docs/cli.md critic does not count the instruction sentences');
+  assert.match(body, /quote every visible word back/, 'docs/cli.md critic does not name the visible-word clause');
+  assert.match(
+    body,
+    /letters differ from the words the prompt quoted/,
+    'docs/cli.md critic does not say the model compares letters with the quotation',
+  );
+});
+
 test('the calotype eject section describes the settle window and --wait', () => {
   const body = section(page('cli.md'), '## calotype eject');
   assert.match(body, /settle window/, 'docs/cli.md eject does not name the settle window');
