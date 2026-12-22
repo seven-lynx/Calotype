@@ -76,6 +76,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Changed
 
+- fold a stopped run's `run.pause` and `run.abort` into `state.run.stop` - type, reason, after, budget minutes, timestamp and elapsed milliseconds from the active segment - and clear the elapsed base on `run.resume`, because the fold threw the stop's fields away (#8): `src/state.js` keeps the stop through the resume and `test/state.test.js` pins a budget pause, a signal pause, an abort across a resume and a stop with no timestamps (3 new tests - 15 pass in that file).
 - link the v0.1.0 release notes from the README docs table and name the first tag in the status paragraph, so a reader meets the release without opening the changelog first.
 - date the `[0.1.0]` changelog section at 2026-12-19 and cut `v0.1.0` as the first release, because the version `package.json` and `calotype --version` have carried since 2026-12-03 had no tag and no notes page to read.
 
