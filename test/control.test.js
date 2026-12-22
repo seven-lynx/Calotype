@@ -601,6 +601,20 @@ test('a budget stop writes no endedAt, and its counts are the fold of the log', 
   assert.deepEqual(written.counts, { planned: 5, done: 2, failed: 0, skipped: 0 });
 });
 
+test('a run records its --max-minutes budget on the manifest, or null without one', async (t) => {
+  const budgeted = await project(t);
+  await render(budgeted, ['run', '--vars', 'five', '--max-minutes', '1'], costing());
+  const stamp = onlyStamp(budgeted);
+  assert.equal(manifest(budgeted, stamp).maxMinutes, 1, 'the whole-minute budget is recorded');
+
+  await render(budgeted, ['resume']);
+  assert.equal(manifest(budgeted, stamp).maxMinutes, 1, 'a resume keeps the budget the run recorded');
+
+  const plain = await project(t);
+  await render(plain, ['run', '--vars', 'five']);
+  assert.equal(manifest(plain, onlyStamp(plain)).maxMinutes, null, 'no flag is null, not an absent key');
+});
+
 test('--max-minutes that is not whole minutes from 1 up stops at exit 3, before a run exists', async (t) => {
   const root = await project(t);
 
