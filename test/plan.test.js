@@ -56,6 +56,17 @@ function templateWith(count) {
 
 const TWO_ROWS = 'product,surface\na matte black coffee tumbler,a weathered oak desk\na cream knit sweater,raw linen\n';
 
+/** A run's manifest and folded log under `runs/<stamp>/`, the shape a history lookup reads. */
+function history(stamp, { profile = 'klein-4b-fp8', graph = 'graphs/flux2.json', events = [] }) {
+  const lines = events.map((event, index) =>
+    JSON.stringify({ v: 1, ts: '2026-12-20T10:00:00-05:00', seq: index + 1, ...event }),
+  );
+  return {
+    [`runs/${stamp}/run.json`]: `${JSON.stringify({ profile: { name: profile }, graph: { file: graph } }, null, 2)}\n`,
+    [`runs/${stamp}/events.jsonl`]: lines.length === 0 ? '' : `${lines.join('\n')}\n`,
+  };
+}
+
 test('plan prices what init writes, at the seed and the file a run would use', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));
@@ -227,6 +238,60 @@ test('minutes come from the profile, and a profile that does not say reads unkno
     table(priced.out).map(([, value]) => value),
     table(quiet.out).map(([, value]) => value),
   );
+});
+
+test('minutes fall back to the median done step in the project log when the profile is silent', async (t) => {
+  const root = project(t, {
+    'templates/smoke.md': templateWith(1),
+    'vars/example.csv': TWO_ROWS,
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, graph: 'flux2' }, null, 2)}\n`,
+    ...history('2026-12-20T10-00-00-000Z', {
+      events: [
+        { type: 'step.done', step: 1, ms: 6000 },
+        { type: 'step.done', step: 2, ms: 8000 },
+        { type: 'step.fail', step: 3, ms: 1000, error: 'engine answered 500 at /prompt' },
+      ],
+    }),
+    ...history('2026-12-20T11-00-00-000Z', {
+      events: [
+        { type: 'step.done', step: 1, ms: 10000 },
+        { type: 'step.done', step: 2, ms: 20000 },
+      ],
+    }),
+    // Another profile, or another graph: neither belongs in this edition's measurement.
+    ...history('2026-12-20T12-00-00-000Z', {
+      profile: 'other-profile',
+      events: [{ type: 'step.done', step: 1, ms: 999000 }],
+    }),
+    ...history('2026-12-20T13-00-00-000Z', {
+      graph: 'graphs/other.json',
+      events: [{ type: 'step.done', step: 1, ms: 999000 }],
+    }),
+    // A run directory no reader can make a manifest or a log from is skipped, not a refusal.
+    'runs/broken/run.json': '{ not json',
+    'runs/empty/run.json': '{}\n',
+    'runs/nolog/run.json': `${JSON.stringify({ profile: { name: 'klein-4b-fp8' }, graph: { file: 'graphs/flux2.json' } })}\n`,
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  // Sorted ms: 6000, 8000, 10000, 20000 - median 9000 ms, 9.0 s. The failed step and the two other
+  // corpora are excluded, and the line names both halves of the corpus it did read.
+  assert.match(
+    out.join('\n'),
+    /^minutes 0\.3 - 2 images at 9\.0s each, measured over 4 done steps in 2 runs; the profile does not say expect\.secPerImage$/m,
+  );
+});
+
+test('expect.secPerImage outranks the log the project also holds', async (t) => {
+  const root = project(t, {
+    'templates/smoke.md': templateWith(1),
+    'vars/example.csv': TWO_ROWS,
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, graph: 'flux2', expect: { vramGb: 5, secPerImage: 15 } }, null, 2)}\n`,
+    ...history('2026-12-20T10-00-00-000Z', { events: [{ type: 'step.done', step: 1, ms: 1000 }] }),
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  assert.match(out.join('\n'), /^minutes 0\.5 - 2 images at 15s each, from expect\.secPerImage$/m);
 });
 
 test('the disk line is the raw arithmetic of the profile pixels, and says so', async (t) => {

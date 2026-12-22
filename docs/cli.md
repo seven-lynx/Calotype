@@ -76,8 +76,8 @@ still exits 0 - a check that decided nothing is not evidence that something work
 calotype plan [--template NAME] [--vars NAME] [--accept-license]
 ```
 
-What the edition would be, priced from three files and no socket: the lint warnings about the
-sentence first (`prompts.md`), then
+What the edition would be, priced from three files and the project's own run logs, with no socket:
+the lint warnings about the sentence first (`prompts.md`), then
 
 ```
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows
@@ -86,7 +86,10 @@ step  seed              file
 0001  1584392716044863  0001__a-matte-black-coffee-tumbler__s1584392716044863.png
 ```
 
-then `images`, `minutes` and `disk`. `minutes` reads `unknown - the profile does not say
+then `images`, `minutes` and `disk`. `minutes` reads `expect.secPerImage` when the profile sets it;
+when the profile is silent it folds the project's own runs and takes the median `ms` of their done
+steps for the same profile and graph, printing `measured over K done steps in R runs` so the corpus
+is on the line. A project with no matching history still reads `unknown - the profile does not say
 expect.secPerImage` rather than `0.0`, and `disk` is the raw four bytes per pixel with the arithmetic
 in the sentence, because a PNG compresses and a rounded number is not a measurement.
 
@@ -100,7 +103,8 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
   more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
   has not answered).
-- Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes.
+- Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
+  manifests and logs under `runs/` are read for the measured fallback and are never written.
 
 
 ## calotype expand
