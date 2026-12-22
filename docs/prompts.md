@@ -56,9 +56,9 @@ one place a treatment is named by what it removes. Everywhere else, describe wha
 excluded thing was leaving empty.
 
 The `negative:` line in a template's frontmatter is **not** the tool for this. `graphs/flux2.json`
-declares a negative node and renders it at `cfg: 1`, and BFL's answer for FLUX.2 is that the field
-does not exist upstream. `docs/research.md` §7 carries the open question and the render that would
-settle it; until that lands, treat `negative:` as inert.
+declares no `negative` placeholder and pins its `CFGGuider` at `cfg: 1`, and BFL's answer for FLUX.2
+is that the field does not exist upstream: a `negative:` line moves no seed and reaches no node, so
+describe what fills the frame instead.
 
 ## Text to render
 
@@ -120,8 +120,7 @@ price rather than a review. Render the grid; the log and the images are the revi
 ## Frontmatter
 
 A template opens with flat `key: value` lines: `profile:` names the render profile, `count:` how
-many images each row renders, `negative:` the string the graph's negative node takes (inert on
-FLUX.2), `lint:` acknowledges a finding, `cross: NAME` names a second grid under `vars/` whose
+many images each row renders, `lint:` acknowledges a finding, `cross: NAME` names a second grid under `vars/` whose
 rows multiply the primary grid's selected rows so subjects and compositions stay two files, and
 `references: PATH[,PATH]` names reference image files under the project root that a graph with a
 `references` block chains into its conditioning (up to 10 on the shipped flux2 graph; a graph

@@ -106,13 +106,12 @@ What `run` will build from a profile, read from one profile and one graph file w
 clock and no socket:
 
 ```
-graph   graphs/flux2.json for klein-4b-fp8 - 13 nodes, 11 placeholders
+graph   graphs/flux2.json for klein-4b-fp8 - 13 nodes, 10 placeholders
 
 placeholder  source    value
 cfg          profile   1
 height       profile   1024
 model        profile   flux-2-klein-4b-fp8.safetensors
-negative     template  the template's negative: line, empty when the template has none
 prompt       template  the template body, filled per grid row
 sampler      profile   euler
 seed         step      derived per step from the template, grid and profile
@@ -126,7 +125,7 @@ unet      UNETLoader             unet_name=flux-2-klein-4b-fp8.safetensors, weig
 clip      CLIPLoader             clip_name=qwen_3_4b.safetensors, type=flux2, device=default
 vae       VAELoader              vae_name=flux2-vae.safetensors
 positive  CLIPTextEncode         clip=["clip",0], text={{prompt}}
-negative  CLIPTextEncode         clip=["clip",0], text={{negative}}
+negative  CLIPTextEncode         clip=["clip",0], text=
 schedule  Flux2Scheduler         steps=4, width=1024, height=1024
 guider    CFGGuider              model=["unet",0], positive=["positive",0], negative=["negative",0], cfg=1
 noise     RandomNoise            noise_seed={{seed}}
@@ -138,11 +137,14 @@ save      SaveImage              filename_prefix=calotype, images=["decode",0]
 ```
 
 The `placeholder` table names where each value the graph declares comes from: `profile` for a render
-key the profile carries, with its value; `template` for the `prompt` a row fills and the `negative:`
-line a template's frontmatter supplies; `step` for the seed the edition derives; and `missing` for a
-declared placeholder none of them supplies, which is the refusal `run` meets at its first step. The
-`node` table is every node the graph will submit, with the profile's values written in and the rest
-left as `{{placeholder}}`; the graph's own literals and links print as they stand.
+key the profile carries, with its value; `template` for the `prompt` a row fills; `step` for the seed
+the edition derives; and `missing` for a declared placeholder none of them supplies, which is the
+refusal `run` meets at its first step. The shipped graph declares no `negative` placeholder and pins
+its `CFGGuider` at `cfg 1`: FLUX.2 has no negative prompt, and at a CFG scale of 1 the negative
+conditioning carries no weight, so the default template carries no `negative:` line and a template's
+`negative:` line moves no seed and reaches no node. The `node` table is every node the graph will
+submit, with the profile's values written in and the rest left as `{{placeholder}}`; the graph's own
+literals and links print as they stand.
 
 A graph file may carry a `references` block naming the conditioning link a reference chain replaces
 (`target`), the class that loads one path (`load`), the class that encodes it beside its other
@@ -172,7 +174,7 @@ naming its character count, `hyphen-spaced` when it is, and the word it starts a
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows
 
 step  seed              file
-0001  1584392716044863  0001__a-matte-black-coffee-tumbler__s1584392716044863.png
+0001  111268747263604   0001__a-matte-black-coffee-tumbler__s111268747263604.png
 ```
 
 then `images`, `minutes` and `disk`. A template's `lint:` frontmatter widens the long band
@@ -194,7 +196,7 @@ comparison a grid exists for, not an accident to collapse.
 - `--template NAME` - the stem, with or without `.md`. With no flag the project has to hold exactly
   one template; two is a question, and the refusal names both. The flag repeats as a pair with
   `--vars`: `--template emblem --vars networks --template lockup --vars networks` prices one flat
-  step list in pair order, each step at its own template's seed and `negative:`. A single value
+  step list in pair order, each step at its own template's seed. A single value
   broadcasts across the other side's pairs; two lists longer than one with different counts exit 3,
   and templates that resolve to different profiles exit 3 because one edition has one profile.
 - `--vars NAME` - the stem, with or without `.csv`, under the same rule, repeated beside its
@@ -397,7 +399,7 @@ report `calotype status` prints.
   count - and a list that leaves nothing to render is the same empty pass `--limit 0` refuses.
 - `--template`, `--vars` - the same choice `plan` makes, from the same files. Both repeat as pairs
   for one edition: one stamp, one journal and one flat step list, with one `editions` entry in
-  `run.json` per pair and each sidecar naming its own pair's template and `negative`. A single value
+  `run.json` per pair and each sidecar naming its own pair's template. A single value
   broadcasts across the other side's pairs; unequal pair counts or templates naming different
   profiles exit 3.
 - A template's `cross:` grid is part of the same flat edition: `run` hashes it, records
@@ -509,7 +511,7 @@ status  done
 counts  2 planned, 2 done, 0 failed, 0 skipped, 0 remaining
 
 step  status     file
-0001  done       0001__a-matte-black-coffee-tumbler__s1584392716044863.png
+0001  done       0001__a-matte-black-coffee-tumbler__s111268747263604.png
 ```
 
 `status` prints one of seven words: `pending` before the log says the run started, `running`, `paused`,

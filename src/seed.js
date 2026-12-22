@@ -11,7 +11,7 @@
 // column the sentence never uses is a label beside the edition, and editing it must move no seed,
 // or two otherwise-identical rows whose unused note changed would become two different renders.
 //
-// A template contributes its body and its `negative`, and nothing else. `profile:` in the
+// A template contributes its body, and nothing else. `profile:` in the
 // frontmatter is a pointer to a file whose render keys are hashed directly: hashing the name would
 // reseed an edition when a profile was renamed and not when it was resized, which is exactly
 // backwards. `count:` says how many images arrive, not which image this is, so it is not here
@@ -23,8 +23,12 @@ import { createHash } from 'node:crypto';
 import { PlanError } from './errors.js';
 import { SEED_VERSION, canonical, renderSubset } from './profiles.js';
 
-/** The frontmatter keys a template contributes. The rest of it is prose, or a pointer to a file. */
-export const TEMPLATE_KEYS = ['negative'];
+/**
+ * The frontmatter keys a template contributes. None today: the body is the prompt, and the
+ * `negative:` line this list once carried named a field FLUX.2 does not have and that the graph
+ * ignored at `cfg: 1`. The rest of the frontmatter is prose, or a pointer to a file.
+ */
+export const TEMPLATE_KEYS = [];
 
 /**
  * 52 bits of the digest, as a number. Fifty-three is the last bit a JS number holds exactly, and a

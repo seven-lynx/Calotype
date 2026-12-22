@@ -48,7 +48,6 @@ function templateWith(count) {
     '---\n' +
     'profile: klein-4b-fp8\n' +
     `count: ${count}\n` +
-    'negative: text, watermark, logo, extra fingers\n' +
     '---\n' +
     '{{product}} on {{surface}}, soft window light, 35mm film, no text overlays\n'
   );
@@ -77,13 +76,13 @@ test('plan prices what init writes, at the seed and the file a run would use', a
   // The template `init` writes ends on `no text overlays`, so the lint opens the report with the one
   // thing a person can fix in an edit: a negation on line 6, which is the body and not the fence.
   assert.deepEqual(out, [
-    'warn  templates/smoke.md:6: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead',
+    'warn  templates/smoke.md:5: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead',
     '',
     'plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows',
     '',
     'step  seed              file',
-    '0001  699181577982742   0001__a-matte-black-coffee-tumbler__s699181577982742.png',
-    '0002  4012455434747627  0002__a-cream-knit-sweater__s4012455434747627.png',
+    '0001  111268747263604   0001__a-matte-black-coffee-tumbler__s111268747263604.png',
+    '0002  3692251092261053  0002__a-cream-knit-sweater__s3692251092261053.png',
     '',
     'images  2',
     'minutes unknown - the profile does not say expect.secPerImage',

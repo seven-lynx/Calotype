@@ -65,7 +65,6 @@ const PROFILE = {
 const TEMPLATE = `---
 profile: klein-4b-fp8
 count: 1
-negative: text, watermark, logo, extra fingers
 ---
 {{product}} on {{surface}}, soft window light, 35mm film, no text overlays
 `;

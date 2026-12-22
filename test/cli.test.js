@@ -234,7 +234,7 @@ test('graph prints what run will build from the default profile and opens no eng
 
   assert.equal(await main(['graph'], streams, root, { engine, fetch: noFetch }), 0);
   const text = out.join('\n');
-  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 11 placeholders$/m);
+  assert.match(text, /^graph\s+graphs\/flux2\.json for klein-4b-fp8 - 13 nodes, 10 placeholders$/m);
   assert.match(text, /^model\s+profile\s+flux-2-klein-4b-fp8\.safetensors$/m);
   assert.match(text, /^prompt\s+template\s+/m);
   assert.match(text, /^seed\s+step\s+/m);

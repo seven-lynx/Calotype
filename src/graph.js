@@ -370,8 +370,8 @@ function showValue(value) {
 
 /**
  * Where one declared placeholder's value comes from, and what a reader can see of it here. A
- * template contributes the prompt its body fills per grid row and the `negative:` line beside it;
- * the step contributes the seed an edition derives; the profile contributes every render key it
+ * template contributes the prompt its body fills per grid row; the step contributes the seed an
+ * edition derives; the profile contributes every render key it
  * carries; and a placeholder none of them supplies is the refusal `run` would meet at its first
  * step, printed here so the graph is read before an image is paid for.
  */
@@ -390,7 +390,7 @@ function placeholderSource(profile, key) {
  * answers filled in, and a table of every declared placeholder naming its source. Reads one
  * profile and one graph file, writes nothing, and needs no engine, no clock and no socket. The
  * graph's own literal inputs and links print as they stand, which is what a wrong weight name or
- * a missing `negative:` line is read against.
+ * a placeholder nothing supplies is read against.
  */
 export function graphReport(options = {}) {
   const { root = process.cwd(), profile: given = '' } = options;
