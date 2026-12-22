@@ -111,14 +111,19 @@ function decodeBase64(value) {
   return Buffer.from(text.replace(/\s+/g, ''), 'base64');
 }
 
-function checkPng(bytes, where) {
-  if (bytes.length < PNG_MAGIC.length || !bytes.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
-    throw new EngineError(
-      `duck answered ${where} with ${bytes.length} bytes that are not a PNG`,
-      { code: 'body', body: bytes.subarray(0, 200).toString('utf8') },
-    );
+const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+
+function imageFormat(bytes, where) {
+  if (bytes.length >= PNG_MAGIC.length && bytes.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) {
+    return 'png';
   }
-  return bytes;
+  if (bytes.length >= JPEG_MAGIC.length && bytes.subarray(0, JPEG_MAGIC.length).equals(JPEG_MAGIC)) {
+    return 'jpg';
+  }
+  throw new EngineError(
+    `duck answered ${where} with ${bytes.length} bytes that are not a PNG or JPEG`,
+    { code: 'body', body: bytes.subarray(0, 200).toString('utf8') },
+  );
 }
 
 export function createDuck({
@@ -172,7 +177,7 @@ export function createDuck({
   }
 
   async function bytesFromUrl(imageUrl) {
-    if (imageUrl.startsWith('data:')) return checkPng(decodeBase64(imageUrl), 'the data URL');
+    if (imageUrl.startsWith('data:')) return decodeBase64(imageUrl);
     let response;
     try {
       response = await fetch(imageUrl, { signal: AbortSignal.timeout(timeoutMs) });
@@ -194,7 +199,7 @@ export function createDuck({
         body: body.subarray(0, 200).toString('utf8'),
       });
     }
-    return checkPng(body, imageUrl);
+    return body;
   }
 
   return {
@@ -246,11 +251,11 @@ export function createDuck({
           body: JSON.stringify(payload ?? null).slice(0, 200),
         });
       }
-      checkPng(bytes, '/v1/images/generations');
+      const ext = imageFormat(bytes, source === 'url' ? 'the image URL' : '/v1/images/generations');
 
       const id = promptId !== '' ? promptId : randomUUID();
       sequence += 1;
-      const filename = `duck-${id}.png`;
+      const filename = `duck-${id}.${ext}`;
       entries.set(id, {
         state: 'done',
         outputs: { duck: { images: [{ filename, subfolder: '', type: 'output' }] } },
