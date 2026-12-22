@@ -46,6 +46,17 @@ the acceptance in its log as the `license.ack` event `resume` and `status` read 
   1 with the stack, because that is a bug here rather than a mistake in the project.
 - Writes the files above and nothing else. No socket, no engine, no `runs/`.
 
+### profile keys
+
+`profiles/<name>.json` is one JSON object. The required keys are `model`, `width`, `height`, `steps`
+and `license`; `graph` names the graph file. The render keys hashed into every seed are `model`,
+`textEncoder`, `vae`, `width`, `height`, `steps`, `cfg`, `sampler`, `scheduler`, `loras` and
+`seedPolicy`.
+
+| Key | Meaning |
+|---|---|
+| `seedPolicy` | optional; absent or `"derived"` derives each seed from the template, row and profile, and any other value is refused at exit 3 |
+
 ## calotype doctor
 
 ```powershell

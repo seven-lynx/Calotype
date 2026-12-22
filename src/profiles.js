@@ -83,6 +83,11 @@ export function validateProfile(profile) {
   if (profile.cfg !== undefined && typeof profile.cfg !== 'number') {
     throw new PlanError(`profile ${profile.name}: cfg must be a number`);
   }
+  if (profile.seedPolicy !== undefined && profile.seedPolicy !== 'derived') {
+    throw new PlanError(
+      `profile ${profile.name}: seedPolicy ${JSON.stringify(profile.seedPolicy)} is not supported - only "derived" is`,
+    );
+  }
   if (!(profile.license in LICENSES)) {
     throw new PlanError(`profile ${profile.name}: unknown license ${JSON.stringify(profile.license)}`);
   }
