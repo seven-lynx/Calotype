@@ -42,8 +42,11 @@ const USAGE = `calotype ${VERSION} - batch render local image models from prompt
 usage
   calotype init [--force]             write calotype.json, a profile, a template and a grid
   calotype doctor [--live]            what is missing before a run
-        [--profile NAME]
-        [--accept-license]          the licence line answers terms already read
+        [--profile NAME]              check one profile (default: defaultProfile)
+        [--all-profiles]              check every profile in profiles/
+        [--fix]                       create missing directories and derive profile files
+        [--json]                      print the report as one JSON document
+        [--accept-license]            the licence line answers terms already read
   calotype graph [PROFILE]            what run builds: nodes, placeholders and their sources
                                       (default: defaultProfile in calotype.json)
   calotype plan [--template NAME]     what the edition would be: images, seeds and minutes
@@ -170,6 +173,9 @@ export async function main(
     }
 
     if (verb === 'doctor') {
+      if (opts['all-profiles'] === true && typeof opts.profile === 'string') {
+        throw new PlanError('--all-profiles and --profile NAME cannot both be given - pick one');
+      }
       const config = readConfig(root);
       const fetch = deps.fetch ?? globalThis.fetch;
       const engine = deps.engine ?? createComfy({ baseUrl: config.engine.url, clock, fetch });
@@ -181,6 +187,9 @@ export async function main(
         live: opts.live === true,
         profile: typeof opts.profile === 'string' ? opts.profile : '',
         acceptLicense: opts['accept-license'] === true,
+        json: opts.json === true,
+        allProfiles: opts['all-profiles'] === true,
+        fix: opts.fix === true,
         fetch,
       });
       printLines(streams.out, result.lines);

@@ -3,11 +3,13 @@
 // decide is never a pass - an offline run says `skip`, it does not say `ok`.
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { doctor } from '../src/doctor.js';
 import { downEngine, fakeEngine } from './fake-engine.js';
-import { CONFIG, PROFILE, PROJECT, makeRoot, remove, write } from './tree.js';
+import { CONFIG, PROFILE, PROJECT, makeRoot, read, remove, write } from './tree.js';
 
 const noFetch = async () => {
   throw new TypeError('fetch failed');
@@ -32,6 +34,155 @@ test('offline, a clean project passes and says which checks it skipped', async (
   assert.match(text(result), /^skip\s+engine\s+not probed \(pass --live\)$/m);
   assert.equal(engine.calls.stats, 0);
   assert.match(text(result), /summary\s+5 ok, 0 warn, 0 FAIL, 3 skip/);
+});
+
+test('--json returns one versioned document with the checks and summary', async (t) => {
+  const root = project(t);
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, json: true });
+  assert.equal(result.code, 0);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.version, 1);
+  assert.equal(document.code, 0);
+  assert.deepEqual(document.summary, { ok: 5, warn: 0, fail: 0, skip: 3 });
+  assert.equal(document.reports.length, 1);
+  assert.equal(document.reports[0].profile, 'klein-4b-fp8');
+  assert.equal(document.reports[0].code, 0);
+  assert.deepEqual(document.reports[0].summary, document.summary);
+  assert.equal(document.reports[0].checks.length, 8);
+  assert.ok(document.reports[0].checks.some((check) => check.label === 'engine' && check.level === 'skip'));
+});
+
+test('--json carries the same exit code the text report returns', async (t) => {
+  const root = project(t, {
+    'profiles/dev.json': `${JSON.stringify({ ...PROFILE, name: 'dev', license: 'non-commercial' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, profile: 'dev', json: true });
+  assert.equal(result.code, 3);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.code, 3);
+  assert.equal(document.summary.fail, 1);
+  assert.equal(document.reports[0].profile, 'dev');
+  assert.equal(document.reports[0].code, 3);
+});
+
+test('--all-profiles checks every profile and exits with the worst code', async (t) => {
+  const root = project(t, {
+    'profiles/clean.json': `${JSON.stringify({ ...PROFILE, name: 'clean' }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...PROFILE, name: 'dev', license: 'non-commercial' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true });
+  assert.equal(result.code, 3);
+  assert.deepEqual(result.reports.map((report) => report.profile), ['clean', 'dev', 'klein-4b-fp8']);
+  assert.match(text(result), /^ok\s+profile\s+clean/m);
+  assert.match(text(result), /^FAIL\s+license\s+non-commercial/m);
+  assert.match(text(result), /^summary\s+4 ok, 0 warn, 1 FAIL, 3 skip$/m);
+  assert.equal(result.summary.fail, 1);
+});
+
+test('--all-profiles --json lists every report and keeps the aggregate code', async (t) => {
+  const root = project(t, {
+    'profiles/clean.json': `${JSON.stringify({ ...PROFILE, name: 'clean' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true, json: true });
+  assert.equal(result.code, 0);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.reports.length, 2);
+  assert.deepEqual(document.reports.map((report) => report.profile), ['clean', 'klein-4b-fp8']);
+  assert.equal(document.code, 0);
+});
+
+test('--all-profiles with no profiles is a plan FAIL naming init', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true });
+  assert.equal(result.code, 3);
+  assert.match(text(result), /^FAIL\s+profile\s+no profiles in profiles\/ - run `calotype init`$/m);
+  assert.deepEqual(result.reports.map((report) => report.profile), [null]);
+});
+
+test('--fix creates the four project directories and says so', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const before = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch });
+  assert.deepEqual(before.fixes, []);
+  assert.equal(existsSync(path.join(root, 'templates')), false);
+  const after = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, fix: true });
+  for (const dir of ['templates', 'profiles', 'vars', 'graphs']) {
+    assert.equal(existsSync(path.join(root, dir)), true, dir);
+  }
+  assert.equal(after.fixes.length, 4);
+  assert.match(text(after), /^fix\s+dir\s+templates\/ created$/m);
+  assert.match(text(after), /^fix\s+dir\s+graphs\/ created$/m);
+});
+
+test('--fix derives a profile files from its weight names once', async (t) => {
+  const root = project(t, {
+    'graphs/flux2.json': '{}\n',
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({
+      ...PROFILE,
+      textEncoder: 'qwen_3_4b.safetensors',
+      vae: 'flux2-vae.safetensors',
+      files: ['wrong.safetensors'],
+    }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, fix: true });
+  assert.equal(result.fixes.length, 1);
+  assert.match(text(result), /^fix\s+profile\s+klein-4b-fp8\.json: files set to 3 derived paths/m);
+  const updated = JSON.parse(read(root, 'profiles/klein-4b-fp8.json'));
+  assert.deepEqual(updated.files, [
+    'models/diffusion_models/flux2-klein-4b-fp8.safetensors',
+    'models/text_encoders/qwen_3_4b.safetensors',
+    'models/vae/flux2-vae.safetensors',
+  ]);
+  const again = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, fix: true });
+  assert.deepEqual(again.fixes, []);
+});
+
+test('--fix leaves a profile that cannot be parsed untouched', async (t) => {
+  const root = project(t, { 'graphs/flux2.json': '{}\n', 'profiles/bad.json': '{ nope\n' });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, profile: 'bad', fix: true });
+  assert.equal(result.code, 3);
+  assert.equal(read(root, 'profiles/bad.json'), '{ nope\n');
+  assert.ok(result.fixes.every((item) => item.label !== 'profile'));
+  assert.match(text(result), /^FAIL\s+profile\s+profile bad is not JSON/m);
+});
+
+test('--fix does not rewrite a profile whose files already match', async (t) => {
+  const raw = `${JSON.stringify({
+    ...PROFILE,
+    files: ['models/diffusion_models/flux2-klein-4b-fp8.safetensors'],
+  }, null, 2)}\n`;
+  const root = project(t, { 'graphs/flux2.json': '{}\n', 'profiles/klein-4b-fp8.json': raw });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, fix: true });
+  assert.deepEqual(result.fixes, []);
+  assert.equal(read(root, 'profiles/klein-4b-fp8.json'), raw);
+});
+
+test('--all-profiles --fix repairs every checked profile', async (t) => {
+  const raw = (name) => `${JSON.stringify({ ...PROFILE, name, model: 'x.safetensors', files: ['wrong.safetensors'] }, null, 2)}\n`;
+  const root = project(t, {
+    'graphs/flux2.json': '{}\n',
+    'profiles/klein-4b-fp8.json': raw('klein-4b-fp8'),
+    'profiles/other.json': raw('other'),
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, allProfiles: true, fix: true });
+  assert.equal(result.fixes.length, 2);
+  assert.deepEqual(result.fixes.map((item) => item.label), ['profile', 'profile']);
+  for (const name of ['klein-4b-fp8', 'other']) {
+    assert.deepEqual(JSON.parse(read(root, `profiles/${name}.json`)).files, ['models/diffusion_models/x.safetensors']);
+  }
+});
+
+test('--json includes each fix the report made', async (t) => {
+  const root = project(t, {
+    'graphs/flux2.json': '{}\n',
+    'profiles/klein-4b-fp8.json': `${JSON.stringify({ ...PROFILE, files: [] }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, fix: true, json: true });
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.fixes.length, 1);
+  assert.equal(document.fixes[0].label, 'profile');
+  assert.match(document.fixes[0].message, /files set to 1 derived path/);
 });
 
 test('live, a healthy engine reports its version and its memory', async (t) => {

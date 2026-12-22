@@ -66,7 +66,7 @@ export function parseArgs(argv, booleans = new Set(), repeat = REPEATED) {
 }
 
 /** The flags that never take a value. Every one of them is documented in `USAGE`. */
-export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'logo', 'accept-license']);
+export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'logo', 'accept-license', 'all-profiles', 'fix']);
 
 /**
  * The flags each verb reads. A verb that is not listed reads nothing but the global `help` and
@@ -79,7 +79,7 @@ export const VERB_FLAGS = {
   // allow; `doctor` reads it because it is the verb that meets that licence before the operator
   // types the second command, and it lifts the FAIL line the same way - a check that refuses
   // without naming the flag that proceeds is the dead end (issue #6).
-  doctor: { booleans: ['live', 'accept-license'], values: ['profile'] },
+  doctor: { booleans: ['live', 'accept-license', 'json', 'all-profiles', 'fix'], values: ['profile'] },
   // `graph` reads one profile and one graph file and writes nothing, so it declares no flags: the
   // profile is a positional (`calotype graph [PROFILE]`), defaulting to `defaultProfile`. A flag
   // another verb owns is refused by name, so `graph --live` says doctor's flag instead of ignoring it.

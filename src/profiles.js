@@ -44,6 +44,23 @@ export const RENDER_KEYS = [
 export const SEED_VERSION = 'seed:v1';
 
 /**
+ * Where ComfyUI keeps each of the three weight files a profile names, relative to `engine.home`,
+ * and the `files` list derived from them. `init` writes a profile from these names and `doctor
+ * --fix` repairs one whose `files` disagree, so one derivation answers both verbs.
+ */
+const WEIGHT_DIRS = {
+  model: 'models/diffusion_models',
+  textEncoder: 'models/text_encoders',
+  vae: 'models/vae',
+};
+
+export function weightFiles(profile) {
+  return Object.entries(WEIGHT_DIRS)
+    .map(([key, dir]) => (profile[key] ? `${dir}/${profile[key]}` : ''))
+    .filter((relative) => relative !== '');
+}
+
+/**
  * What each license permits, in the words `doctor` prints. `ok: false` is not a warning: a
  * non-commercial profile is a plan error, and the tool says so before an image exists.
  */
