@@ -95,6 +95,24 @@ export function mattePath(root, stamp, name) {
   return path.join(imagesDir(root, stamp), `${name}.matte.json`);
 }
 
+/**
+ * The contact sheet: every done image as a thumbnail with its step burned in, so judging an edition is
+ * one page and not N file opens. It sits beside the log it folded, never under `images/`, because it
+ * describes the run rather than one step.
+ */
+export const CONTACT_PNG = 'contact.png';
+
+/** The sheet's own record: the profile, the inputs and the step order the thumbnails were drawn in. */
+export const CONTACT_MD = 'contact.md';
+
+export function contactPngPath(root, stamp) {
+  return path.join(runDir(root, stamp), CONTACT_PNG);
+}
+
+export function contactMdPath(root, stamp) {
+  return path.join(runDir(root, stamp), CONTACT_MD);
+}
+
 export function configPath(root = process.cwd()) {
   return path.join(root, CONFIG_FILE);
 }

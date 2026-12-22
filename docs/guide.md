@@ -238,12 +238,24 @@ says how many of each in `pixelsKeyed` and `pixelsLeftOver`. The original PNG an
 never rewritten, so `verify` keeps answering for the bytes the run wrote; `export` copies the matte
 pair beside the original image and sidecar when a step has been keyed.
 
+```powershell
+calotype contact --run 2026-12-03T23-23-46-263Z --size 160
+```
+
+`contact` folds the same log into `runs/<stamp>/contact.png`, a thumbnail grid of the done images
+with each four-digit step ordinal burned into its cell, and `runs/<stamp>/contact.md` recording the
+profile, template, grid, size, columns and step order. `critic.md` carries
+`![contact sheet](contact.png)` under its heading when the sheet exists, so the review and the sheet
+read together.
+
 ## 6. What a run leaves in `runs/<stamp>/`
 
 ```
 run.json      the four inputs with their hashes, the engine version, the weight files
 events.jsonl  appended as it went: a line per step.start, step.submit and step.done
 run.csv       folded out of the log above, by `calotype run.csv`
+contact.png   the done images as one thumbnail grid with step ordinals, by `calotype contact`
+contact.md    the profile, inputs and step order the sheet records
 images/       0001__a-matte-black-coffee-tumbler__s752788257012442.png with its .json beside it
               and, once `calotype matte` keyed it, .rgba.png and .matte.json beside that
 ```

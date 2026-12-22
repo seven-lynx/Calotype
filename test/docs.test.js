@@ -146,6 +146,11 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'is not a whole number from 0 to 255'],
   ['## exit 3 - the plan is wrong', 'there is nothing to matte yet'],
   ['## exit 3 - the plan is wrong', 'export copies a whole matte pair or none of it'],
+  ['## exit 3 - the plan is wrong', 'is not a whole number from 32 to 512'],
+  ['## exit 3 - the plan is wrong', 'there is nothing to contact yet'],
+  ['## exit 3 - the plan is wrong', 'contact records the profile'],
+  ['## exit 3 - the plan is wrong', 'names no profile, so the sheet has nothing to say'],
+  ['## exit 3 - the plan is wrong', 'contact draws the edition the record describes, or none of it'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
@@ -412,6 +417,36 @@ test('docs/user-guide.md and docs/guide.md name matte, its two files and its ref
   assert.match(trouble, /matte needs --key/, 'docs/troubleshooting.md does not answer a missing key');
   assert.match(trouble, /is not a #RRGGBB color/, 'docs/troubleshooting.md does not answer a malformed key');
   assert.match(trouble, /export copies a whole matte pair or none of it/, 'docs/troubleshooting.md does not answer a half matte pair');
+});
+
+// #30: the contact verb draws the done images into one thumbnail grid and writes the profile and step
+// order beside it, and links the sheet from critic.md.
+test('the calotype contact section names both flags, the two written files and the refusals', () => {
+  const body = section(page('cli.md'), '## calotype contact');
+  assert.match(body, /calotype contact \[--run STAMP\] \[--size N\]/, 'docs/cli.md contact does not show the signature');
+  assert.match(body, /--run STAMP/, 'docs/cli.md contact does not name --run STAMP');
+  assert.match(body, /--size N/, 'docs/cli.md contact does not name --size N');
+  assert.match(body, /contact\.png/, 'docs/cli.md contact does not name contact.png');
+  assert.match(body, /contact\.md/, 'docs/cli.md contact does not name contact.md');
+  assert.match(body, /step ordinal/, 'docs/cli.md contact does not say the step ordinal is burned in');
+  assert.match(body, /32 to 512/, 'docs/cli.md contact does not name the size range');
+  assert.match(body, /profile/, 'docs/cli.md contact does not say contact.md records the profile');
+  assert.match(body, /critic\.md/, 'docs/cli.md contact does not say critic.md links the sheet');
+  assert.match(body, /Exits 0/, 'docs/cli.md contact does not spell out its exit codes');
+});
+
+test('docs/user-guide.md and docs/guide.md name contact, its two files and its refusals', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /`contact \[--run STAMP\] \[--size N\]`/, 'docs/user-guide.md does not name the contact verb');
+  assert.match(user, /contact\.png/, 'docs/user-guide.md does not name contact.png');
+  assert.match(user, /contact\.md/, 'docs/user-guide.md does not name contact.md');
+  const guide = page('guide.md');
+  assert.match(guide, /calotype contact/, 'docs/guide.md does not show the contact command');
+  assert.match(guide, /contact\.png/, 'docs/guide.md does not name contact.png');
+  assert.match(guide, /contact\.md/, 'docs/guide.md does not name contact.md');
+  const trouble = page('troubleshooting.md');
+  assert.match(trouble, /is not a whole number from 32 to 512/, 'docs/troubleshooting.md does not answer a bad size');
+  assert.match(trouble, /contact records the profile/, 'docs/troubleshooting.md does not answer a missing manifest');
 });
 
 
