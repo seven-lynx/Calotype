@@ -87,6 +87,37 @@ test('every row is one chat call, with the model and the sentence the grid made'
   assert.match(fake.calls[0].body.messages[0].content, /never write "no"/, 'the instruction is not the system message');
 });
 
+test('--select expands only the named row, one chat call and one heading', async (t) => {
+  const root = project();
+  t.after(() => remove(root));
+  const side = sidecar();
+  const { streams, out } = capture();
+  assert.equal(await main(['expand', '--select', 'a steel kettle'], streams, root, { fetch: side.fetch }), 0);
+  assert.equal(side.calls.length, 1);
+  const page = read(root, 'prompts/smoke--grid.md');
+  assert.match(page, /^## a steel kettle$/m);
+  assert.doesNotMatch(page, /## a matte black tumbler/);
+  assert.match(out.join('\n'), /^expand .* - 1 row$/m);
+});
+
+test('--select refuses an unknown row before a chat call, and --from takes the tail', async (t) => {
+  const root = project();
+  t.after(() => remove(root));
+  const bad = sidecar();
+  const fail = capture();
+  assert.equal(await main(['expand', '--select', 'nope'], fail.streams, root, { fetch: bad.fetch }), 3);
+  assert.match(fail.err.join('\n'), /--select "nope" names no row/);
+  assert.equal(bad.calls.length, 0);
+
+  const tail = sidecar();
+  const ok = capture();
+  assert.equal(await main(['expand', '--from', 'a steel kettle'], ok.streams, root, { fetch: tail.fetch }), 0);
+  assert.equal(tail.calls.length, 1);
+  const page = read(root, 'prompts/smoke--grid.md');
+  assert.match(page, /^## a steel kettle$/m);
+  assert.doesNotMatch(page, /## a matte black tumbler/);
+});
+
 test('a second grid writes a second page and leaves the first one alone', async (t) => {
   const root = project({ 'vars/second.csv': SECOND });
   t.after(() => remove(root));

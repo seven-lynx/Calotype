@@ -70,11 +70,12 @@ export const VERB_FLAGS = {
   // `--select` and `--from` narrow the grid through `selectRows` before the edition is priced, so
   // the count `plan` prints is the count `run` renders.
   plan: { booleans: ['accept-license'], values: ['template', 'vars', 'select', 'from'] },
-  // `expand` asks the sidecar for one longer sentence per grid row, so it reads the two names `plan`
-  // reads - the same edition, chosen the same way - and `--out`, which is where the page lands when
-  // `prompts/<template>--<vars>.md` is not the place the person wants it. No `--limit` and no
-  // `--count`: a count is how many images a row renders, and this verb writes one sentence per row.
-  expand: { booleans: [], values: ['template', 'vars', 'out'] },
+  // `expand` asks the sidecar for one longer sentence per grid row, so it reads the names `plan`
+  // reads - the same edition, chosen the same way, including `--select` and `--from` through the
+  // same reader - and `--out`, which is where the page lands when `prompts/<template>--<vars>.md`
+  // is not the place the person wants it. No `--limit` and no `--count`: a count is how many images
+  // a row renders, and this verb writes one sentence per row.
+  expand: { booleans: [], values: ['template', 'vars', 'out', 'select', 'from'] },
   // `critic` asks the sidecar's vision model to read back the images a run's log calls done, so the flags
   // it reads are which run - the same stamp `verify` takes and for the same reason - and `--logo`, which
   // swaps the review instruction for the checklist `src/logo.js` carries: the same pictures, the questions

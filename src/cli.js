@@ -48,6 +48,8 @@ usage
         [--accept-license]          price a profile whose licence needs accepting
   calotype expand [--template NAME]   each row's sentence, lengthened by the text model
         [--vars NAME]                 (the same two names plan reads)
+        [--select NAME[,NAME]]        lengthen only the rows named, by first-column row name
+        [--from NAME]                 start at this row, from the top of the grid
         [--out FILE]                  (default: prompts/<template>--<vars>.md)
   calotype critic [--run STAMP]       the images the log calls done, read back by the vision model
                                       (default: the newest run in runs/)
@@ -189,6 +191,8 @@ export async function main(
         fetch: deps.fetch ?? globalThis.fetch,
         template: typeof opts.template === 'string' ? opts.template : '',
         vars: typeof opts.vars === 'string' ? opts.vars : '',
+        select: typeof opts.select === 'string' ? opts.select : '',
+        from: typeof opts.from === 'string' ? opts.from : '',
         out: typeof opts.out === 'string' ? opts.out : '',
       });
       printLines(streams.out, result.lines);

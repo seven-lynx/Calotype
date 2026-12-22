@@ -116,7 +116,7 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
 ## calotype expand
 
 ```powershell
-calotype expand [--template NAME] [--vars NAME] [--out FILE]
+calotype expand [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--out FILE]
 ```
 
 The terse prompt a grid row makes, lengthened by the model `ollama.textModel` names - `qwen3:8b` by
@@ -143,6 +143,10 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
 
 - `--template NAME`, `--vars NAME` - the same choice `plan` makes, from the same files, refused in the
   same words.
+- `--select NAME[,NAME]`, `--from NAME` - the same row selection `plan` prices, through the same
+  reader: only the named rows are sent to the model, one chat call and one heading each, and `--from`
+  is measured from the top of the full grid before `--select` intersects it. An unknown row or an
+  empty selection is exit 3 before any call is made.
 - `--out FILE` - where the page lands, relative to the project or absolute. The default is
   `prompts/<template>--<vars>.md`, so a second grid writes `prompts/smoke--second.md` and cannot
   overwrite the first page. A directory is refused.
