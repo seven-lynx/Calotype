@@ -246,6 +246,14 @@ Verbs:
 - `verify [--run STAMP]` - re-hashes each done image against its sidecar and the log
   digest, and opens the PNG. Exit 0 all agree, 1 any FAIL, 3 stamp not found, 2
   unreadable. Writes nothing (src/evidence.js verifyEdition).
+- `matte [--run STAMP] --key '#RRGGBB' [--tolerance N]` - keys the images the log calls
+  done to alpha, writing `runs/<stamp>/images/<stem>.rgba.png` and `<stem>.matte.json`
+  (version, key, tolerance, step, stem, pixelsKeyed, pixelsLeftOver, bytes, sha256)
+  beside each sidecar; the original PNG, sidecar and log are never rewritten. Tolerance
+  is the greatest per-channel difference from the key, 0..255, default 0. Exit 0
+  (including a codec skip), 3 for a missing or malformed key, a tolerance outside
+  0..255, no run or nothing done, or 2 when a file cannot be read (src/matte.js
+  matteEdition; docs/cli.md "matte").
 - `eject [--wait MS]` - `/system_stats`, `POST /free`, then `/system_stats` every 250 ms
   for up to 2000 ms by default until free VRAM rises and holds or the window expires;
   prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number
@@ -390,7 +398,8 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
   filesystem or clock, only the log.
 - Side effects are narrow. Writers: `init` (project files), `expand` (a page under
   prompts/ or --out), `run`/`resume` (runs/<stamp>/), `export` (--out), `run.csv`
-  (run.csv), `critic` (critic.md). `doctor`, `plan`, `status`, `verify`, `help`,
+  (run.csv), `critic` (critic.md), `matte` (runs/<stamp>/images/). `doctor`, `plan`,
+  `status`, `verify`, `help`,
   `--version` write nothing; `verify` and `eject` write nothing at all (docs/cli.md "Four
   things hold for every verb").
 - Every file write is atomic (write-beside, fsync, rename, src/fsx.js), so a kill leaves
@@ -408,7 +417,7 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
 ## 11. For skill authors
 
 Verbs an agent calls: `init`, `doctor`/`doctor --live`, `plan`, `expand`, `run`,
-`resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `eject`, `help`,
+`resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`, `eject`, `help`,
 `--version`. Every verb is driven through `main(argv, streams, root, deps)` with injected
 engine/fetch/clock/signals, so the suite drives each without a port or a GPU
 (src/cli.js:1-7).

@@ -30,8 +30,9 @@ import test from 'node:test';
 
 import { main } from '../src/cli.js';
 import { openJournal } from '../src/journal.js';
+import { matteEdition } from '../src/matte.js';
 import { imageName } from '../src/naming.js';
-import { eventsPath, imagePath, imagesDir, runDir, sidecarPath } from '../src/paths.js';
+import { eventsPath, imagePath, imagesDir, rgbaPath, runDir, sidecarPath } from '../src/paths.js';
 import { PNG_MAGIC, writeShot } from '../src/shots.js';
 import { fakeEngine } from './fake-engine.js';
 import { solid, twoColor } from './png-fixture.js';
@@ -373,6 +374,33 @@ test('export refuses a target resolved inside runs/, and leaves the run director
   assert.equal(sibling.code, 0);
   assert.deepEqual(sibling.out, ['wrote   runs-export - 4 files from 2 of 3 steps']);
   assert.deepEqual(readdirSync(path.join(root, 'runs-export')).sort(), twoStepFiles());
+});
+
+test('export copies a matte pair beside each done step, and refuses a half pair', async (t) => {
+  const root = logged(project(t), unfinished());
+  for (const row of ROWS.slice(0, 2)) shot(root, row);
+  assert.equal(matteEdition({ root, key: '#FF00FF', tolerance: '0' }).code, 0);
+
+  const copied = await report(root, ['export', '--out', OUT]);
+  const stems = ROWS.slice(0, 2).map(({ step, row, seed }) => imageName({ step, row: { name: row }, seed }));
+  const expected = stems
+    .flatMap((stem) => [`${stem}.json`, `${stem}.png`, `${stem}.matte.json`, `${stem}.rgba.png`])
+    .sort();
+  assert.equal(copied.code, 0);
+  assert.deepEqual(readdirSync(path.join(root, OUT)).sort(), expected);
+  assert.deepEqual(copied.out, [`wrote   ${OUT} - 8 files from 2 of 3 steps`]);
+
+  const half = logged(project(t), unfinished());
+  for (const row of ROWS.slice(0, 2)) shot(half, row);
+  matteEdition({ root: half, key: '#FF00FF', tolerance: '0' });
+  const torn = stems[1];
+  rmSync(rgbaPath(half, STAMP, torn));
+  const refused = await report(half, ['export', '--out', OUT]);
+  assert.equal(refused.code, 3);
+  assert.deepEqual(refused.err, [
+    `FAIL  runs/${STAMP}/images/${torn}.rgba.png is missing, and its matte record is on disk - export copies a whole matte pair or none of it`,
+  ]);
+  assert.equal(existsSync(path.join(half, OUT)), false, 'a refused export leaves no target behind');
 });
 
 test('verify re-hashes the three images a finished run left, and writes nothing', async (t) => {

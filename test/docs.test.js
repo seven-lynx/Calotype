@@ -141,6 +141,11 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'export copies a whole edition or none of it'],
   ['## exit 3 - the plan is wrong', 'resolves inside runs/'],
   ['## exit 3 - the plan is wrong', 'there is nothing to export yet'],
+  ['## exit 3 - the plan is wrong', 'matte needs --key'],
+  ['## exit 3 - the plan is wrong', 'is not a #RRGGBB color'],
+  ['## exit 3 - the plan is wrong', 'is not a whole number from 0 to 255'],
+  ['## exit 3 - the plan is wrong', 'there is nothing to matte yet'],
+  ['## exit 3 - the plan is wrong', 'export copies a whole matte pair or none of it'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
@@ -392,6 +397,21 @@ test('the calotype matte section names both flags, the two written files and the
   assert.match(body, /Exits 0/, 'docs/cli.md matte does not spell out its exit codes');
   assert.match(body, /outside 0\.\.255/, 'docs/cli.md matte does not name the tolerance refusal');
   assert.match(body, /copies the pair beside the original image and sidecar/, 'docs/cli.md matte does not say export carries the pair');
+});
+
+test('docs/user-guide.md and docs/guide.md name matte, its two files and its refusals', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /`matte \[--run STAMP\] --key '#RRGGBB' \[--tolerance N\]`/, 'docs/user-guide.md does not name the matte verb');
+  assert.match(user, /\.rgba\.png/, 'docs/user-guide.md does not name the .rgba.png output');
+  assert.match(user, /\.matte\.json/, 'docs/user-guide.md does not name the .matte.json record');
+  const guide = page('guide.md');
+  assert.match(guide, /calotype matte --key '#FF00FF' --tolerance 5/, 'docs/guide.md does not show the matte command');
+  assert.match(guide, /\.rgba\.png/, 'docs/guide.md does not name the .rgba.png output');
+  assert.match(guide, /\.matte\.json/, 'docs/guide.md does not name the .matte.json record');
+  const trouble = page('troubleshooting.md');
+  assert.match(trouble, /matte needs --key/, 'docs/troubleshooting.md does not answer a missing key');
+  assert.match(trouble, /is not a #RRGGBB color/, 'docs/troubleshooting.md does not answer a malformed key');
+  assert.match(trouble, /export copies a whole matte pair or none of it/, 'docs/troubleshooting.md does not answer a half matte pair');
 });
 
 

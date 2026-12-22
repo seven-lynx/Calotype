@@ -435,7 +435,9 @@ calotype export --out DIR [--run STAMP]
 
 An edition handed to someone else: the images the log calls `done`, each with the sidecar beside
 it, copied flat into `DIR` - no `images/` under it, because the recipient wants the pictures and
-their prompts rather than this project's layout. The last line is
+their prompts rather than this project's layout. A step `calotype matte` keyed carries its
+`.rgba.png` and `.matte.json` pair beside the original image and sidecar too, four files for that
+step; a step that holds only one of the matte pair is refused like any other hole. The last line is
 `wrote   editions/smoke - 6 files from 3 of 4 steps`.
 
 The target has to be empty or not there yet, and it may not resolve inside `runs/`: the log and the
@@ -449,8 +451,10 @@ whole is the failure this verb exists to prevent.
   directory that is not empty, or a path that is a file, is a plan error.
 - `--run STAMP` - which run. The default is the newest.
 - Exits 0, 3 (no `--out`, a target inside `runs/` or not empty, no step done, a done step whose
-  files are gone, a stamp that does not exist), or 2 when a directory cannot be read.
-- Writes only inside `DIR`: two files per done step, each through `writeAtomic`.
+  files are gone, a matte pair with one file missing, a stamp that does not exist), or 2 when a
+  directory cannot be read.
+- Writes only inside `DIR`: two files per done step, or four with a matte pair, each through
+  `writeAtomic`.
 
 ## calotype verify
 

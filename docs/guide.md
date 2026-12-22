@@ -228,6 +228,16 @@ answers whether the edition on the disk is the edition the log describes, which 
 question from whether the pictures are any good - with the one exception a hash cannot see, a frame
 that came back with nothing drawn in it.
 
+```powershell
+calotype matte --key '#FF00FF' --tolerance 5
+```
+
+Each done image gets `<stem>.rgba.png` and `<stem>.matte.json` beside its sidecar: pixels within
+five of the key in any one channel become transparent, the rest keep their opacity, and the record
+says how many of each in `pixelsKeyed` and `pixelsLeftOver`. The original PNG and its sidecar are
+never rewritten, so `verify` keeps answering for the bytes the run wrote; `export` copies the matte
+pair beside the original image and sidecar when a step has been keyed.
+
 ## 6. What a run leaves in `runs/<stamp>/`
 
 ```
@@ -235,6 +245,7 @@ run.json      the four inputs with their hashes, the engine version, the weight 
 events.jsonl  appended as it went: a line per step.start, step.submit and step.done
 run.csv       folded out of the log above, by `calotype run.csv`
 images/       0001__a-matte-black-coffee-tumbler__s752788257012442.png with its .json beside it
+              and, once `calotype matte` keyed it, .rgba.png and .matte.json beside that
 ```
 
 `events.jsonl` is the record everything else is derived from, one JSON object per line, and the line
