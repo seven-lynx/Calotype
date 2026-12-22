@@ -635,6 +635,14 @@ test('docs/guide.md says resume prints one step line per image and points at the
   );
 });
 
+// #13: a step Verify runs on this machine and offline; the OS matrix reports after the landing.
+test('docs/user-guide.md says a step Verify is local and offline and the CI matrix is a second reader', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /a step's `Verify:` is local and offline/);
+  assert.match(user, /CI OS matrix/);
+  assert.match(user, /post-landing second reader, not a step gate/);
+});
+
 // #2: the shipped graph declares no negative placeholder, pins cfg 1, and docs/cli.md says so.
 test('docs/cli.md graph section records the negative ruling and the pinned CFG scale', () => {
   const body = section(page('cli.md'), '## calotype graph');

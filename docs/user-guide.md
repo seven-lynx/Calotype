@@ -444,7 +444,10 @@ What an agent must never do:
   coerceBoolean), not a skipped probe.
 
 Gates: `doctor` is the pre-run gate (exit 0/2/3); `verify` is the post-run gate (exit 1
-on any disagreement); a step's `Verify:` must be able to fail; the run directory is
+on any disagreement); a step's `Verify:` is local and offline on the machine the session
+runs on, and the CI OS matrix (`.github/workflows/test.yml`: ubuntu, windows and macos at
+Node 22 and 24) is an explicit post-landing second reader, not a step gate; a step's
+`Verify:` must be able to fail; the run directory is
 created only after the engine answers `stats` (src/run.js: "The engine is read before
 anything lands on disk"), so a run that cannot happen leaves nothing behind. Source of
 truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
