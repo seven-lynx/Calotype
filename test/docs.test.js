@@ -122,6 +122,7 @@ test('no page names a verb the grammar has not got', () => {
 const FAILURES = [
   ['## exit 3 - the plan is wrong', '--live=yes is not a boolean'],
   ['## exit 3 - the plan is wrong', 'not licensed for commercial output'],
+  ['## exit 3 - the plan is wrong', 'seedPolicy "random" is not supported'],
   ['## exit 3 - the plan is wrong', 'no profile "heavy"'],
   ['## exit 3 - the plan is wrong', 'names no graph - add "graph": "flux2"'],
   ['## exit 3 - the plan is wrong', 'graphs/flux2.json is not JSON'],
@@ -448,6 +449,18 @@ test('docs/user-guide.md and docs/guide.md name contact, its two files and its r
   const trouble = page('troubleshooting.md');
   assert.match(trouble, /is not a whole number from 32 to 512/, 'docs/troubleshooting.md does not answer a bad size');
   assert.match(trouble, /contact records the profile/, 'docs/troubleshooting.md does not answer a missing manifest');
+});
+
+test('the calotype init section names seedPolicy and its derived-only refusal', () => {
+  const body = section(page('cli.md'), '## calotype init');
+  assert.match(body, /seedPolicy/, 'docs/cli.md init does not name the seedPolicy profile key');
+  assert.match(body, /absent or `"derived"` derives/, 'docs/cli.md init does not say which seedPolicy values are accepted');
+  assert.match(body, /refused at exit 3/, 'docs/cli.md init does not say any other seedPolicy value is refused');
+  assert.match(
+    page('troubleshooting.md'),
+    /seedPolicy "random" is not supported/,
+    'docs/troubleshooting.md does not answer the seedPolicy refusal at exit 3',
+  );
 });
 
 test('the run and status sections name the manifest budget, the stop line and elapsed minutes', () => {
