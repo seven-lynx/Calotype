@@ -14,8 +14,9 @@
 //
 // The file is rewritten whole on every invocation, which is what makes it derived: the same log writes
 // the same bytes twice, so a stale export is fixed by rerunning the verb and not by editing a report.
-// `export` refuses a target that already holds files for the opposite reason - it copies the artifacts
-// of an edition, and a half-merged copy of those is nobody's edition.
+// `export` refuses a target inside `runs/` because that is the tree it reads the edition from, and a
+// target that already holds files for the opposite reason - it copies the artifacts of an edition,
+// and a half-merged copy of those is nobody's edition.
 //
 // `export` is the same fold read as a list of files: the images and the sidecars of the steps the log
 // calls done, and nothing else. It never asks `images/` what to copy, for the reason above - a PNG
@@ -178,6 +179,15 @@ function emptyTarget(dir, where) {
   }
 }
 
+/** Whether `target` is `runs/` itself or a directory under it - the tree `export` reads from. */
+function insideRuns(root, target) {
+  const relative = path.relative(path.resolve(root, RUNS_DIR), target);
+  return (
+    relative === '' ||
+    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
+  );
+}
+
 /**
  * One done step's two files, as `naming.js` and the log spell them, and a refusal when either is not
  * there: the log calls the step done and the edition is missing its record of it, so this is a hole to
@@ -231,6 +241,11 @@ export function exportEdition(options = {}) {
   }
 
   const target = path.resolve(root, given);
+  if (insideRuns(root, target)) {
+    throw new PlanError(
+      `${given} resolves inside ${RUNS_DIR}/, where the run's own files live - export copies an edition out, so name a target outside ${RUNS_DIR}/`,
+    );
+  }
   emptyTarget(target, given);
   const files = done.map((step) => sourcesOf(root, stamp, step));
 

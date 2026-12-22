@@ -136,6 +136,7 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'is never merged into half of one'],
   ['## exit 3 - the plan is wrong', 'is a file, and export copies into a directory'],
   ['## exit 3 - the plan is wrong', 'export copies a whole edition or none of it'],
+  ['## exit 3 - the plan is wrong', 'resolves inside runs/'],
   ['## exit 3 - the plan is wrong', 'there is nothing to export yet'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
@@ -254,6 +255,15 @@ test('the calotype plan section says where a silent profile measures its minutes
   assert.match(body, /median/, 'docs/cli.md plan does not say the fallback is the median done step');
   assert.match(body, /measured over/, 'docs/cli.md plan never names the measured corpus wording');
   assert.match(body, /expect\.secPerImage/, 'docs/cli.md plan does not name the profile source it outranks');
+});
+
+test('the calotype export section refuses a target inside runs/', () => {
+  const body = section(page('cli.md'), '## calotype export');
+  assert.match(
+    body,
+    /may not resolve inside `runs\/`/,
+    'docs/cli.md export does not refuse a target inside runs/',
+  );
 });
 
 test('the calotype eject section describes the settle window and --wait', () => {

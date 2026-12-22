@@ -366,16 +366,18 @@ it, copied flat into `DIR` - no `images/` under it, because the recipient wants 
 their prompts rather than this project's layout. The last line is
 `wrote   editions/smoke - 6 files from 3 of 4 steps`.
 
-The target has to be empty or not there yet: two editions merged into one directory is neither, and
-an `--out` that already holds files is refused before anything is copied. The log is the plan, so a
-step it calls done whose image or sidecar is missing is a refusal and not a skip - half an edition
-that looks whole is the failure this verb exists to prevent.
+The target has to be empty or not there yet, and it may not resolve inside `runs/`: the log and the
+images it copies are read from that tree, and `--out runs/<stamp>/images` would aim the copy at a
+directory it is reading. Two editions merged into one directory is neither, and an `--out` that
+already holds files is refused before anything is copied. The log is the plan, so a step it calls
+done whose image or sidecar is missing is a refusal and not a skip - half an edition that looks
+whole is the failure this verb exists to prevent.
 
-- `--out DIR` - where the copy lands, resolved against the project root. A directory that is not
-  empty, or a path that is a file, is a plan error.
+- `--out DIR` - where the copy lands, resolved against the project root. A path inside `runs/`, a
+  directory that is not empty, or a path that is a file, is a plan error.
 - `--run STAMP` - which run. The default is the newest.
-- Exits 0, 3 (no `--out`, a target that is not empty, no step done, a done step whose files are
-  gone, a stamp that does not exist), or 2 when a directory cannot be read.
+- Exits 0, 3 (no `--out`, a target inside `runs/` or not empty, no step done, a done step whose
+  files are gone, a stamp that does not exist), or 2 when a directory cannot be read.
 - Writes only inside `DIR`: two files per done step, each through `writeAtomic`.
 
 ## calotype verify

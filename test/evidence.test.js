@@ -351,6 +351,30 @@ test('export writes outside the run and appends no event to the record it read',
   assert.deepEqual(readdirSync(runDir(root, STAMP)).sort(), ['events.jsonl', 'images']);
 });
 
+test('export refuses a target resolved inside runs/, and leaves the run directory as it was', async (t) => {
+  const root = logged(project(t), unfinished());
+  for (const row of ROWS.slice(0, 2)) shot(root, row);
+  const before = readdirSync(runDir(root, STAMP)).sort();
+
+  for (const given of [`runs/${STAMP}/images`, 'runs', `runs/${STAMP}`, `editions/../runs/${STAMP}/images`]) {
+    const { code, err } = await report(root, ['export', '--out', given]);
+
+    assert.equal(code, 3, `${given} was not refused`);
+    assert.deepEqual(err, [
+      `FAIL  ${given} resolves inside runs/, where the run's own files live - export copies an edition out, so name a target outside runs/`,
+    ]);
+  }
+  // Every refusal landed before a byte was written: the run's own files are the ones to export.
+  assert.deepEqual(readdirSync(runDir(root, STAMP)).sort(), before);
+  assert.deepEqual(readdirSync(imagesDir(root, STAMP)).sort(), twoStepFiles());
+
+  // A sibling whose name merely starts with `runs` is outside the tree and still copies.
+  const sibling = await report(root, ['export', '--out', 'runs-export']);
+  assert.equal(sibling.code, 0);
+  assert.deepEqual(sibling.out, ['wrote   runs-export - 4 files from 2 of 3 steps']);
+  assert.deepEqual(readdirSync(path.join(root, 'runs-export')).sort(), twoStepFiles());
+});
+
 test('verify re-hashes the three images a finished run left, and writes nothing', async (t) => {
   const root = project(t);
   logged(root, painted(root));
