@@ -15,7 +15,9 @@ import { EngineError } from '../src/engine/comfyui.js';
 import { EnvironmentError, PlanError } from '../src/errors.js';
 import { imageName } from '../src/naming.js';
 import { imagePath, imagesDir, sidecarPath } from '../src/paths.js';
+import { pngTexts } from '../src/png.js';
 import { PNG_MAGIC, SIDECAR_VERSION, fetchView, sha256, sidecarOf, viewUrl, writeShot, writeSidecar } from '../src/shots.js';
+import { solid } from './png-fixture.js';
 import { makeRoot, remove } from './tree.js';
 
 const STAMP = '2026-12-02T14-31-08-123Z';
@@ -153,6 +155,30 @@ test('one shot is two files, and the sha256 in the sidecar is the image on disk'
   assert.equal(sidecar.prompt, record().prompt);
   assert.equal(sidecar.seed, SEED);
   assert.equal(sidecar.name, 'a matte black tumbler');
+});
+
+test('a valid PNG shot carries seed, profile and prompt in one calotype tEXt chunk before the hash', (t) => {
+  const root = aRoot(t);
+  const source = solid(2, 2, [0, 0, 0]);
+  const prompt = 'a caf\u00e9 \u2014 matte black tumbler';
+  const shot = writeShot({ root, stamp: STAMP, name: NAME, bytes: source, record: record({ prompt }) });
+
+  const onDisk = readFileSync(imagePath(root, STAMP, NAME));
+  assert.notDeepEqual(onDisk, source, 'the chunk is inserted before the bytes are hashed');
+  assert.deepEqual(source, solid(2, 2, [0, 0, 0]), 'the fetched buffer is not mutated');
+
+  const texts = pngTexts(onDisk);
+  assert.equal(texts.ok, true, `the written PNG was refused: ${texts.reason}`);
+  assert.equal(texts.texts.length, 1);
+  assert.equal(texts.texts[0].keyword, 'calotype');
+  assert.match(texts.texts[0].text, /^[\x20-\x7e]*$/, 'the JSON text is printable ASCII');
+  assert.deepEqual(JSON.parse(texts.texts[0].text), { version: 1, seed: SEED, profile: 'klein-4b-fp8', prompt });
+
+  const sidecar = JSON.parse(readFileSync(sidecarPath(root, STAMP, NAME), 'utf8'));
+  assert.equal(sidecar.sha256, createHash('sha256').update(onDisk).digest('hex'));
+  assert.equal(sidecar.sha256, shot.sha256);
+  assert.equal(sidecar.bytes, onDisk.length);
+  assert.equal(shot.bytes, onDisk.length);
 });
 
 test('the sidecar lands first, so the state a kill leaves is a record and no image', (t) => {

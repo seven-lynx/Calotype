@@ -17,9 +17,11 @@ import { EngineError } from '../src/engine/comfyui.js';
 import { PlanError } from '../src/errors.js';
 import { readEvents } from '../src/journal.js';
 import { eventsPath, imagesDir, runJsonPath, runsDir } from '../src/paths.js';
+import { pngTexts } from '../src/png.js';
 import { run, resume } from '../src/run.js';
 import { PNG_MAGIC, sha256 } from '../src/shots.js';
 import { emptyState, fold } from '../src/state.js';
+import { solid } from './png-fixture.js';
 import { PROFILE, fastClock, makeRoot, read, remove, write } from './tree.js';
 
 /** The seeds and prompts `init`'s own template and grid resolve to, pinned by `test/plan.test.js`. */
@@ -254,6 +256,29 @@ test('the sidecar beside an image is the record of that image, and its sha256 is
   // The graph's bytes are in the sidecar because they are a render input the seed cannot see.
   assert.equal(sidecar.graph.file, 'graphs/flux2.json');
   assert.match(sidecar.graph.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(sidecar.sha256, sha256(bytes));
+  assert.equal(sidecar.bytes, bytes.length);
+});
+
+test('a rendered PNG carries its seed, profile and prompt in a calotype tEXt chunk', async (t) => {
+  const root = await project(t);
+  const fetch = async () => new Response(solid(4, 4, [0, 0, 0]), { status: 200 });
+  const result = await render(root, ['run', '--limit', '1'], { fetch });
+  assert.equal(result.code, 0, result.out.join('\n') + result.err.join('\n'));
+
+  const stamp = onlyStamp(root);
+  const bytes = readFileSync(path.join(imagesDir(root, stamp), `${FIRST_IMAGE}.png`));
+  const found = pngTexts(bytes);
+  assert.equal(found.ok, true, `the rendered PNG was refused: ${found.reason}`);
+  assert.equal(found.texts.length, 1);
+  assert.equal(found.texts[0].keyword, 'calotype');
+  assert.deepEqual(JSON.parse(found.texts[0].text), {
+    version: 1,
+    seed: FIRST_SEED,
+    profile: 'klein-4b-fp8',
+    prompt: FIRST_PROMPT,
+  });
+  const sidecar = JSON.parse(readFileSync(path.join(imagesDir(root, stamp), `${FIRST_IMAGE}.json`), 'utf8'));
   assert.equal(sidecar.sha256, sha256(bytes));
   assert.equal(sidecar.bytes, bytes.length);
 });

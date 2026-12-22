@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 
 import { EngineError } from './engine/comfyui.js';
 import { writeAtomic } from './fsx.js';
-import { PNG_MAGIC } from './png.js';
+import { PNG_MAGIC, pngText } from './png.js';
 import { isLegal } from './naming.js';
 import { imagePath, sidecarPath } from './paths.js';
 
@@ -170,12 +170,36 @@ export function writeImage({ root, stamp, name, bytes } = {}) {
 }
 
 /**
+ * The three facts a copied picture must carry: the seed, the profile and the prompt the render used.
+ * Non-ASCII is escaped as `\uXXXX` so the JSON stays printable ASCII inside a Latin-1 `tEXt` chunk.
+ */
+function textOf(record) {
+  const payload = { version: 1, seed: record.seed, profile: record.profile, prompt: record.prompt };
+  return JSON.stringify(payload).replace(
+    /[^\x20-\x7e]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+/**
+ * The bytes a shot hashes and writes: the PNG with its `calotype` `tEXt` chunk after IHDR. Bytes that
+ * are not a walkable PNG pass through untouched, because the door checked only the signature and a
+ * malformed frame is already `verify`'s and `matte`'s skip rather than a second refusal here.
+ */
+function embedded(bytes, record) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) return bytes;
+  const written = pngText(bytes, { calotype: textOf(record) });
+  return written.ok === true ? written.bytes : bytes;
+}
+
+/**
  * One image and its record, sidecar first. The state a kill leaves is the sidecar alone, so a reader
  * that finds an image always finds the sentence that explains it; and an image that cannot land
  * leaves a sidecar the next run overwrites, not a file with no provenance.
  */
 export function writeShot({ root, stamp, name, bytes, record } = {}) {
-  const data = asImage(bytes);
+  const raw = asImage(bytes);
+  const data = embedded(raw, record);
   const digest = sha256(data);
   const sidecar = writeSidecar({ root, stamp, name, record: sidecarOf(record, { bytes: data.length, sha256: digest }) });
   const image = writeImage({ root, stamp, name, bytes: data });
