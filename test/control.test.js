@@ -27,6 +27,7 @@ import { readEvents } from '../src/journal.js';
 import { eventsPath, imagesDir, pausePath, runJsonPath, runsDir } from '../src/paths.js';
 import { PNG_MAGIC, sha256 } from '../src/shots.js';
 import { emptyState, fold, runStatus } from '../src/state.js';
+import { scriptedEngine } from './fake-engine.js';
 import { fastClock, makeRoot, remove, write } from './tree.js';
 
 /** Five rows, so "image 2 of 5" is a sentence about a run with three left to render. */
@@ -56,35 +57,6 @@ function capture() {
     streams: { out: (line = '') => out.push(line), err: (line = '') => err.push(line) },
     out,
     err,
-  };
-}
-
-/**
- * An engine that finishes every prompt, and calls `onStep` on each history poll so a test can do
- * something at a step boundary - emit a signal, write a sentinel - without a thread of its own.
- */
-function scriptedEngine({ onStep = () => {} } = {}) {
-  const calls = { submits: [] };
-  return {
-    baseUrl: 'http://127.0.0.1:8188',
-    calls,
-    async stats() {
-      return { version: '0.3.60', devices: [], vramTotal: 0, vramFree: 0 };
-    },
-    async submit(prompt) {
-      calls.submits.push(prompt);
-      return { promptId: `prompt-${calls.submits.length}`, number: calls.submits.length };
-    },
-    async history(promptId) {
-      const step = Number(promptId.slice('prompt-'.length));
-      onStep(step);
-      return {
-        state: 'done',
-        outputs: { save: { images: [{ filename: `calotype_0000${step}_.png`, subfolder: '', type: 'output' }] } },
-        error: null,
-        raw: {},
-      };
-    },
   };
 }
 

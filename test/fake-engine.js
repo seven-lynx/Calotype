@@ -52,3 +52,48 @@ export function downEngine(baseUrl = 'http://127.0.0.1:8188') {
     failCount: Infinity,
   });
 }
+
+/**
+ * An engine that finishes every prompt, or refuses the ones `answer` names, or goes away on the ones
+ * `die` names, and calls `onStep` on each history poll so a test can do something at a step boundary
+ * - emit a signal, write a sentinel, advance the clock - without a thread of its own. The last hook
+ * is a kill: an `EngineError` leaves `renderStep` as the environment's failure, so a run stops
+ * between two images with the step it was waiting on left underway.
+ */
+export function scriptedEngine({ onStep = () => {}, answer = () => 'done', die = () => false, version = '0.3.60' } = {}) {
+  const calls = { stats: 0, submits: [], histories: [] };
+  return {
+    baseUrl: 'http://127.0.0.1:8188',
+    calls,
+    async stats() {
+      calls.stats += 1;
+      return { version, devices: [], vramTotal: 0, vramFree: 0 };
+    },
+    async submit(prompt) {
+      calls.submits.push(prompt);
+      return { promptId: `prompt-${calls.submits.length}`, number: calls.submits.length };
+    },
+    async history(promptId) {
+      calls.histories.push(promptId);
+      const step = Number(promptId.slice('prompt-'.length));
+      if (die(step)) {
+        throw new EngineError(`the engine went away while step ${step} rendered`, { code: 'unreachable' });
+      }
+      if (answer(step) === 'failed') {
+        return {
+          state: 'failed',
+          outputs: {},
+          error: { type: 'execution_error', message: `node 7 blew up on step ${step}`, nodeId: '7', nodeType: 'KSampler' },
+          raw: {},
+        };
+      }
+      onStep(step);
+      return {
+        state: 'done',
+        outputs: { save: { images: [{ filename: `calotype_0000${step}_.png`, subfolder: '', type: 'output' }] } },
+        error: null,
+        raw: {},
+      };
+    },
+  };
+}

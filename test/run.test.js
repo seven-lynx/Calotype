@@ -13,7 +13,6 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { main } from '../src/cli.js';
-import { EngineError } from '../src/engine/comfyui.js';
 import { PlanError } from '../src/errors.js';
 import { readEvents } from '../src/journal.js';
 import { eventsPath, imagesDir, runJsonPath, runsDir } from '../src/paths.js';
@@ -21,6 +20,7 @@ import { pngTexts } from '../src/png.js';
 import { run, resume } from '../src/run.js';
 import { PNG_MAGIC, sha256 } from '../src/shots.js';
 import { emptyState, fold } from '../src/state.js';
+import { scriptedEngine } from './fake-engine.js';
 import { solid } from './png-fixture.js';
 import { PROFILE, fastClock, makeRoot, read, remove, write } from './tree.js';
 
@@ -45,48 +45,6 @@ function capture() {
     streams: { out: (line = '') => out.push(line), err: (line = '') => err.push(line) },
     out,
     err,
-  };
-}
-
-/**
- * An engine that finishes every prompt, or refuses the ones `answer` names, or goes away on the ones
- * `die` names. The last is a kill: an `EngineError` leaves `renderStep` as the environment's failure,
- * so a run stops between two images with the step it was waiting on left underway.
- */
-function scriptedEngine({ answer = () => 'done', die = () => false, version = '0.3.60' } = {}) {
-  const calls = { stats: 0, submits: [], histories: [] };
-  return {
-    baseUrl: 'http://127.0.0.1:8188',
-    calls,
-    async stats() {
-      calls.stats += 1;
-      return { version, devices: [], vramTotal: 0, vramFree: 0 };
-    },
-    async submit(prompt) {
-      calls.submits.push(prompt);
-      return { promptId: `prompt-${calls.submits.length}`, number: calls.submits.length };
-    },
-    async history(promptId) {
-      calls.histories.push(promptId);
-      const step = Number(promptId.slice('prompt-'.length));
-      if (die(step)) {
-        throw new EngineError(`the engine went away while step ${step} rendered`, { code: 'unreachable' });
-      }
-      if (answer(step) === 'failed') {
-        return {
-          state: 'failed',
-          outputs: {},
-          error: { type: 'execution_error', message: `node 7 blew up on step ${step}`, nodeId: '7', nodeType: 'KSampler' },
-          raw: {},
-        };
-      }
-      return {
-        state: 'done',
-        outputs: { save: { images: [{ filename: `calotype_0000${step}_.png`, subfolder: '', type: 'output' }] } },
-        error: null,
-        raw: {},
-      };
-    },
   };
 }
 
