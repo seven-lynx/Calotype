@@ -71,9 +71,20 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'help', 'live', 'version']);
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
-  assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
+  assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'matte', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
   assert.deepEqual(VERB_FLAGS.graph, { booleans: [], values: [] });
   assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'force', 'help', 'json', 'live', 'logo', 'version']);
+});
+
+test('matte declares --run, --key and --tolerance, and plan is told whose --key it is', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+
+  assert.deepEqual(VERB_FLAGS.matte, { booleans: [], values: ['run', 'key', 'tolerance'] });
+  const { streams, err } = capture();
+  assert.equal(await main(['plan', '--key', '#FF00FF'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /--key is a flag of matte, not of plan/);
 });
 
 test('--dry-run is a boolean of run, and its name is its value', () => {

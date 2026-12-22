@@ -103,6 +103,11 @@ export const VERB_FLAGS = {
   // second export, and no `--live`, which is `doctor`'s probe of the machine rather than a reading of
   // one run's files.
   verify: { booleans: ['logo'], values: ['run'] },
+  // `matte` reads the fold and writes beside the sidecars of the steps the log calls done, so the
+  // flags it reads are which run - the stamp `verify` and `export` take - the key it turns
+  // transparent and the channel tolerance around it. No `--out`, because the matte pair belongs
+  // beside the image it keyed, and no config, engine or clock.
+  matte: { booleans: [], values: ['run', 'key', 'tolerance'] },
   // `run` renders the edition `plan` priced: `--template` and `--vars` choose it the same way, and
   // `--select` and `--from` narrow the grid through the same reader, so the count `plan` prints is
   // the count this verb renders. `--limit` renders a prefix of that edition, which is how a first

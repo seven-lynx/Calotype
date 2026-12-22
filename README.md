@@ -107,6 +107,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | `run.csv` | folds that log into `runs/<stamp>/run.csv`: one row per planned step |
 | `export` | copies the images the log calls done, with their records, into an empty `--out` directory |
 | `verify` | re-hashes those images against the sidecar and the log, and exits 1 when one disagrees |
+| `matte` | keys each done image's key color to alpha, writing `.rgba.png` and `.matte.json` beside the sidecar |
 | `eject` | unloads the models and prints the settled GiB the card reclaimed over a settle window |
 | `help` | the whole surface on one screen |
 

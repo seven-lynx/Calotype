@@ -1,5 +1,7 @@
-// A PNG reader of this tree's own, on `node:zlib` and nothing else: the eight-byte signature, the chunk
-// walk, IHDR, the concatenated IDAT, `inflateSync`, then the five row filters.
+// A PNG reader and writer of this tree's own, on `node:zlib` and nothing else: the eight-byte
+// signature, the chunk walk, IHDR, the concatenated IDAT, `inflateSync`, then the five row filters.
+// The writer is the narrow half: RGBA bytes in, one truecolor-with-alpha frame out, filter 0 and a
+// CRC32 per chunk, because a matte has alpha to put back and no reason to invent an encoder.
 //
 // The tree's only contact with the format was the eight bytes `shots.js` compares at the door, and the
 // questions a rendered frame has to answer are three: how large it is, how many distinct colors it
@@ -11,12 +13,12 @@
 // sentence on the screen and not a stack trace in the middle of an edition.
 //
 // What it reads is the subset a renderer writes: truecolor (2), palette (3) or truecolor with an alpha
-// channel (6), at 8 bits per channel and not interlaced. Alpha is dropped, because a color is what a
-// person sees and an opaque frame is what a renderer this tool talks to writes; a CRC32 is never
-// checked, because nothing here decides anything by one and a fixture would then have to satisfy a
-// check no verb reads.
+// channel (6), at 8 bits per channel and not interlaced. The color is what a person sees and alpha is
+// kept beside it in its own buffer, because a matte needs both; a CRC32 is never checked on read,
+// because nothing here decides anything by one and a fixture would then have to satisfy a check no
+// verb reads. The writer computes the CRC32 a real PNG carries.
 
-import { inflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 
 import { PNG_MAGIC } from './shots.js';
 
@@ -37,6 +39,30 @@ function channelsOf(color) {
 
 /** Every refusal has this shape, so a caller prints the reason and moves to the next image. */
 const refuse = (reason) => ({ ok: false, reason });
+
+/** The CRC32 table every PNG chunk carries, built once from the polynomial the spec names. */
+const CRC_TABLE = new Int32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let value = n;
+  for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+  CRC_TABLE[n] = value;
+}
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** One chunk: length, type, data, and the CRC the type and data have together. */
+function chunk(type, data) {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, 'latin1');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+  return Buffer.concat([head, data, crc]);
+}
 
 /** The PNG predictor, written out because the spec's own `p` is a number and not a picture. */
 function paeth(left, up, corner) {
@@ -189,6 +215,7 @@ export function pngRead(bytes) {
 
   const palette = plte === undefined ? Buffer.alloc(0) : plte.data;
   const pixels = Buffer.alloc(head.width * head.height * 3);
+  const alpha = Buffer.alloc(head.width * head.height, 255);
   const seen = new Set();
   for (let index = 0; index < head.width * head.height; index += 1) {
     const at = index * channels;
@@ -204,18 +231,19 @@ export function pngRead(bytes) {
       green = palette[entry + 1];
       blue = palette[entry + 2];
     } else {
-      // An alpha channel (color 6) is dropped here: a color is what a person sees, and the frame's
-      // opacity is not a fact this tool decides anything by.
+      // An alpha channel (color 6) is kept beside the color: a matte reads both, and a color alone
+      // is what a hash check cannot see had been keyed.
       red = flat.bytes[at];
       green = flat.bytes[at + 1];
       blue = flat.bytes[at + 2];
+      if (channels === 4) alpha[index] = flat.bytes[at + 3];
     }
     pixels[index * 3] = red;
     pixels[index * 3 + 1] = green;
     pixels[index * 3 + 2] = blue;
     seen.add((red << 16) | (green << 8) | blue);
   }
-  return { ok: true, width: head.width, height: head.height, colors: seen.size, pixels };
+  return { ok: true, width: head.width, height: head.height, colors: seen.size, pixels, alpha };
 }
 
 /** How many distinct colors one frame holds, which is the whole of what a flat-frame check needs. */
@@ -242,6 +270,7 @@ export function pngScale(bytes, size) {
     return refuse(`${size} is larger than the frame's ${width}x${height}, and this reads pixels, not invents them`);
   }
   const out = Buffer.alloc(size * size * 3);
+  const outAlpha = Buffer.alloc(size * size);
   const seen = new Set();
   for (let ty = 0; ty < size; ty += 1) {
     const yFrom = Math.floor((ty * height) / size);
@@ -252,13 +281,16 @@ export function pngScale(bytes, size) {
       let red = 0;
       let green = 0;
       let blue = 0;
+      let opacity = 0;
       let count = 0;
       for (let y = yFrom; y < yTo; y += 1) {
         for (let x = xFrom; x < xTo; x += 1) {
-          const at = (y * width + x) * 3;
+          const pixel = y * width + x;
+          const at = pixel * 3;
           red += pixels[at];
           green += pixels[at + 1];
           blue += pixels[at + 2];
+          opacity += read.alpha[pixel];
           count += 1;
         }
       }
@@ -266,8 +298,50 @@ export function pngScale(bytes, size) {
       out[at] = Math.round(red / count);
       out[at + 1] = Math.round(green / count);
       out[at + 2] = Math.round(blue / count);
+      outAlpha[ty * size + tx] = Math.round(opacity / count);
       seen.add((out[at] << 16) | (out[at + 1] << 8) | out[at + 2]);
     }
   }
-  return { ok: true, width: size, height: size, colors: seen.size, pixels: out };
+  return { ok: true, width: size, height: size, colors: seen.size, pixels: out, alpha: outAlpha };
+}
+
+/**
+ * One truecolor-with-alpha frame from its RGBA bytes: signature, IHDR, one filter-0 IDAT, IEND, and
+ * a CRC32 per chunk. The size and length are refused as a value for the reason the reader refuses:
+ * a buffer that is not `width * height * 4` bytes is not a frame, and a PNG writer that renamed one
+ * would leave a file only its own reader could explain.
+ */
+export function pngWrite({ width, height, pixels } = {}) {
+  if (!Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1) {
+    return refuse(`the frame is ${JSON.stringify(width)}x${JSON.stringify(height)}, and both sides are whole numbers at least 1`);
+  }
+  if (width * height > MAX_PIXELS) return refuse(`the frame is ${width}x${height}, larger than this writer encodes`);
+  if (!ArrayBuffer.isView(pixels)) return refuse('the pixels are not bytes this writer walks');
+  const rgba = Buffer.from(pixels.buffer, pixels.byteOffset, pixels.byteLength);
+  const needed = width * height * 4;
+  if (rgba.length !== needed) {
+    return refuse(`${rgba.length} RGBA bytes were given, and ${width}x${height} needs ${needed}`);
+  }
+
+  const stride = width * 4;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y += 1) {
+    const at = y * (stride + 1);
+    raw[at] = 0;
+    rgba.copy(raw, at + 1, y * stride, (y + 1) * stride);
+  }
+
+  const ihdr = Buffer.alloc(IHDR_BYTES);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+
+  const bytes = Buffer.concat([
+    SIGNATURE,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  return { ok: true, bytes };
 }

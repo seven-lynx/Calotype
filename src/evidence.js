@@ -68,7 +68,9 @@ import {
   criticPath,
   eventsPath,
   imagePath,
+  mattePath,
   runCsvPath,
+  rgbaPath,
   sidecarPath,
 } from './paths.js';
 import { pngRead } from './png.js';
@@ -193,7 +195,8 @@ function insideRuns(root, target) {
  * One done step's two files, as `naming.js` and the log spell them, and a refusal when either is not
  * there: the log calls the step done and the edition is missing its record of it, so this is a hole to
  * report and not a file to skip. `statSync` answers before anything is copied, which is what makes the
- * refusal leave the target untouched rather than half full.
+ * refusal leave the target untouched rather than half full. A step `calotype matte` keyed also carries
+ * its `.rgba.png` and `.matte.json` pair, and half a pair is the same kind of hole as half a step.
  */
 function sourcesOf(root, stamp, step) {
   const ordinal = String(step.step).padStart(STEP_WIDTH, '0');
@@ -219,7 +222,31 @@ function sourcesOf(root, stamp, step) {
       );
     }
   }
-  return { sidecar, image };
+  const matte = {
+    rgba: rgbaPath(root, stamp, stem),
+    record: mattePath(root, stamp, stem),
+  };
+  const hasRgba = isFile(matte.rgba);
+  const hasRecord = isFile(matte.record);
+  if (hasRgba || hasRecord) {
+    if (!hasRgba || !hasRecord) {
+      const missing = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${path.basename(hasRgba ? matte.record : matte.rgba)}`;
+      throw new PlanError(
+        `${missing} is missing, and its matte ${hasRgba ? 'image' : 'record'} is on disk - export copies a whole matte pair or none of it`,
+      );
+    }
+    return { sidecar, image, matte };
+  }
+  return { sidecar, image, matte: null };
+}
+
+/** Whether a path is a file on disk, answering false for a missing or unreadable one. */
+function isFile(file) {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -250,15 +277,16 @@ export function exportEdition(options = {}) {
   emptyTarget(target, given);
   const files = done.map((step) => sourcesOf(root, stamp, step));
 
-  for (const { sidecar, image } of files) {
-    for (const source of [sidecar, image]) {
+  for (const { sidecar, image, matte } of files) {
+    const sources = matte === null ? [sidecar, image] : [sidecar, image, matte.record, matte.rgba];
+    for (const source of sources) {
       writeAtomic(path.join(target, path.basename(source)), readFileSync(source));
     }
   }
 
   const lines = [];
   for (const warning of state.warnings) lines.push(`warn  ${warning.message}`);
-  const copied = files.length * 2;
+  const copied = files.reduce((count, one) => count + (one.matte === null ? 2 : 4), 0);
   const steps = `${done.length} of ${state.counts.planned} ${state.counts.planned === 1 ? 'step' : 'steps'}`;
   lines.push(`${'wrote'.padEnd(LABEL_WIDTH)}${given} - ${copied} ${copied === 1 ? 'file' : 'files'} from ${steps}`);
   return { code: 0, lines, files: copied };

@@ -55,6 +55,12 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `runs/<stamp>/images/0002__...png is missing, and the log calls step 0002 done - critic reviews the edition the record describes, or none of it` | the log says the step happened and the file is not on disk, so there is no image to show the model | restore the file, or review a run that is whole |
 | `runs/<stamp>/images/0002__....json records no prompt, so there is nothing to read the image against` | the sidecar is there and says nothing about the sentence its image came from | render the step again, or fix the sidecar from the log |
 | `no runs in runs/ - a run writes one under its stamp, and there is nothing to review yet` | the project holds no run, in the wording `critic` gives the refusal `export` and `verify` also give | `calotype run`, then `calotype critic` |
+| `matte needs --key '#RRGGBB': the color to key out` | `matte` keys one color transparent and no `--key` was given | pass `--key '#FF00FF'` |
+| `--key "magenta" is not a #RRGGBB color (for example #FF00FF)` | the key is a hex color, not a name | quote `--key '#FF00FF'` |
+| `--tolerance "256" is not a whole number from 0 to 255` | tolerance is the greatest per-channel difference from the key, and a channel holds 0..255 | pass `--tolerance 5`, or drop it for the exact key |
+| `no step in runs/<stamp>/ is done, and there is nothing to matte yet` | the run has no done image to key | finish it with `calotype resume`, or name another run |
+| `runs/<stamp>/images/0002__...json is missing, and the log calls step 0002 done - matte keys the edition the record describes, or none of it` | the log says the step happened and its file is not on disk, so `matte` refuses before writing any pair | restore the file, or key a run that is whole |
+| `runs/<stamp>/images/0002__....rgba.png is missing, and its matte record is on disk - export copies a whole matte pair or none of it` | a matte pair is one record and one image, and export refuses half of one | rerun `calotype matte`, or remove the leftover half |
 
 ## exit 2 - the machine
 

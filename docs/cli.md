@@ -435,7 +435,9 @@ calotype export --out DIR [--run STAMP]
 
 An edition handed to someone else: the images the log calls `done`, each with the sidecar beside
 it, copied flat into `DIR` - no `images/` under it, because the recipient wants the pictures and
-their prompts rather than this project's layout. The last line is
+their prompts rather than this project's layout. A step `calotype matte` keyed carries its
+`.rgba.png` and `.matte.json` pair beside the original image and sidecar too, four files for that
+step; a step that holds only one of the matte pair is refused like any other hole. The last line is
 `wrote   editions/smoke - 6 files from 3 of 4 steps`.
 
 The target has to be empty or not there yet, and it may not resolve inside `runs/`: the log and the
@@ -449,8 +451,10 @@ whole is the failure this verb exists to prevent.
   directory that is not empty, or a path that is a file, is a plan error.
 - `--run STAMP` - which run. The default is the newest.
 - Exits 0, 3 (no `--out`, a target inside `runs/` or not empty, no step done, a done step whose
-  files are gone, a stamp that does not exist), or 2 when a directory cannot be read.
-- Writes only inside `DIR`: two files per done step, each through `writeAtomic`.
+  files are gone, a matte pair with one file missing, a stamp that does not exist), or 2 when a
+  directory cannot be read.
+- Writes only inside `DIR`: two files per done step, or four with a matte pair, each through
+  `writeAtomic`.
 
 ## calotype verify
 
@@ -486,6 +490,36 @@ other: the flag widens what is checked and changes nothing about how the report 
 - Exits 0 when every image agrees, 1 when any line is `FAIL` (the edition on disk is not the one
   the log recorded), 3 for a stamp that does not exist, 2 when a file cannot be read.
 - Writes nothing.
+
+## calotype matte
+
+```powershell
+calotype matte [--run STAMP] --key '#RRGGBB' [--tolerance N]
+```
+
+Keys the images the log calls `done` to alpha: each done image is read as a PNG and written beside
+the original as `runs/<stamp>/images/<stem>.rgba.png`, with a record in
+`runs/<stamp>/images/<stem>.matte.json` holding `version`, `key`, `tolerance`, `step`, `stem`,
+`pixelsKeyed`, `pixelsLeftOver`, `bytes` and `sha256`. A pixel whose greatest difference in any one
+channel from the key is at most the tolerance gets alpha 0; every other pixel keeps its alpha (255
+for an opaque render). The original PNG, its sidecar and the log are never rewritten: `verify`
+re-hashes the bytes the run recorded, so the matte is a second file and a second record.
+
+Output is warnings first, then one `matte` line per image naming the `.rgba.png` and its two pixel
+counts, then `wrote   runs/<stamp>/images/ - 2 matte pairs, 2 keyed, 6 left over`. A `skip` line is a
+frame the codec could not read, and it writes no pair for that image.
+
+- `--run STAMP` - which run. The default is the newest in `runs/`.
+- `--key '#RRGGBB'` - the color to key out, required. Anything that is not `#` plus six hex digits is
+  a plan error naming the flag.
+- `--tolerance N` - the greatest channel difference from the key that still counts as the key, a
+  whole number from 0 to 255, default 0. The field `#FA02FA` is 5 from `#FF00FF` and is keyed at 5.
+- Exits 0 (a pass, including a frame the codec skipped), 3 (no `--key`, a malformed key, a tolerance
+  outside 0..255, no run, a run with nothing done, or a done step whose image or sidecar is gone), or
+  2 when a file cannot be read.
+- Writes `images/<stem>.rgba.png` and `images/<stem>.matte.json` per done step and nothing else. No
+  config, no engine, no clock. `calotype export` copies the pair beside the original image and sidecar
+  when a step has it, and refuses a step that holds only one of the two.
 
 ## calotype eject
 
