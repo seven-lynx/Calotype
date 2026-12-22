@@ -49,6 +49,20 @@ function logged(root, events, stamp = STAMP) {
   return root;
 }
 
+/** A log written through the journal with a moving clock, so the stop's elapsed is measurable. */
+function stamped(root, steps, stamp = STAMP) {
+  mkdirSync(runDir(root, stamp), { recursive: true });
+  let at = Date.parse('2026-12-02T19:00:00.000Z');
+  const clock = { now: () => at, sleep: async () => {} };
+  const journal = openJournal({ file: eventsPath(root, stamp), clock });
+  for (const [event, gap = 0] of steps) {
+    at += gap;
+    journal.append(event);
+  }
+  journal.close();
+  return root;
+}
+
 /** `main`, with an engine that would throw if anything reached for it, and a fetch that would too. */
 async function report(root, argv = ['status']) {
   const { streams, out, err } = capture();
@@ -230,6 +244,87 @@ test('a failed step is named with its reason, and the run is failed', async (t) 
   assert.equal(code, 0);
   assert.equal(out[1], 'status  failed');
   assert.match(out.join('\n'), /^FAIL {2}0001 {2}engine answered 500 at \/prompt: bad node$/m);
+});
+
+test('a budget pause prints its stop line and elapsed minutes, and --json carries both', async (t) => {
+  const root = stamped(project(t), [
+    [{ type: 'run.start', stamp: STAMP, planned: 5 }, 0],
+    [{ type: 'step.start', step: 1 }, 0],
+    [{ type: 'step.done', step: 1, seed: 42, image: '0001__a__s42.png' }, 30_000],
+    [{ type: 'step.start', step: 2 }, 0],
+    [{ type: 'step.done', step: 2, seed: 43, image: '0002__b__s43.png' }, 30_000],
+    [{ type: 'run.pause', reason: 'budget', after: 2, minutes: 1 }, 0],
+  ]);
+  const { code, out, err } = await report(root);
+
+  assert.equal(code, 0);
+  assert.deepEqual(err, []);
+  assert.equal(out[1], 'status  paused');
+  assert.equal(out[3], 'stop    the 1-minute budget ran out after 2 steps');
+  assert.equal(out[4], 'elapsed 1.0 min');
+
+  const document = JSON.parse((await report(root, ['status', '--json'])).out.join('\n'));
+  assert.deepEqual(document.stop, {
+    type: 'pause',
+    reason: 'budget',
+    after: 2,
+    minutes: 1,
+    ts: document.stop.ts,
+    elapsedMs: 60_000,
+  });
+  assert.equal(typeof document.stop.ts, 'string');
+  assert.equal(document.elapsedMs, 60_000);
+});
+
+test('signal, sentinel and abort stops print their sentence and elapsed line', async (t) => {
+  const signalRoot = stamped(project(t), [
+    [{ type: 'run.start', stamp: STAMP, planned: 3 }, 0],
+    [{ type: 'step.done', step: 1, seed: 42, image: '0001__a__s42.png' }, 30_000],
+    [{ type: 'run.pause', reason: 'signal', after: 1 }, 0],
+  ]);
+  const signal = await report(signalRoot);
+  assert.match(signal.out.join('\n'), /^stop {4}paused on SIGINT after 1 step$/m);
+  assert.match(signal.out.join('\n'), /^elapsed 0\.5 min$/m);
+
+  const sentinelRoot = stamped(project(t), [
+    [{ type: 'run.start', stamp: STAMP, planned: 3 }, 0],
+    [{ type: 'step.done', step: 1, seed: 42, image: '0001__a__s42.png' }, 30_000],
+    [{ type: 'run.pause', reason: 'sentinel', after: 1 }, 0],
+  ]);
+  const sentinel = await report(sentinelRoot);
+  assert.match(
+    sentinel.out.join('\n'),
+    /^stop {4}paused on the \.pause file in the run's directory after 1 step$/m,
+  );
+  assert.match(sentinel.out.join('\n'), /^elapsed 0\.5 min$/m);
+
+  const abortRoot = stamped(project(t), [
+    [{ type: 'run.start', stamp: STAMP, planned: 3 }, 0],
+    [{ type: 'step.done', step: 1, seed: 42, image: '0001__a__s42.png' }, 60_000],
+    [{ type: 'run.abort', reason: 'signal', after: 1 }, 0],
+  ]);
+  const abort = await report(abortRoot);
+  assert.equal(abort.out[1], 'status  aborted');
+  assert.match(abort.out.join('\n'), /^stop {4}aborted on SIGINT after 1 step$/m);
+  assert.match(abort.out.join('\n'), /^elapsed 1\.0 min$/m);
+});
+
+test('a finished run prints no stop or elapsed line, and --json says null', async (t) => {
+  const root = stamped(project(t), [
+    [{ type: 'run.start', stamp: STAMP, planned: 1 }, 0],
+    [{ type: 'step.done', step: 1, seed: 42, image: '0001__a__s42.png' }, 30_000],
+    [{ type: 'run.end' }, 0],
+  ]);
+  const { code, out } = await report(root);
+
+  assert.equal(code, 0);
+  assert.equal(out[1], 'status  done');
+  assert.equal(out.some((line) => line.startsWith('stop')), false);
+  assert.equal(out.some((line) => line.startsWith('elapsed')), false);
+
+  const document = JSON.parse((await report(root, ['status', '--json'])).out.join('\n'));
+  assert.equal(document.stop, null);
+  assert.equal(document.elapsedMs, null);
 });
 
 test('status is in the help, because it works', async (t) => {
