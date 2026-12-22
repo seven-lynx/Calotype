@@ -112,7 +112,7 @@ test('a word that is not a boolean is a PlanError naming the flag and what it ta
 });
 
 test('booleanNames is the global pair plus the flags the verb declares', () => {
-  assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'help', 'live', 'version']);
+  assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'help', 'json', 'live', 'version']);
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
   assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['contact', 'critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'matte', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
@@ -296,7 +296,7 @@ test('a flag nobody meant is refused without a guess', () => {
   assert.throws(
     () => checkFlags({ nope: true }, 'doctor'),
     (error) =>
-      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --accept-license, --profile\)/.test(error.message),
+      error instanceof PlanError && /--nope is not a flag of doctor \(it reads --live, --accept-license, --json, --profile\)/.test(error.message),
   );
   assert.equal(nearestFlag('life'), 'live');
   assert.equal(nearestFlag('prof'), 'profile');

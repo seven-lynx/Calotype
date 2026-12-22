@@ -110,6 +110,18 @@ test('doctor --profile reads the profile the flag names', async (t) => {
   assert.match(out.join('\n'), /have: klein-4b-fp8/);
 });
 
+test('doctor --json prints one parseable document and the same exit code', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, out, err } = capture();
+  assert.equal(await main(['doctor', '--json'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 0, err.join('\n'));
+  const document = JSON.parse(out.join('\n'));
+  assert.equal(document.version, 1);
+  assert.equal(document.code, 0);
+  assert.equal(document.reports[0].profile, 'klein-4b-fp8');
+});
+
 test('a broken calotype.json is a plan error at the CLI boundary', async (t) => {
   const root = makeRoot();
   t.after(() => remove(root));

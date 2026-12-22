@@ -34,6 +34,35 @@ test('offline, a clean project passes and says which checks it skipped', async (
   assert.match(text(result), /summary\s+5 ok, 0 warn, 0 FAIL, 3 skip/);
 });
 
+test('--json returns one versioned document with the checks and summary', async (t) => {
+  const root = project(t);
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, json: true });
+  assert.equal(result.code, 0);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.version, 1);
+  assert.equal(document.code, 0);
+  assert.deepEqual(document.summary, { ok: 5, warn: 0, fail: 0, skip: 3 });
+  assert.equal(document.reports.length, 1);
+  assert.equal(document.reports[0].profile, 'klein-4b-fp8');
+  assert.equal(document.reports[0].code, 0);
+  assert.deepEqual(document.reports[0].summary, document.summary);
+  assert.equal(document.reports[0].checks.length, 8);
+  assert.ok(document.reports[0].checks.some((check) => check.label === 'engine' && check.level === 'skip'));
+});
+
+test('--json carries the same exit code the text report returns', async (t) => {
+  const root = project(t, {
+    'profiles/dev.json': `${JSON.stringify({ ...PROFILE, name: 'dev', license: 'non-commercial' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, fetch: noFetch, profile: 'dev', json: true });
+  assert.equal(result.code, 3);
+  const document = JSON.parse(result.lines.join('\n'));
+  assert.equal(document.code, 3);
+  assert.equal(document.summary.fail, 1);
+  assert.equal(document.reports[0].profile, 'dev');
+  assert.equal(document.reports[0].code, 3);
+});
+
 test('live, a healthy engine reports its version and its memory', async (t) => {
   const root = project(t);
   const result = await doctor({ root, engine: fakeEngine(), live: true, fetch: noFetch });

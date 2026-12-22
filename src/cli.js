@@ -181,6 +181,7 @@ export async function main(
         live: opts.live === true,
         profile: typeof opts.profile === 'string' ? opts.profile : '',
         acceptLicense: opts['accept-license'] === true,
+        json: opts.json === true,
         fetch,
       });
       printLines(streams.out, result.lines);

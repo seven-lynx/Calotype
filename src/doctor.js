@@ -17,6 +17,7 @@ import { licenseOf, loadProfile } from './profiles.js';
 const LABEL_WIDTH = 9;
 const GIB = 1024 ** 3;
 const LOOPBACK = /^(localhost|\[::1\]|::1|127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i;
+const REPORT_VERSION = 1;
 
 function gib(value) {
   return (value / GIB).toFixed(1);
@@ -48,6 +49,19 @@ function checkUrl(value) {
 function format(checks) {
   const width = Math.max(LABEL_WIDTH, ...checks.map((check) => check.label.length + 1));
   return checks.map((check) => `${check.level.padEnd(5)}${check.label.padEnd(width)}${check.message}`);
+}
+
+function summaryOf(checks) {
+  const count = (level) => checks.filter((check) => check.level === level).length;
+  const fails = count('FAIL');
+  const warns = count('warn');
+  const skips = count('skip');
+  return { ok: checks.length - fails - warns - skips, warn: warns, fail: fails, skip: skips };
+}
+
+function codeOf(checks) {
+  const fails = checks.filter((check) => check.level === 'FAIL');
+  return fails.length === 0 ? 0 : fails.some((check) => check.scope === 'plan') ? 3 : 2;
 }
 
 /**
@@ -101,6 +115,7 @@ export async function doctor(options = {}) {
     profile = '',
     acceptLicense = false,
     fetch = globalThis.fetch,
+    json = false,
   } = options;
 
   const checks = [];
@@ -208,15 +223,22 @@ export async function doctor(options = {}) {
     add('skip', 'disk', `cannot read free space: ${error.message}`);
   }
 
+  const code = codeOf(checks);
+  const summary = summaryOf(checks);
+  const report = { profile: wanted, code, summary, checks };
+  const reports = [report];
+  if (json) {
+    const document = { version: REPORT_VERSION, code, summary, reports };
+    return { code, checks, lines: JSON.stringify(document, null, 2).split('\n'), reports, profile: loaded };
+  }
   const fails = checks.filter((check) => check.level === 'FAIL');
   const warns = checks.filter((check) => check.level === 'warn');
   const skips = checks.filter((check) => check.level === 'skip');
-  const code = fails.length === 0 ? 0 : fails.some((check) => check.scope === 'plan') ? 3 : 2;
   const lines = format(checks);
   lines.push('');
   lines.push(
     `summary  ${checks.length - fails.length - warns.length - skips.length} ok, ${warns.length} warn, ` +
       `${fails.length} FAIL, ${skips.length} skip`,
   );
-  return { code, checks, lines, profile: loaded };
+  return { code, checks, lines, reports, profile: loaded };
 }
