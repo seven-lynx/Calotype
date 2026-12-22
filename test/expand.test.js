@@ -72,6 +72,59 @@ test('expand writes one page, a heading per grid row and the longer sentence und
   assert.match(text, /wrote\s+prompts\/smoke--grid\.md/);
 });
 
+test('a template cross key expands every primary times cross row into a named page', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n';
+  const root = project({
+    'templates/smoke.md': template,
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  t.after(() => remove(root));
+  const fake = sidecar();
+  const { streams, out } = capture();
+  assert.equal(await main(['expand'], streams, root, { fetch: fake.fetch }), 0);
+
+  assert.equal(fake.calls.length, 4, 'one chat call per combined row');
+  assert.equal(
+    fake.calls[0].body.messages.at(-1).content,
+    'a matte black tumbler on an oak desk, soft box light',
+  );
+  assert.equal(
+    fake.calls[1].body.messages.at(-1).content,
+    'a matte black tumbler on an oak desk, overcast window light',
+  );
+  const page = read(root, 'prompts/smoke--grid--looks.md');
+  assert.match(page, /^# templates\/smoke\.md x vars\/grid\.csv x vars\/looks\.csv$/m);
+  assert.match(page, /^## a matte black tumbler x studio$/m);
+  assert.match(page, /^## a steel kettle x window$/m);
+  const text = out.join('\n');
+  assert.match(
+    text,
+    /^expand\s+templates\/smoke\.md x vars\/grid\.csv x vars\/looks\.csv at qwen3:8b - 4 rows$/m,
+  );
+  assert.match(text, /wrote\s+prompts\/smoke--grid--looks\.md/);
+});
+
+test('expand --select chooses primary rows before the cross product', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n';
+  const root = project({
+    'templates/smoke.md': template,
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  t.after(() => remove(root));
+  const side = sidecar();
+  const { streams, out } = capture();
+  assert.equal(
+    await main(['expand', '--select', 'a steel kettle'], streams, root, { fetch: side.fetch }),
+    0,
+  );
+  assert.equal(side.calls.length, 2, 'one selected subject times two compositions');
+  const page = read(root, 'prompts/smoke--grid--looks.md');
+  assert.match(page, /^## a steel kettle x studio$/m);
+  assert.match(page, /^## a steel kettle x window$/m);
+  assert.doesNotMatch(page, /a matte black tumbler/);
+  assert.match(out.join('\n'), /^expand .* - 2 rows$/m);
+});
+
 test('every row is one chat call, with the model and the sentence the grid made', async (t) => {
   const root = project();
   t.after(() => remove(root));

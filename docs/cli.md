@@ -184,6 +184,15 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   and templates that resolve to different profiles exit 3 because one edition has one profile.
 - `--vars NAME` - the stem, with or without `.csv`, under the same rule, repeated beside its
   template. A path is refused: `..` in a flag is how a verb reads a file nobody in this project wrote.
+- `cross: NAME` - a template's frontmatter key naming a second grid under `vars/` (stem, with or
+  without `.csv`; a path is refused the same way). Every selected row of the primary grid is
+  multiplied by every row of that grid in primary-then-cross order, so 33 subjects and 3
+  compositions stay two files. Each combined row is named `<primary> x <cross>` and carries both
+  grids' values; `--select` and `--from` speak the primary grid before the product. The header joins
+  all three files (`templates/X.md x vars/A.csv x vars/B.csv`) and counts the product's rows, and
+  each edition's `cross` descriptor carries the second grid's file, columns and rows. A column name
+  both grids declare, a `cross:` naming no grid, and a `cross:` naming the same grid as `--vars` exit
+  3.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
   written in, and a name no row carries, or one two rows share, is exit 3 naming the flag.
@@ -195,7 +204,8 @@ in the sentence, because a PNG compresses and a rounded number is not a measurem
   of the report prints.
 - Exits 0, or 3 (no template, no grid, a placeholder with no column, a `count:` that is not 1 or
   more, a profile that cannot be loaded, a licence the table does not allow and `--accept-license`
-  has not answered, unequal repeated pair counts, or templates naming different profiles).
+  has not answered, unequal repeated pair counts, templates naming different profiles, a cross
+  grid that names no grid, shares a column with the primary grid, or is the same grid as `--vars`).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
   manifests and logs under `runs/` are read for the measured fallback and are never written.
 
@@ -234,12 +244,16 @@ no artist. It is guidance and not a check: nothing here refuses over what the mo
   reader: only the named rows are sent to the model, one chat call and one heading each, and `--from`
   is measured from the top of the full grid before `--select` intersects it. An unknown row or an
   empty selection is exit 3 before any call is made.
+- A template's `cross: NAME` multiplies the selected primary rows before any call, as `plan` does:
+  one chat call per combined row with the merged values, the heading `<primary> x <cross>`, the
+  report and page header joining `template x vars x cross`, and the default page path
+  `prompts/<template>--<vars>--<cross>.md` so two cross grids cannot overwrite one page.
 - `--out FILE` - where the page lands, relative to the project or absolute. The default is
   `prompts/<template>--<vars>.md`, so a second grid writes `prompts/smoke--second.md` and cannot
   overwrite the first page. A directory is refused.
 - Exits 0, 2 (the sidecar is down, answered 5xx, or answered nothing usable) or 3 (no template, no
-  grid, a placeholder with no column, a `calotype.json` that emptied `ollama.url` or
-  `ollama.textModel`, `--out` naming a directory).
+  grid, a placeholder with no column, the cross-grid refusals `plan` names, a `calotype.json` that
+  emptied `ollama.url` or `ollama.textModel`, `--out` naming a directory).
 - Writes `prompts/<template>--<vars>.md`, or the file `--out` names, and nothing else. It opens no run
   and appends no event: a page is not a record of an image, and `plan` still prices the images.
 
@@ -358,6 +372,9 @@ report `calotype status` prints.
   `run.json` per pair and each sidecar naming its own pair's template and `negative`. A single value
   broadcasts across the other side's pairs; unequal pair counts or templates naming different
   profiles exit 3.
+- A template's `cross:` grid is part of the same flat edition: `run` hashes it, records
+  `vars.cross: {file, sha256}` on each pair's `editions` entry (the top-level `vars` inherits the
+  first pair), and each sidecar carries the combined row name and merged `vars`.
 - One SIGINT finishes the image in flight and pauses: the log ends on `run.pause` with `reason` and
   `after` (`signal`, `sentinel` or `budget`; a budget stop also carries the budget's `minutes`), the
   code is 0, and `calotype resume` renders the rest. A second SIGINT aborts (`run.abort`, code 4). A
@@ -387,8 +404,9 @@ calotype resume [--run STAMP] [--accept-license]
 
 Finishes the edition a run began, rendering only the steps the log does not call `done` or
 `skipped`. The log is the plan and `run.json` is the inputs: every template pair's template and grid
-(from `manifest.editions`, falling back to the single top-level pair for older manifests), the
-profile and the graph are re-read and their hashes have to be the ones the manifest recorded, so a
+and cross grid (from `manifest.editions`, falling back to the single top-level pair for older
+manifests), the profile and the graph are re-read and their hashes have to be the ones the manifest
+recorded, so a changed cross grid is refused at exit 3 with the same changed-input sentence, and a
 resumed step is rendered at the seed its sidecar will say rather than at a second draw. The output is `run`'s,
 because the line is one implementation: the warnings, then one `step` line per image as it lands - the
 edition's ordinal, `done` or `fail`, and the `ms` the event recorded - then a `stop` line if there was
@@ -411,7 +429,8 @@ one, then the report `calotype status` prints.
   `run.resume` is appended, so a resume that cannot happen leaves the log as the run left it), 3
   (nothing to resume; an input changed since the manifest was written; a manifest that is missing, is
   not JSON, or comes from another build; a log that plans a different number of steps than the edition
-  holds; a pair count that disagrees with the manifest), 4 (aborted: the log is whole, and the next
+  holds; a pair count that disagrees with the manifest; a changed cross grid), 4 (aborted: the log is
+  whole, and the next
   `resume` finishes it).
 - Writes into the same `runs/<stamp>/` the run opened. Never a second directory.
 

@@ -18,9 +18,9 @@ import { PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { OllamaError, createOllama } from './ollama.js';
 import { promptPath, templatesDir, varsDir } from './paths.js';
-import { choose } from './plan.js';
+import { choose, crossOf, rowWhere } from './plan.js';
 import { fillTemplate, parseTemplate } from './template.js';
-import { parseVars, selectRows } from './vars.js';
+import { crossGrid, parseVars, selectRows } from './vars.js';
 
 /** The label column of the report: one space past `expand`, which is the widest label it prints. */
 const LABEL_WIDTH = 8;
@@ -64,9 +64,12 @@ function settingsFor(config) {
  * to write it outside the project - and a directory is refused, since `writeAtomic` would rename onto
  * whatever it found there and report a file nobody named.
  */
-function targetOf({ root, template, vars, out }) {
+function targetOf({ root, template, vars, cross, out }) {
   const given = String(out ?? '').trim();
-  if (given === '') return promptPath(root, template.name, vars.name);
+  if (given === '') {
+    const gridName = cross === null ? vars.name : `${vars.name}--${cross.name}`;
+    return promptPath(root, template.name, gridName);
+  }
   const file = path.resolve(root, given);
   if (/[\\/]$/.test(given) || (existsSync(file) && statSync(file).isDirectory())) {
     throw new PlanError(`--out takes a file, not a directory: ${given}`);
@@ -90,8 +93,9 @@ function wordsIn(text) {
  * order. A heading per row rather than a list, because the page is meant to be edited - a person
  * rewrites one row's sentence, renders it, and reads the picture against the heading it belongs to.
  */
-function render({ source, gridFile, rows }) {
-  const lines = [`# ${source.where} x ${gridFile.where}`, ''];
+function render({ source, gridFile, crossFile, rows }) {
+  const described = [source.where, gridFile.where, ...(crossFile === null ? [] : [crossFile.where])].join(' x ');
+  const lines = [`# ${described}`, ''];
   for (const row of rows) lines.push(`## ${row.name}`, '', row.expanded, '');
   return lines.join('\n');
 }
@@ -102,10 +106,11 @@ function render({ source, gridFile, rows }) {
  * answered in six is a row worth looking at, and the number counts the file just written rather than
  * guessing about it.
  */
-function report({ source, gridFile, model, rows, target, root }) {
+function report({ source, gridFile, crossFile, model, rows, target, root }) {
   const countWidth = Math.max(COUNT_WIDTH, ...rows.map((row) => String(row.words).length));
+  const described = [source.where, gridFile.where, ...(crossFile === null ? [] : [crossFile.where])].join(' x ');
   const lines = [
-    `${'expand'.padEnd(LABEL_WIDTH)}${source.where} x ${gridFile.where} at ${model} - ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`,
+    `${'expand'.padEnd(LABEL_WIDTH)}${described} at ${model} - ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`,
     '',
     `row  ${'words'.padEnd(countWidth)}  name`,
   ];
@@ -142,15 +147,35 @@ export async function expand(options = {}) {
 
   const source = choose({ dir: templatesDir(root), kind: 'template', name: template });
   const parsed = parseTemplate(readFileSync(source.file, 'utf8'), { file: source.where });
-  const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: vars });
+  const crossFile = crossOf(parsed, source, root);
+  const gridFile = choose({
+    dir: varsDir(root),
+    kind: 'vars',
+    name: vars,
+    not: crossFile === null ? '' : crossFile.name,
+  });
+  if (crossFile !== null && crossFile.file === gridFile.file) {
+    throw new PlanError(
+      `${source.where}: cross ${JSON.stringify(crossFile.name)} picks the same grid as --vars - two grids multiply two different tables`,
+    );
+  }
   const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
   const selected = selectRows(grid, { select, from }, { where: gridFile.where });
+  const crossParsed =
+    crossFile === null ? null : parseVars(readFileSync(crossFile.file, 'utf8'), { file: crossFile.where });
+  const chosen =
+    crossParsed === null
+      ? selected
+      : crossGrid({ columns: grid.columns, rows: selected }, crossParsed, {
+          mainWhere: gridFile.where,
+          crossWhere: crossFile.where,
+        }).rows;
 
-  const target = targetOf({ root, template: source, vars: gridFile, out });
+  const target = targetOf({ root, template: source, vars: gridFile, cross: crossFile, out });
 
   const rows = [];
-  for (const row of selected) {
-    const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
+  for (const row of chosen) {
+    const prompt = fillTemplate(parsed, row.values, rowWhere(row, gridFile.where));
     const answer = await ollama.chat({
       model,
       messages: [
@@ -163,18 +188,18 @@ export async function expand(options = {}) {
       // The client refuses a message with no content; an answer of nothing but spaces would still give a
       // heading with no prompt under it, which is the hole this page must not write.
       throw new OllamaError(
-        `ollama answered the row at ${gridFile.where}:${row.line} with an empty sentence, and a heading with nothing under it is not a prompt`,
+        `ollama answered the row at ${rowWhere(row, gridFile.where)} with an empty sentence, and a heading with nothing under it is not a prompt`,
         { code: 'body' },
       );
     }
     rows.push({ name: row.name, prompt, expanded, words: wordsIn(expanded) });
   }
 
-  writeAtomic(target, render({ source, gridFile, rows }));
+  writeAtomic(target, render({ source, gridFile, crossFile, rows }));
 
   return {
     code: 0,
-    lines: report({ source, gridFile, model, rows, target, root }),
+    lines: report({ source, gridFile, crossFile, model, rows, target, root }),
     file: target,
     rows: rows.length,
   };

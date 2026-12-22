@@ -101,6 +101,57 @@ names what is not there, and FLUX.2 has no negative prompt to put it in. `docs/p
 to write instead. A warning moves no exit code, here or at any verb, because none of it is a fact
 about a picture.
 
+### Two grids: subjects times compositions
+
+An edition of K compositions over N subjects does not need K*N duplicated rows. A template's
+`cross:` frontmatter key names a second grid in `vars/`, and every selected row of the primary grid
+is multiplied by every row of that grid in primary-then-cross order. The two tables stay two files:
+
+```csv
+product,surface
+a matte black coffee tumbler,a weathered oak desk
+a cream knit sweater,raw linen
+```
+
+```csv
+composition,light
+studio,soft box light
+window,overcast window light
+```
+
+```markdown
+---
+profile: klein-4b-fp8
+cross: looks
+---
+{{product}} on {{surface}}, {{light}}
+```
+
+On the same scratch project, those three files are `templates/edition.md`, `vars/subjects.csv` and
+`vars/looks.csv`; the plan that reads them is:
+
+```powershell
+calotype plan --template edition --vars subjects
+```
+
+```
+plan    templates/edition.md x vars/subjects.csv x vars/looks.csv at klein-4b-fp8 - 1024x1024, 4 steps, 4 rows
+
+step  seed              file
+0001  2519296008380298  0001__a-matte-black-coffee-tumbler-x-stud__s2519296008380298.png
+0002  2966744854232458  0002__a-matte-black-coffee-tumbler-x-wind__s2966744854232458.png
+0003  1678377726715134  0003__a-cream-knit-sweater-x-studio__s1678377726715134.png
+0004  502105070581183   0004__a-cream-knit-sweater-x-window__s502105070581183.png
+
+images  4
+minutes unknown - the profile does not say expect.secPerImage
+disk    16.0 MiB - 4 images at 4 bytes per pixel of 1024x1024: the raw size, not a measurement
+```
+
+The row names carry `<primary> x <cross>`, so the sidecar, the contact sheet and `--select` all
+speak one name; `--select` and `--from` choose the primary rows before the product. A column both
+grids declare is refused rather than one grid winning silently.
+
 ## 4. Four images, and then the rest
 
 ```powershell

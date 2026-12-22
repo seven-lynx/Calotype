@@ -279,6 +279,49 @@ test('a repeated template and vars pair renders one stamp, one journal and sidec
   assert.equal(byStep[2].template.sha256, manifest.editions[1].template.sha256);
 });
 
+test('a cross-grid run records the cross grid and renders the product with merged sidecars', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n',
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  const result = await render(root);
+  assert.equal(result.code, 0, result.out.join('\n') + result.err.join('\n'));
+  assert.equal(result.engine.calls.submits.length, 4, 'two subjects times two compositions render four steps');
+
+  const stamp = onlyStamp(root);
+  const { manifest, state } = manifestAndState(root, stamp);
+  assert.deepEqual(manifest.counts, { planned: 4, done: 4, failed: 0, skipped: 0 });
+  assert.equal(state.counts.planned, 4);
+  assert.equal(manifest.vars.steps, 4);
+  assert.deepEqual(manifest.vars.cross, {
+    file: 'vars/looks.csv',
+    sha256: sha256(readFileSync(path.join(root, 'vars', 'looks.csv'))),
+  });
+  assert.deepEqual(manifest.editions[0].vars.cross, manifest.vars.cross);
+
+  const dir = imagesDir(root, stamp);
+  const sidecars = shots(root, stamp).sidecars
+    .map((name) => JSON.parse(readFileSync(path.join(dir, name), 'utf8')))
+    .sort((left, right) => left.step - right.step);
+  assert.equal(sidecars.length, 4);
+  assert.deepEqual(sidecars.map((sidecar) => sidecar.name), [
+    'a matte black coffee tumbler x studio',
+    'a matte black coffee tumbler x window',
+    'a cream knit sweater x studio',
+    'a cream knit sweater x window',
+  ]);
+  assert.deepEqual(sidecars[0].vars, {
+    product: 'a matte black coffee tumbler',
+    surface: 'a weathered oak desk',
+    composition: 'studio',
+    light: 'soft box light',
+  });
+  assert.match(sidecars[0].prompt, /a matte black coffee tumbler on a weathered oak desk, soft box light/);
+  assert.equal(sidecars[1].vars.light, 'overcast window light');
+});
+
 test('the sidecar beside an image is the record of that image, and its sha256 is the bytes on disk', async (t) => {
   const root = await project(t);
   await render(root, ['run', '--limit', '1']);
@@ -690,6 +733,36 @@ test('a two-pair run stopped after the first pair resumes the second, and a chan
   const refused = await render(root, ['resume']);
   assert.equal(refused.code, 3);
   assert.match(refused.err.join('\n'), /templates\/lockup\.md changed since/);
+});
+
+test('a cross-grid run resumes its remaining product steps and refuses a changed cross grid', async (t) => {
+  const root = await project(t);
+  write(root, {
+    'templates/smoke.md':
+      '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n',
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  const first = await render(root, ['run', '--limit', '2']);
+  assert.equal(first.code, 0, first.out.join('\n') + first.err.join('\n'));
+  assert.equal(first.engine.calls.submits.length, 2);
+  const stamp = onlyStamp(root);
+  const before = manifestAndState(root, stamp);
+  assert.deepEqual(before.manifest.counts, { planned: 4, done: 2, failed: 0, skipped: 0 });
+  assert.equal(before.state.counts.pending, 2);
+
+  const resumed = await render(root, ['resume']);
+  assert.equal(resumed.code, 0, resumed.out.join('\n') + resumed.err.join('\n'));
+  assert.equal(resumed.engine.calls.submits.length, 2, 'the remaining product rows render');
+  const after = manifestAndState(root, stamp);
+  assert.deepEqual(after.manifest.counts, { planned: 4, done: 4, failed: 0, skipped: 0 });
+  assert.equal(after.manifest.vars.cross.file, 'vars/looks.csv');
+
+  write(root, {
+    'vars/looks.csv': 'composition,light\nstudio,dim tungsten\nwindow,overcast window light\n',
+  });
+  const refused = await render(root, ['resume']);
+  assert.equal(refused.code, 3);
+  assert.match(refused.err.join('\n'), /vars\/looks\.csv changed since/);
 });
 
 test('a resume says one line per image it renders, and the report is under them', async (t) => {

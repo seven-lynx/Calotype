@@ -462,6 +462,82 @@ function rowSeeds(out) {
   return table(out).map((row) => ({ step: row[0], seed: row[1], file: row[2] }));
 }
 
+test('a template cross key multiplies the primary grid by a second grid', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n';
+  const looks = 'composition,light\nstudio,soft box light\nwindow,overcast window light\n';
+  const root = project(t, {
+    'templates/smoke.md': template,
+    'vars/example.csv': TWO_ROWS,
+    'vars/looks.csv': looks,
+  });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 0, err.join('\n'));
+  assert.equal(table(out).length, 4, 'two subjects times two compositions make four steps');
+  assert.match(
+    out.join('\n'),
+    /^plan    templates\/smoke\.md x vars\/example\.csv x vars\/looks\.csv at klein-4b-fp8 - 1024x1024, 4 steps, 4 rows$/m,
+  );
+
+  const priced = plan({ root });
+  assert.deepEqual(
+    priced.steps.map((step) => step.rowName),
+    [
+      'a matte black coffee tumbler x studio',
+      'a matte black coffee tumbler x window',
+      'a cream knit sweater x studio',
+      'a cream knit sweater x window',
+    ],
+  );
+  assert.match(priced.steps[0].prompt, /a matte black coffee tumbler on a weathered oak desk, soft box light/);
+  assert.match(priced.steps[1].prompt, /overcast window light/);
+  assert.notEqual(priced.steps[0].seed, priced.steps[1].seed);
+  assert.equal(priced.editions[0].cross.where, 'vars/looks.csv');
+  assert.equal(priced.editions[0].cross.rows, 2);
+});
+
+test('--select and --from choose primary rows before the cross product', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n';
+  const root = project(t, {
+    'templates/smoke.md': template,
+    'vars/example.csv': TWO_ROWS,
+    'vars/looks.csv': 'composition,light\nstudio,soft box light\nwindow,overcast window light\n',
+  });
+  const picked = capture();
+  assert.equal(
+    await main(['plan', '--select', 'a cream knit sweater'], picked.streams, root),
+    0,
+    picked.err.join('\n'),
+  );
+  assert.equal(table(picked.out).length, 2, 'one selected subject times two compositions');
+  assert.match(picked.out.join('\n'), /^plan .* - 1024x1024, 4 steps, 2 rows$/m);
+  assert.deepEqual(
+    plan({ root, select: 'a cream knit sweater' }).steps.map((step) => step.rowName),
+    ['a cream knit sweater x studio', 'a cream knit sweater x window'],
+  );
+});
+
+test('a cross grid with a shared column or an unknown name stops at exit 3', async (t) => {
+  const template = '---\nprofile: klein-4b-fp8\ncross: looks\n---\n{{product}} on {{surface}}, {{light}}\n';
+  const root = project(t, {
+    'templates/smoke.md': template,
+    'vars/example.csv': TWO_ROWS,
+    'vars/looks.csv': 'surface,light\noak,soft box light\n',
+  });
+  const shared = capture();
+  assert.equal(await main(['plan'], shared.streams, root), 3);
+  assert.match(shared.err.join('\n'), /vars\/example\.csv and vars\/looks\.csv both name column "surface"/);
+
+  write(root, { 'vars/looks.csv': 'composition,light\nstudio,soft box light\n' });
+  const same = capture();
+  assert.equal(await main(['plan', '--vars', 'looks'], same.streams, root), 3);
+  assert.match(same.err.join('\n'), /templates\/smoke\.md: cross "looks" picks the same grid as --vars/);
+
+  write(root, { 'templates/smoke.md': template.replace('cross: looks', 'cross: missing') });
+  const missing = capture();
+  assert.equal(await main(['plan'], missing.streams, root), 3);
+  assert.match(missing.err.join('\n'), /templates\/smoke\.md: cross "missing" - no vars "missing"/);
+});
+
 test('plan prices only the rows --select names, at the same seed as the whole edition', async (t) => {
   const root = project(t, { 'templates/smoke.md': templateWith(1), 'vars/example.csv': THREE_ROWS });
   const full = capture();

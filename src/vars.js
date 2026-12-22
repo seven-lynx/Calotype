@@ -130,6 +130,34 @@ export function parseVars(text, { file = 'vars' } = {}) {
 }
 
 /**
+ * Two grids multiplied into one step list: every primary row by every cross row, primary order outer
+ * and cross order inner, so 33 subjects and 3 compositions stay two readable files and become 99
+ * rows in a stable order. A column name both grids declare would give one placeholder two values, so
+ * it is refused naming both files rather than letting the second grid win silently.
+ */
+export function crossGrid(main, cross, { mainWhere = 'vars', crossWhere = 'vars' } = {}) {
+  const shared = main.columns.filter((column) => cross.columns.includes(column));
+  if (shared.length > 0) {
+    const names = shared.map((column) => JSON.stringify(column)).join(', ');
+    throw new PlanError(
+      `${mainWhere} and ${crossWhere} both name column ${names} - a placeholder takes one value, so rename the column in one grid`,
+    );
+  }
+  const rows = [];
+  for (const row of main.rows) {
+    for (const other of cross.rows) {
+      rows.push({
+        line: row.line,
+        name: `${row.name} x ${other.name}`,
+        values: { ...row.values, ...other.values },
+        where: `${mainWhere}:${row.line} (${row.name}) x ${crossWhere}:${other.line} (${other.name})`,
+      });
+    }
+  }
+  return { columns: [...main.columns, ...cross.columns], rows };
+}
+
+/**
  * The rows a selector names: `--select NAME[,NAME]` and `--from NAME`, both speaking the first
  * column's row name - the slug the filename carries and the person types. `--from` starts at that
  * row inclusive and is measured from the top of the full grid; a `--select` beside it is

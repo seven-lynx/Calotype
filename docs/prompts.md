@@ -117,6 +117,14 @@ unknown code or a length that does not widen the 80-word band is a plan error at
 What the lint cannot do is tell you whether the picture is good. It reads words, and a plan is a
 price rather than a review. Render the grid; the log and the images are the review.
 
+## Frontmatter
+
+A template opens with flat `key: value` lines: `profile:` names the render profile, `count:` how
+many images each row renders, `negative:` the string the graph's negative node takes (inert on
+FLUX.2), `lint:` acknowledges a finding, and `cross: NAME` names a second grid under `vars/` whose
+rows multiply the primary grid's selected rows so subjects and compositions stay two files
+(`docs/cli.md` `calotype plan`).
+
 ## Logos
 
 FLUX is photographic by default: a bare subject noun comes back as a picture of the thing - scene, lens
