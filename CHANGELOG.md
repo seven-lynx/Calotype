@@ -34,6 +34,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- add docs/user-guide.md, the full human guide - concepts, every verb and flag, formats, workflows, limits and a proof appendix - and link it from the README docs table.
 - say in `docs/cli.md` and `docs/guide.md` that `plan` measures a silent profile's minutes from the median done step in the project's own run logs, names the corpus on the line, and lets `expect.secPerImage` win when the profile sets it; a new project still reads `unknown` until it has runs (`test/docs.test.js`: 1 new test pins the plan section's measured-minutes wording - 470 in the suite against 469).
 - say in `docs/cli.md` and `docs/troubleshooting.md` that `critic` writes its page as answers land, because the header and each section are on disk before a later call can fail and the operator should know the answers bought so far survive exit 2 (the behavior is covered in `test/critic.test.js`, `test/docs.test.js` stays green).
 - write the logo recipe into `docs/prompts.md` and land `docs/logo-example.md` beside it with the template and grid inline, because FLUX is photographic by default and a flat mark has to be asked for as one: medium first, one idea per row, black ink before colour, the reversed row last, and the grid as the concept axes.

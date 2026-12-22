@@ -73,6 +73,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | File | For |
 |---|---|
 | [docs/guide.md](docs/guide.md) | one edition end to end: the command, then the output it printed, from `init` to `verify` |
+| [docs/user-guide.md](docs/user-guide.md) | the full human guide: every verb and flag, the data model, workflows, troubleshooting, limits, and the proof appendix behind each claim |
 | [docs/cli.md](docs/cli.md) | every verb: what it prints, what it writes, what it exits with, and the five exit codes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | the sentence you were shown, the exit code that sent you there, and the fix |
 | [docs/prompts.md](docs/prompts.md) | how to write the sentence: order, length, positive framing, text to render, and the sources it rests on |
