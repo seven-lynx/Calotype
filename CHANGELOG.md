@@ -36,6 +36,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- say in `docs/compat.md`, `docs/user-guide.md` and `docs/install.md` that `eject` polls `/system_stats` over a settle window and takes `--wait MS`, dropping the old caveat that both readings precede the unload and pinning the eject section's settle wording in `test/docs.test.js` (the flag and page are covered in `test/args.test.js`, `test/control.test.js` and `test/docs.test.js`).
 - add docs/user-guide.md, the full human guide - concepts, every verb and flag, formats, workflows, limits and a proof appendix - and link it from the README docs table.
 - say in `docs/cli.md` and `docs/guide.md` that `plan` measures a silent profile's minutes from the median done step in the project's own run logs, names the corpus on the line, and lets `expect.secPerImage` win when the profile sets it; a new project still reads `unknown` until it has runs (`test/docs.test.js`: 1 new test pins the plan section's measured-minutes wording - 470 in the suite against 469).
 - say in `docs/cli.md` and `docs/troubleshooting.md` that `critic` writes its page as answers land, because the header and each section are on disk before a later call can fail and the operator should know the answers bought so far survive exit 2 (the behavior is covered in `test/critic.test.js`, `test/docs.test.js` stays green).
