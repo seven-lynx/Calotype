@@ -119,6 +119,40 @@ test('plan prints one text line per quoted run, with hyphen spacing when it has 
   assert.equal(second.out[3].startsWith('plan    templates/smoke.md'), true);
 });
 
+test('a template lint key widens the long band or accepts a finding as accepted', async (t) => {
+  const body = '{{product}} on {{surface}}, ' + 'soft window light, '.repeat(40) + 'shallow focus\n';
+  const wide = `---\nprofile: klein-4b-fp8\nlint: length=140\n---\n${body}`;
+  const root = project(t, { 'templates/smoke.md': wide, 'vars/example.csv': TWO_ROWS });
+  const first = capture();
+  assert.equal(await main(['plan'], first.streams, root), 0);
+  assert.deepEqual(
+    first.out.filter((line) => line.startsWith('warn')),
+    [],
+  );
+  assert.equal(first.out[0].startsWith('plan    templates/smoke.md'), true);
+
+  const accepted = `---\nprofile: klein-4b-fp8\nlint: length\n---\n${body}`;
+  write(root, { 'templates/smoke.md': accepted });
+  const second = capture();
+  assert.equal(await main(['plan'], second.streams, root), 0);
+  assert.match(
+    second.out[0],
+    /^accepted {2}templates\/smoke\.md:5: prompts run \d+(?:-\d+)? words, past the 80 a long prompt needs/,
+  );
+  assert.equal(second.out[1], '');
+  assert.equal(second.out[2].startsWith('plan    templates/smoke.md'), true);
+});
+
+test('a malformed lint key in the template frontmatter is a plan error at exit 3', async (t) => {
+  const bad =
+    '---\nprofile: klein-4b-fp8\nlint: lenght\n---\n{{product}} on {{surface}}, soft window light\n';
+  const root = project(t, { 'templates/smoke.md': bad, 'vars/example.csv': TWO_ROWS });
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 3);
+  assert.match(err.join('\n'), /templates\/smoke\.md: lint "lenght" is not a finding code/);
+  assert.deepEqual(out, []);
+});
+
 test('a template with nothing to warn about opens on its header', async (t) => {
   const clean =
     '---\nprofile: klein-4b-fp8\n---\n' +

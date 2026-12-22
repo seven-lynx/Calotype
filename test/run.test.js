@@ -179,6 +179,22 @@ test('the init edition renders two images and two sidecars, and the manifest cou
   );
 });
 
+test('a run prints an accepted lint finding above the step lines', async (t) => {
+  const root = await project(t);
+  const body = '{{product}} on {{surface}}, ' + 'soft window light, '.repeat(40) + 'shallow focus\n';
+  write(root, {
+    'templates/smoke.md': `---\nprofile: klein-4b-fp8\nlint: length\n---\n${body}`,
+  });
+  const { code, out, err } = await render(root);
+  assert.equal(code, 0);
+  assert.deepEqual(err, []);
+  assert.match(
+    out[0],
+    /^accepted {2}templates\/smoke\.md:5: prompts run \d+(?:-\d+)? words, past the 80 a long prompt needs/,
+  );
+  assert.equal(out.filter((line) => line.startsWith('warn')).length, 0);
+});
+
 test('a run says one line per image, and the report it printed before is under them', async (t) => {
   const root = await project(t);
   const { code, out, err } = await render(root);
