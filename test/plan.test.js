@@ -186,7 +186,7 @@ test('plan opens no socket and calls no engine', async (t) => {
   const { streams } = capture();
   // `noFetch` throws if it is ever called, and every counter on the engine has to stay at zero.
   assert.equal(await main(['plan'], streams, root, { engine, fetch: noFetch }), 0);
-  assert.deepEqual(engine.calls, { stats: 0, free: 0, submit: 0, history: 0, objectInfo: 0 });
+  assert.deepEqual(engine.calls, { stats: 0, free: 0, submit: 0, history: 0, queue: 0, objectInfo: 0 });
 });
 
 test('a count of three multiplies the steps and leaves the first image where it was', async (t) => {

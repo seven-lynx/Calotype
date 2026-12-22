@@ -456,6 +456,97 @@ test('a selected run records its selector, and resume finishes the same selectio
   assert.match(resumed.out.join('\n'), /2 planned, 2 done/);
 });
 
+test('a resumed step waits on the prompt /history already holds instead of submitting it again', async (t) => {
+  const root = await project(t);
+  const stalled = await render(root, ['run', '--select', 'a matte black coffee tumbler'], {
+    engine: scriptedEngine({ die: (step) => step === 1 }),
+  });
+  assert.equal(stalled.code, 2);
+  const stamp = onlyStamp(root);
+  const submitted = readEvents(eventsPath(root, stamp)).events.find((event) => event.type === 'step.submit');
+  // A stable canonical UUID, recorded on the shot before the engine is asked: the same value a
+  // resume reconciles against, and the value the server may still hold after a timeout.
+  assert.match(submitted.promptId, /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(manifestAndState(root, stamp).state.steps[1].promptId, submitted.promptId);
+
+  const seen = { submits: 0, queues: 0 };
+  const engine = {
+    baseUrl: 'http://127.0.0.1:8188',
+    async stats() {
+      return { version: '0.3.60', devices: [], vramTotal: 0, vramFree: 0 };
+    },
+    async submit() {
+      seen.submits += 1;
+      return { promptId: 'fresh', number: 1 };
+    },
+    async queue() {
+      seen.queues += 1;
+      return { running: [], pending: [] };
+    },
+    async history(id) {
+      if (id !== submitted.promptId) return null;
+      return {
+        state: 'done',
+        outputs: { save: { images: [{ filename: 'calotype_00001_.png', subfolder: '', type: 'output' }] } },
+        error: null,
+        raw: {},
+      };
+    },
+  };
+  const resumed = await render(root, ['resume'], { engine });
+  assert.equal(resumed.code, 0, resumed.err.join('\n'));
+  assert.equal(seen.submits, 0, 'history already holds the shot, so a submission would duplicate it');
+  assert.equal(seen.queues, 0, 'a history entry answers before the queue is asked');
+  assert.equal(shots(root, stamp).images.length, 1);
+  const last = readEvents(eventsPath(root, stamp)).events.filter((event) => event.type === 'step.submit').at(-1);
+  assert.equal(last.promptId, submitted.promptId);
+  assert.equal(last.reconciled, 'history');
+});
+
+test('a resumed step waits on a prompt still in /queue instead of submitting it again', async (t) => {
+  const root = await project(t);
+  const stalled = await render(root, ['run', '--select', 'a matte black coffee tumbler'], {
+    engine: scriptedEngine({ die: (step) => step === 1 }),
+  });
+  assert.equal(stalled.code, 2);
+  const stamp = onlyStamp(root);
+  const submitted = readEvents(eventsPath(root, stamp)).events.find((event) => event.type === 'step.submit');
+
+  const seen = { submits: 0, queues: 0, histories: 0 };
+  const engine = {
+    baseUrl: 'http://127.0.0.1:8188',
+    async stats() {
+      return { version: '0.3.60', devices: [], vramTotal: 0, vramFree: 0 };
+    },
+    async submit() {
+      seen.submits += 1;
+      return { promptId: 'fresh', number: 1 };
+    },
+    async queue() {
+      seen.queues += 1;
+      return { running: [submitted.promptId], pending: [] };
+    },
+    async history(id) {
+      seen.histories += 1;
+      if (id !== submitted.promptId || seen.histories === 1) return null;
+      return {
+        state: 'done',
+        outputs: { save: { images: [{ filename: 'calotype_00001_.png', subfolder: '', type: 'output' }] } },
+        error: null,
+        raw: {},
+      };
+    },
+  };
+  const resumed = await render(root, ['resume'], { engine });
+  assert.equal(resumed.code, 0, resumed.err.join('\n'));
+  assert.equal(seen.submits, 0, 'the queued prompt is the shot; a submission would duplicate it');
+  assert.equal(seen.queues, 1);
+  assert.equal(shots(root, stamp).images.length, 1);
+  const last = readEvents(eventsPath(root, stamp)).events.filter((event) => event.type === 'step.submit').at(-1);
+  assert.equal(last.promptId, submitted.promptId);
+  assert.equal(last.reconciled, 'queue');
+});
+
 test('--select and --from refuse an unknown row and an empty intersection before a run directory exists', async (t) => {
   const root = await project(t);
   const unknown = await render(root, ['run', '--select', 'nope']);

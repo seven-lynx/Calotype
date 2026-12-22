@@ -63,9 +63,9 @@ Verified against https://docs.comfy.org/development/comfyui-server/comms_routes 
 | Route | Does |
 |---|---|
 | `GET /system_stats` | `system.comfyui_version`, `devices[].vram_total`, `vram_free` |
-| `POST /prompt` | body `{ prompt, client_id }`; returns `{ prompt_id, number }`; 400 carries `error` and `node_errors` |
+| `POST /prompt` | body `{ prompt, client_id, prompt_id? }`; returns `{ prompt_id, number }`; 400 carries `error` and `node_errors`, and a 200 can still carry non-empty `node_errors` for ignored outputs |
 | `GET /history/{prompt_id}` | keyed by id; empty object while queued or running |
-| `GET /queue` | `queue_running`, `queue_pending` |
+| `GET /queue` | `queue_running`, `queue_pending` - reconciled on resume before resubmission |
 | `POST /interrupt` | stops the running graph |
 | `POST /free` | `{ "unload_models": true, "free_memory": true }` - the eject. Sets a flag the worker acts on, so a 200 is a request, not proof: re-read `/system_stats` |
 | `GET /view?filename=&subfolder=&type=` | fetches an output image |

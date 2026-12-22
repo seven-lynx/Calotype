@@ -12,7 +12,7 @@ export const STATS = {
 };
 
 export function fakeEngine({ stats = STATS, fail = null, failCount = 0, baseUrl = 'http://127.0.0.1:8188' } = {}) {
-  const calls = { stats: 0, free: 0, submit: 0, history: 0, objectInfo: 0 };
+  const calls = { stats: 0, free: 0, submit: 0, history: 0, queue: 0, objectInfo: 0 };
   let left = failCount;
   return {
     baseUrl,
@@ -29,13 +29,17 @@ export function fakeEngine({ stats = STATS, fail = null, failCount = 0, baseUrl 
       calls.free += 1;
       return true;
     },
-    async submit(prompt, clientId = '') {
+    async submit(prompt, clientId = '', promptId = '') {
       calls.submit += 1;
-      return { promptId: `prompt-${calls.submit}`, number: calls.submit };
+      return { promptId: promptId !== '' ? promptId : `prompt-${calls.submit}`, number: calls.submit };
     },
     async history() {
       calls.history += 1;
       return null;
+    },
+    async queue() {
+      calls.queue += 1;
+      return { running: [], pending: [] };
     },
     async objectInfo() {
       calls.objectInfo += 1;
@@ -60,8 +64,9 @@ export function downEngine(baseUrl = 'http://127.0.0.1:8188') {
  * is a kill: an `EngineError` leaves `renderStep` as the environment's failure, so a run stops
  * between two images with the step it was waiting on left underway.
  */
-export function scriptedEngine({ onStep = () => {}, answer = () => 'done', die = () => false, version = '0.3.60' } = {}) {
-  const calls = { stats: 0, submits: [], histories: [] };
+export function scriptedEngine({ onStep = () => {}, answer = () => 'done', die = () => false, version = '0.3.60', queue = () => ({ running: [], pending: [] }) } = {}) {
+  const calls = { stats: 0, submits: [], histories: [], queues: 0, promptIds: [] };
+  const steps = new Map();
   return {
     baseUrl: 'http://127.0.0.1:8188',
     calls,
@@ -69,13 +74,21 @@ export function scriptedEngine({ onStep = () => {}, answer = () => 'done', die =
       calls.stats += 1;
       return { version, devices: [], vramTotal: 0, vramFree: 0 };
     },
-    async submit(prompt) {
+    async submit(prompt, clientId = '', promptId = '') {
       calls.submits.push(prompt);
-      return { promptId: `prompt-${calls.submits.length}`, number: calls.submits.length };
+      const id = promptId !== '' ? promptId : `prompt-${calls.submits.length}`;
+      calls.promptIds.push(id);
+      steps.set(id, calls.submits.length);
+      return { promptId: id, number: calls.submits.length };
+    },
+    async queue() {
+      calls.queues += 1;
+      return queue();
     },
     async history(promptId) {
       calls.histories.push(promptId);
-      const step = Number(promptId.slice('prompt-'.length));
+      if (!steps.has(promptId)) return null;
+      const step = steps.get(promptId);
       if (die(step)) {
         throw new EngineError(`the engine went away while step ${step} rendered`, { code: 'unreachable' });
       }

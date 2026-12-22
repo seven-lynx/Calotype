@@ -187,6 +187,59 @@ test('a 200 with no prompt_id is not a queued job', async () => {
   await assert.rejects(() => createComfy({ fetch }).submit({}), /returned no prompt_id/);
 });
 
+// ComfyUI queues the outputs that validated and still returns 200 when other outputs did not, with
+// the ignored nodes in `node_errors`. A client that reads only `prompt_id` calls that success.
+test('a 200 carrying node_errors is a refusal and names the node it blamed', async () => {
+  const { fetch } = responder({
+    '/prompt': {
+      prompt_id: 'abc',
+      number: 1,
+      error: { type: 'prompt_outputs_failed_validation', message: 'Prompt outputs failed validation' },
+      node_errors: {
+        6: {
+          class_type: 'FluxGuidance',
+          errors: [{ type: 'required_input_missing', message: 'Required input is missing', details: 'guidance' }],
+        },
+      },
+    },
+  });
+  await assert.rejects(() => createComfy({ fetch }).submit({}), (error) => {
+    assert.ok(error instanceof EngineError);
+    assert.equal(error.code, 'node_errors');
+    assert.equal(error.status, 200);
+    assert.match(error.message, /^engine answered 200 at \/prompt: FluxGuidance \(node 6\) - Required input is missing: guidance$/);
+    assert.equal(error.nodeErrors.length, 1);
+    assert.equal(error.nodeErrors[0].nodeId, '6');
+    return true;
+  });
+});
+
+test('a 200 with an empty node_errors is an ordinary acceptance', async () => {
+  const { fetch } = responder({ '/prompt': { prompt_id: 'abc', number: 2, node_errors: {} } });
+  const answer = await createComfy({ fetch }).submit({});
+  assert.deepEqual(answer, { promptId: 'abc', number: 2 });
+});
+
+test('submit sends a client-supplied prompt id so a retry names the same shot', async () => {
+  const id = '123e4567-e89b-42d3-a456-426614174000';
+  const { fetch, calls } = responder({ '/prompt': { prompt_id: id, number: 1 } });
+  const answer = await createComfy({ fetch }).submit({ 3: {} }, 'client-1', id);
+  assert.equal(answer.promptId, id);
+  assert.deepEqual(calls[0].body, { prompt: { 3: {} }, client_id: 'client-1', prompt_id: id });
+});
+
+test('queue reads the running and pending ids from the two lists', async () => {
+  const { fetch, calls } = responder({
+    '/queue': {
+      queue_running: [[0, 'run-1', {}, {}, []]],
+      queue_pending: [[1, 'wait-1', {}, {}, []], [2, 'wait-2', {}, {}, []]],
+    },
+  });
+  const queue = await createComfy({ fetch }).queue();
+  assert.deepEqual(queue, { running: ['run-1'], pending: ['wait-1', 'wait-2'] });
+  assert.equal(calls[0].url, 'http://127.0.0.1:8188/queue');
+});
+
 test('an engine that was never started names the url it could not reach', async () => {
   const engine = createComfy({
     fetch: async () => {

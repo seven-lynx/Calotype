@@ -195,6 +195,7 @@ function applyStep(state, event, status) {
   }
   const step = { ...(state.steps[event.step] ?? { step: event.step }), status };
   if (typeof event.seed === 'number') step.seed = event.seed;
+  if (typeof event.promptId === 'string' && event.promptId !== '') step.promptId = event.promptId;
   if (typeof event.ms === 'number') step.ms = event.ms;
   if (typeof event.image === 'string') step.image = event.image;
   if (status !== 'failed') delete step.error;
