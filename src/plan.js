@@ -38,7 +38,7 @@ import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
 import { fillTemplate, parseTemplate } from './template.js';
-import { parseVars, selectRows } from './vars.js';
+import { crossGrid, parseVars, selectRows } from './vars.js';
 
 /** The column every total sits in: one space past the longest label, which is `minutes`. */
 const LABEL_WIDTH = 8;
@@ -94,10 +94,13 @@ function stemOf(given, kind) {
  * templates with no flag are refused in one sentence for both verbs. A second chooser here would
  * agree with this one until the first time either was edited.
  */
-export function choose({ dir, kind, name }) {
+export function choose({ dir, kind, name, not = '' }) {
   const ext = EXTENSIONS[kind];
   const relative = kind === 'template' ? TEMPLATES_DIR : VARS_DIR;
-  const known = listNames(dir, ext);
+  const all = listNames(dir, ext);
+  // A template that names its cross grid in frontmatter has already picked one grid in vars/; the
+  // default primary choice must not count that grid as a second candidate and ask which is which.
+  const known = not === '' ? all : all.filter((entry) => entry !== not);
   const stem = stemOf(name, kind);
   if (stem === '') {
     if (known.length === 0) {
@@ -114,7 +117,7 @@ export function choose({ dir, kind, name }) {
   }
   const file = path.join(dir, `${stem}${ext}`);
   if (!existsSync(file)) {
-    const hint = known.length === 0 ? `none in ${relative}/` : known.join(', ');
+    const hint = all.length === 0 ? `none in ${relative}/` : all.join(', ');
     throw new PlanError(`no ${kind} ${JSON.stringify(name)} (have: ${hint})`);
   }
   return { name: stem, file, where: `${relative}/${stem}${ext}` };
@@ -144,13 +147,35 @@ function countOf(template, where) {
  * column in the grid, and one line naming both files is a better place to read it than the same
  * sentence once per row.
  */
-function checkColumns(template, grid, templateWhere, varsWhere) {
-  const missing = template.placeholders.filter((name) => !grid.columns.includes(name));
+function checkColumns(template, columns, templateWhere, described) {
+  const missing = template.placeholders.filter((name) => !columns.includes(name));
   if (missing.length === 0) return;
   const asks = missing.map((name) => `{{${name}}}`).join(', ');
   throw new PlanError(
-    `${templateWhere} asks for ${asks}, and ${varsWhere} names: ${grid.columns.join(', ')} - a placeholder is a column, so the grid needs one by that name`,
+    `${templateWhere} asks for ${asks}, and ${described} - a placeholder is a column, so the grid needs one by that name`,
   );
+}
+
+/** The location of a row in a warning or refusal: both files and lines when grids were crossed. */
+function rowWhere(row, gridWhere) {
+  return row.where ?? `${gridWhere}:${row.line} (${row.name})`;
+}
+
+/**
+ * The second grid a template's `cross:` key names. The value is a stem like `--vars`, resolved by the
+ * same chooser; the template's path leads the refusal so the line the operator edits is on screen.
+ */
+function crossOf(parsed, source, root) {
+  if (parsed.meta.cross === undefined) return null;
+  const raw = String(parsed.meta.cross).trim();
+  try {
+    return choose({ dir: varsDir(root), kind: 'vars', name: raw });
+  } catch (error) {
+    if (error instanceof PlanError) {
+      throw new PlanError(`${source.where}: cross ${JSON.stringify(raw)} - ${error.message}`);
+    }
+    throw error;
+  }
 }
 
 function each(items) {
@@ -166,7 +191,7 @@ function each(items) {
  */
 function wordRangeOf(parsed, grid, where) {
   const counts = grid.rows.map((row) => {
-    const prompt = fillTemplate(parsed, row.values, `${where}:${row.line} (${row.name})`);
+    const prompt = fillTemplate(parsed, row.values, rowWhere(row, where));
     return prompt.split(/\s+/).filter((word) => word !== '').length;
   });
   return { min: Math.min(...counts), max: Math.max(...counts) };
@@ -359,12 +384,37 @@ export function plan(options = {}) {
       );
     }
 
-    const gridFile = choose({ dir: varsDir(root), kind: 'vars', name: pair.vars });
+    const crossFile = crossOf(parsed, source, root);
+    const gridFile = choose({
+      dir: varsDir(root),
+      kind: 'vars',
+      name: pair.vars,
+      not: crossFile === null ? '' : crossFile.name,
+    });
+    if (crossFile !== null && crossFile.file === gridFile.file) {
+      throw new PlanError(
+        `${source.where}: cross ${JSON.stringify(crossFile.name)} picks the same grid as --vars - two grids multiply two different tables`,
+      );
+    }
     const grid = parseVars(readFileSync(gridFile.file, 'utf8'), { file: gridFile.where });
     const selected = selectRows(grid, { select, from }, { where: gridFile.where });
-    const chosen = { ...grid, rows: selected };
+    const crossParsed =
+      crossFile === null
+        ? null
+        : parseVars(readFileSync(crossFile.file, 'utf8'), { file: crossFile.where });
+    const chosen =
+      crossParsed === null
+        ? { ...grid, rows: selected }
+        : crossGrid({ columns: grid.columns, rows: selected }, crossParsed, {
+            mainWhere: gridFile.where,
+            crossWhere: crossFile.where,
+          });
+    const describedColumns =
+      crossFile === null
+        ? `${gridFile.where} names: ${grid.columns.join(', ')}`
+        : `${gridFile.where} x ${crossFile.where} name: ${chosen.columns.join(', ')}`;
 
-    checkColumns(parsed, grid, source.where, gridFile.where);
+    checkColumns(parsed, chosen.columns, source.where, describedColumns);
     const count = countOf(parsed, source.where);
 
     // What the sentence says, read before it is priced. Warnings and not refusals: the rules are
@@ -385,8 +435,8 @@ export function plan(options = {}) {
     }
 
     const edition = editions.length;
-    for (const row of selected) {
-      const prompt = fillTemplate(parsed, row.values, `${gridFile.where}:${row.line} (${row.name})`);
+    for (const row of chosen.rows) {
+      const prompt = fillTemplate(parsed, row.values, rowWhere(row, gridFile.where));
       for (let index = 0; index < count; index += 1) {
         // The ordinal is the edition's, not the row's: a run renders this list in order, and the file
         // names sort in that order, so `images/` reads as the run that made it.
@@ -428,6 +478,16 @@ export function plan(options = {}) {
         columns: grid.columns,
         rows: selected.length,
       },
+      cross:
+        crossFile === null
+          ? null
+          : {
+              name: crossFile.name,
+              file: crossFile.file,
+              where: crossFile.where,
+              columns: crossParsed.columns,
+              rows: crossParsed.rows.length,
+            },
     });
   }
 
@@ -435,7 +495,10 @@ export function plan(options = {}) {
   const history = profileSeconds(loaded) === null ? historySeconds(root, loaded) : null;
   const minutes = minutesOf(loaded, steps.length, history);
   const disk = diskOf(loaded, steps.length);
-  const totalRows = editions.reduce((sum, edition) => sum + edition.grid.rows, 0);
+  const totalRows = editions.reduce(
+    (sum, edition) => sum + edition.grid.rows * (edition.cross?.rows ?? 1),
+    0,
+  );
   const rows = totalRows === 1 ? 'row' : 'rows';
 
   const lines = [];
@@ -446,7 +509,11 @@ export function plan(options = {}) {
   lines.push(...warningLines(allWarnings));
   lines.push(...allTexts);
   if (allWarnings.length > 0 || allTexts.length > 0) lines.push('');
-  const described = editions.map((edition) => `${edition.template.where} x ${edition.grid.where}`).join(' + ');
+  const described = editions
+    .map((edition) =>
+      [edition.template.where, edition.grid.where, ...(edition.cross ? [edition.cross.where] : [])].join(' x '),
+    )
+    .join(' + ');
   lines.push(
     `${'plan'.padEnd(LABEL_WIDTH)}${described} at ${loaded.name} - ` +
       `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${totalRows} ${rows}`,

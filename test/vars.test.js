@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PlanError } from '../src/errors.js';
-import { parseVars, selectRows } from '../src/vars.js';
+import { crossGrid, parseVars, selectRows } from '../src/vars.js';
 
 /** What `init` writes to `vars/example.csv`, trailing newline and all. */
 const GRID = `product,surface
@@ -136,6 +136,43 @@ const SELECTOR_GRID = parseVars(
 function names(rows) {
   return rows.map((row) => row.name);
 }
+
+test('two grids multiply into one row list in primary-then-cross order', () => {
+  const main = parseVars('product,surface\ntumbler,oak\nsweater,linen\n', { file: 'vars/subjects.csv' });
+  const cross = parseVars('composition,light\nstudio,soft box\nwindow,overcast\n', {
+    file: 'vars/looks.csv',
+  });
+  const product = crossGrid(main, cross, {
+    mainWhere: 'vars/subjects.csv',
+    crossWhere: 'vars/looks.csv',
+  });
+  assert.deepEqual(product.columns, ['product', 'surface', 'composition', 'light']);
+  assert.deepEqual(
+    product.rows.map((row) => row.name),
+    ['tumbler x studio', 'tumbler x window', 'sweater x studio', 'sweater x window'],
+  );
+  assert.deepEqual(product.rows[0].values, {
+    product: 'tumbler',
+    surface: 'oak',
+    composition: 'studio',
+    light: 'soft box',
+  });
+  assert.equal(
+    product.rows[3].where,
+    'vars/subjects.csv:3 (sweater) x vars/looks.csv:3 (window)',
+  );
+});
+
+test('a column both grids name is refused, naming both files', () => {
+  const main = parseVars('product,surface\ntumbler,oak\n', { file: 'vars/subjects.csv' });
+  const cross = parseVars('surface,light\noak,soft box\n', { file: 'vars/looks.csv' });
+  assert.throws(
+    () => crossGrid(main, cross, { mainWhere: 'vars/subjects.csv', crossWhere: 'vars/looks.csv' }),
+    (error) =>
+      error instanceof PlanError &&
+      /vars\/subjects\.csv and vars\/looks\.csv both name column "surface"/.test(error.message),
+  );
+});
 
 test('--select picks the rows a person names, in grid order', () => {
   const one = selectRows(SELECTOR_GRID, { select: 'a stoneware mug' }, { where: 'vars/grid.csv' });
