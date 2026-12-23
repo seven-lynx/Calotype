@@ -117,7 +117,10 @@ a project holds
                       and contact.md, the profile and step order the sheet records
 
 exit codes
-  0 done   1 a check failed   2 environment error   3 plan error   4 budget stop`;
+  0 done   1 a check failed   2 environment error   3 plan error   4 budget stop
+
+about
+  calotype ${VERSION} - MIT licence - https://github.com/seven-lynx/calotype`;
 
 function printLines(out, lines) {
   for (const line of lines) out(line);
