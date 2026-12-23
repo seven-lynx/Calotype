@@ -1,7 +1,7 @@
 // The clean-install proof is a sequence of npm and CLI calls against a temp tree, so the
 // suite drives it with an injected runner instead of spawning a package manager. The
-// stage rule has its own fixture: only `releaseFiles` ships, never a hidden guidance
-// tree or local state.
+// stage rule has its own fixture: only `releaseFiles` ships, never a hidden directory
+// or local state.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,8 +29,8 @@ function fixtureRoot(version = '1.2.3') {
   write(root, 'src/cli.js', '// cli');
   write(root, 'docs/guide.md', '# guide');
   write(root, 'docs/plan.md', '# local plan');
-  write(root, '.github/skills/next/SKILL.md', 'guidance');
-  write(root, '.clinerules/00-core.md', 'rules');
+  write(root, '.hidden/skills/next/SKILL.md', 'guidance');
+  write(root, '.private/00-core.md', 'rules');
   write(root, 'node_modules/pkg/index.js', 'module');
   write(root, 'runs/2026/events.jsonl', '{}\n');
   write(root, 'dist/calotype-v1.2.3.zip', 'zip');
@@ -97,8 +97,8 @@ test('stageTree copies only the files releaseFiles ships, leaving hidden and loc
     assert.deepEqual(files, ['LICENSE', 'docs/guide.md', 'package.json', 'src/cli.js']);
     for (const rel of files) assert.equal(existsSync(path.join(stage, ...rel.split('/'))), true, rel);
     assert.equal(existsSync(path.join(stage, 'docs', 'plan.md')), false);
-    assert.equal(existsSync(path.join(stage, '.github')), false);
-    assert.equal(existsSync(path.join(stage, '.clinerules')), false);
+    assert.equal(existsSync(path.join(stage, '.hidden')), false);
+    assert.equal(existsSync(path.join(stage, '.private')), false);
     assert.equal(existsSync(path.join(stage, 'node_modules')), false);
     assert.equal(existsSync(path.join(stage, 'runs')), false);
     assert.equal(existsSync(path.join(stage, 'dist')), false);
