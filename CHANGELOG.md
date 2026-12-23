@@ -80,6 +80,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Tests
 
+- move the install-check staging fixture to neutral hidden directories, because the suite named two local guidance paths in a tracked test and the rules forbid naming a guidance tree anywhere tracked: `test/install-check.test.js` writes `.hidden/skills/next/SKILL.md` and `.private/00-core.md` and asserts both stay out of the stage, leaving the packing, install and uninstall cases unchanged.
 - reject a changelog release that names the same category twice, because `[Unreleased]` carried two `### Added` and two `### Docs` sections after merges split one type across two lists: `test/changelog.test.js` walks each release's categories and fails a repeated name, and the duplicate headings in `CHANGELOG.md` are merged into one list per type.
 - switch `test/run.test.js` to the shared `scriptedEngine` from `test/fake-engine.js` and drop its local copy and the `EngineError` import it leaves unused (#12): every `answer`, `die` and `version` call site is unchanged.
 - import `scriptedEngine` in `test/control.test.js` from `test/fake-engine.js`, where the engine now takes `onStep`, `answer`, `die` and `version` hooks, because the control and run suites carried a copy each and an engine-contract change had to be made twice (#12): `test/fake-engine.js` exports the union of both copies (`calls.stats`, `calls.submits`, `calls.histories`, the failed history shape, the `die` throw and the `onStep` call), and `test/control.test.js` drops its local copy.
