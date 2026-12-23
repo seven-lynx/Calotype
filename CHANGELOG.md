@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Added
 
+- add `scripts/release-assets.mjs`, a Node-only release builder that writes a deterministic `calotype-vX.Y.Z.zip` (sorted entries, fixed timestamps, deflate through `node:zlib` and crc32), copies `THIRD_PARTY_NOTICES.md` and `LICENSE` beside it, and writes a sha256sum-compatible `SHA256SUMS.txt`; `--check` re-hashes every asset, refuses an extra file and reads the zip back checking each entry's crc, because a release attached no zip and no checksums (RR-30): `test/release-assets.test.js` pins the tree walk, determinism, round-trip and refusals.
 - add an optional duck-ai-api image-generation engine beside ComfyUI: `calotype.json` can select `engine: "duck"` (or `engine.provider: "duck"`) with `duck.url` defaulting to `http://127.0.0.1:4141` and `duck.model` defaulting to `gpt-4o-mini`, while ComfyUI stays the default; `doctor --live` probes duck `/health`, `run` and `resume` write `b64_json` or URL results into `runs/<stamp>/images/`, and timeout, refused connection and 502 `upstream_error` surface as typed `EngineError`s. New `src/engine/duck.js` and `src/engine/choose.js`, wired through `src/config.js`, `src/cli.js`, `src/doctor.js` and `src/run.js`, with 19 tests in `test/duck.test.js` and `test/config.test.js` (full suite 651 pass, 0 fail).
 
 ### Tests
