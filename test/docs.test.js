@@ -830,3 +830,18 @@ test('every src line citation in docs/user-guide.md resolves inside the file it 
     );
   }
 });
+
+// The v0.1.0 tag predates .github/workflows/release.yml, so its release page carries no assets
+// (`gh release view v0.1.0 --json assets` prints `[]`). The public pages said otherwise; this test
+// keeps the truthful sentence in place and the old claim out.
+test('the docs say v0.1.0 carries notes only and scope attached assets to workflow releases', () => {
+  const readme = file('README.md');
+  const install = page('install.md');
+  const launch = page('launch.md');
+  assert.match(readme, /v0\.1\.0\s+release predates that workflow/, 'README.md does not say v0.1.0 predates the release workflow');
+  assert.match(install, /v0\.1\.0 release predates/, 'docs/install.md does not say v0.1.0 predates the release workflow');
+  assert.match(launch, /v0\.1\.0 attaches no archive/, 'docs/launch.md does not say v0.1.0 attaches no archive');
+  assert.doesNotMatch(launch, /its release page carries the archive/, 'docs/launch.md still says v0.1.0 carries the archive');
+  assert.doesNotMatch(install, /^Each GitHub release attaches four files/m, 'docs/install.md still says every release attaches four files');
+  assert.doesNotMatch(readme, /the first release notes and attached assets/, 'README.md still claims v0.1.0 carries attached assets');
+});

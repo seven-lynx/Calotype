@@ -146,9 +146,12 @@ them up before you use it.
 
 ## 7. Install from a release asset
 
-Each GitHub release attaches four files: `calotype-vX.Y.Z.zip` (the source tree this repository
-builds a release from - no weights and no local state), `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md`
-and `LICENSE`. Download all four into one directory and verify the archive before using it:
+A release cut from a tree that carries `.github/workflows/release.yml` attaches four files:
+`calotype-vX.Y.Z.zip` (the source tree this repository builds a release from - no weights and no
+local state), `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`. The v0.1.0 release predates
+that workflow and its page carries the release notes only, so install v0.1.0 from its tag or a
+checkout. Download all four assets from a workflow-built release into one directory and verify the
+archive before using it:
 
 ```powershell
 Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256   # compare with the line in SHA256SUMS.txt

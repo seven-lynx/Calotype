@@ -1,6 +1,8 @@
 # Launch plan
 
-calotype v0.1.0 is tagged and its release page carries the archive, checksums, notices and licence.
+calotype v0.1.0 is tagged and its release page carries the release notes. The tag predates
+`.github/workflows/release.yml`, so v0.1.0 attaches no archive, checksums, notices or licence; a
+later `v*` tag cut from this tree gets those four assets from the workflow.
 This page holds the announcement copy, the checklist to run before posting it, and who answers
 reports in the first days after launch.
 
@@ -14,9 +16,10 @@ reports in the first days after launch.
 > same edition later. No telemetry, no account, no service in the middle: every command reads and
 > writes files in the working tree and talks only to the loopback services you configure.
 >
-> Install with `npm install --global .` from the release archive or a checkout. The release page
-> attaches `calotype-vX.Y.Z.zip`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`; verify
-> the download with `sha256sum -c` or `Get-FileHash` before unzipping. The archive is unsigned, so
+> Install with `npm install --global .` from a checkout of the `v0.1.0` tag. The v0.1.0 release page
+> carries the notes only because the tag predates the release workflow; later releases attach
+> `calotype-vX.Y.Z.zip`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`, and a download
+> is verified with `sha256sum -c` or `Get-FileHash` before unzipping. The archive is unsigned, so
 > the checksum is the integrity check. Run `calotype init`, then `calotype doctor`, then
 > `calotype run`; `docs/guide.md` shows one edition end to end with the output each command printed.
 >
@@ -32,12 +35,13 @@ reports in the first days after launch.
 
 ## Launch checklist
 
-- the tag `v0.1.0` points at a green tree, and `.github/workflows/release.yml` attached the four
-  assets to the release page;
+- the tag `v0.1.0` points at a green tree; its release page predates `.github/workflows/release.yml`
+  and carries the notes only, while every later `v*` tag gets the four assets from the workflow;
 - `node scripts/install-check.mjs` exits 0, proving install -> first run -> uninstall from a packed
   tarball;
 - `npm test` and `node src/cli.js guard` are green at the tagged commit;
-- the announcement above is posted only after the release page shows the assets;
+- the announcement above is posted only after the release page shows its notes, and no sentence
+  claims assets the v0.1.0 page does not carry;
 - the social card is `docs/branding/social-card.png` (1200x630), so the link preview is populated.
 
 ## First-days support
