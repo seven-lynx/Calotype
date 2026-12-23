@@ -75,6 +75,9 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `runs/<stamp>/run.json is missing - contact records the profile the edition was made from, and a run writes its manifest before its first image` | the manifest the sheet reads for the profile, template and grid is not on disk | restore the manifest, or contact a run that is whole |
 | `runs/<stamp>/run.json names no profile, so the sheet has nothing to say about how the edition was made` | the manifest holds no `profile.name`, so `contact.md` cannot name the edition it drew | restore the manifest, or contact another run |
 | `runs/<stamp>/images/0002__...png is missing, and the log calls step 0002 done - contact draws the edition the record describes, or none of it` | the log says the step happened and its file is not on disk, so `contact` refuses before writing any sheet | restore the file, or contact a run that is whole |
+| `calotype.json engine.provider is "replicate" - name comfyui or duck` | `engine.provider` selects the image engine, and only `comfyui` and `duck` exist | set `"provider": "comfyui"` or `"duck"`, or remove the key for ComfyUI (see `install.md`) |
+| `calotype.json duck.url is empty - point it at the duck-ai-api server, like http://127.0.0.1:4141` | the duck engine is selected and its URL key was emptied | set `duck.url`, or delete the line and take the default `http://127.0.0.1:4141` |
+| `calotype.json duck.model is empty - name the image model, like gpt-4o-mini` | the duck engine is selected and its model key was emptied | set `duck.model`, or delete the line and take the default `gpt-4o-mini` |
 
 ## exit 2 - the machine
 
@@ -84,6 +87,11 @@ something (or a bug in this tool), and 4 is a stop you asked for. `docs/cli.md` 
 | `engine unreachable at ...: no answer within 8000 ms` | the port is bound and the process is not answering yet | a cold portable install takes minutes; wait and retry |
 | `engine answered 400 at /prompt: KSampler (node 3) - ...` | the graph asked for a node or an input this installation has not got, and the engine named the node | fix that node in `graphs/<family>.json`, or install what it names |
 | `engine did not finish within 1800 s` | a step outlived the 30-minute deadline, and the steps the log calls done stay done | `calotype resume` finishes the rest |
+| `duck unreachable at http://127.0.0.1:4141/health: fetch failed` | the duck-ai-api server is not listening: `doctor --live` and `eject` probe its `/health`, and `run` and `resume` post to it | start it (`npx duck-ai-api@latest`) or point `duck.url` at the server you run (see `install.md`) |
+| `duck answered 502 at /v1/images/generations: upstream_error: ...` | the wrapper is up and the upstream request failed; a 502 while `b64_json` was requested often means upstream only produced an image URL | read the wrapper's message, retry once, or let `calotype resume` reconcile the shot |
+| `duck answered /v1/images/generations with something that is not JSON` | the URL answers something that is not the OpenAI-shaped JSON route | point `duck.url` at the duck-ai-api server, not another service on that port |
+| `duck answered /v1/images/generations with 123 bytes that are not a PNG or JPEG` | the route answered, and the bytes are neither format this tree writes | read the body printed with the refusal, fix the wrapper or model, then rerun `calotype resume` |
+| `duck answered /v1/images/generations with no image data` | the JSON answer carried neither `b64_json` nor a `url` in `data[0]` | check `duck.model` and the wrapper's log, then `calotype resume` |
 | `runs/<stamp> cannot be created` | the directory cannot be written: permissions, a read-only drive, no space | fix the path or the drive |
 | `runs/<stamp>/images/0002__...png cannot be read: EACCES: permission denied` | the file is there and the machine will not hand it over, so `verify` reports the machine rather than a bad image | fix the permission or the drive, then run it again |
 | `not a verb: runn` | the first word is not a verb | `calotype help` |
@@ -130,6 +138,6 @@ counts earned - a `run.pause` there would name a `resume` that can only be the e
 ## What to read next
 
 - `docs/cli.md` - what each verb prints, writes and exits with.
-- `docs/install.md` - ComfyUI, the weights and the eject proof, which is where exit 2 usually ends.
+- `docs/install.md` - ComfyUI, the weights, the optional duck-ai-api engine and the eject proof, which is where exit 2 usually ends.
 - `docs/prompts.md` - the `warn` lines a `plan` prints about the sentence.
 

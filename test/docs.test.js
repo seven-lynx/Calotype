@@ -162,8 +162,16 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
   ['## exit 3 - the plan is wrong', 'records no prompt, so there is nothing to read the image against'],
   ['## exit 3 - the plan is wrong', 'leaves 0 done steps to review'],
+  ['## exit 3 - the plan is wrong', 'engine.provider is'],
+  ['## exit 3 - the plan is wrong', 'duck.url is empty'],
+  ['## exit 3 - the plan is wrong', 'duck.model is empty'],
   ['## exit 2 - the machine', 'engine unreachable at http://127.0.0.1:8188/system_stats: fetch failed'],
   ['## exit 2 - the machine', 'engine answered 400 at /prompt'],
+  ['## exit 2 - the machine', 'duck unreachable at http://127.0.0.1:4141/health: fetch failed'],
+  ['## exit 2 - the machine', 'duck answered 502 at /v1/images/generations'],
+  ['## exit 2 - the machine', 'with something that is not JSON'],
+  ['## exit 2 - the machine', 'bytes that are not a PNG or JPEG'],
+  ['## exit 2 - the machine', 'with no image data'],
   ['## exit 2 - the machine', 'not a verb: runn'],
   ['## exit 2 - the machine', 'ollama unreachable at http://127.0.0.1:11434/api/chat: fetch failed'],
   ['## exit 2 - the machine', 'ollama answered 500 at /api/chat'],
@@ -674,8 +682,8 @@ test('README.md states no telemetry and names the issue tracker for support', ()
 });
 
 // RR-32: what to copy before an upgrade, and how to put it back.
-test('docs/install.md section 6 lists the backup paths and the restore steps', () => {
-  const body = section(page('install.md'), '## 6. Backup and restore');
+test('docs/install.md section 7 lists the backup paths and the restore steps', () => {
+  const body = section(page('install.md'), '## 7. Backup and restore');
   assert.notEqual(body.trim(), '');
   for (const name of ['calotype.json', 'profiles/', 'templates/', 'vars/', 'graphs/', 'runs/']) {
     assert.ok(body.includes(name), `docs/install.md backup section does not name ${name}`);
@@ -691,8 +699,8 @@ test('README.md and docs/install.md name the release assets and their checksum',
   assert.match(readme, /SHA256SUMS\.txt/);
   assert.match(readme, /THIRD_PARTY_NOTICES\.md/);
   assert.match(readme, /Get-FileHash/);
-  const body = section(page('install.md'), '## 7. Install from a release asset');
-  assert.notEqual(body.trim(), '', 'docs/install.md has no section 7 on release assets');
+  const body = section(page('install.md'), '## 8. Install from a release asset');
+  assert.notEqual(body.trim(), '', 'docs/install.md has no section 8 on release assets');
   assert.match(body, /calotype-vX\.Y\.Z\.zip/);
   assert.match(body, /SHA256SUMS\.txt/);
   assert.match(body, /Get-FileHash/);
@@ -704,11 +712,38 @@ test('README.md and docs/install.md name the uninstall command and the install-c
   const readme = file('README.md');
   assert.match(readme, /npm uninstall --global calotype/);
   assert.match(readme, /scripts\/install-check\.mjs/);
-  const body = section(page('install.md'), '## 7. Install from a release asset');
+  const body = section(page('install.md'), '## 8. Install from a release asset');
   assert.match(body, /npm uninstall --global calotype/);
   assert.match(body, /unsigned/);
   assert.match(body, /scripts\/install-check\.mjs/);
   assert.match(page('user-guide.md'), /npm uninstall --global calotype/);
+});
+
+// README.md's Docs table and docs/launch.md say docs/install.md walks the optional duck-ai-api
+// engine, and the guide cites that page for its config; the install page has to say so itself.
+test('docs/install.md documents the optional duck-ai-api engine', () => {
+  const body = section(page('install.md'), '## 2. The optional duck-ai-api engine');
+  assert.notEqual(body.trim(), '', 'docs/install.md has no duck engine section');
+  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', 'duck-<id>.png']) {
+    assert.ok(body.includes(claim), `docs/install.md duck section does not name ${claim}`);
+  }
+  assert.match(file('README.md'), /docs\/install\.md.*duck-ai-api/);
+  assert.match(page('launch.md'), /docs\/install\.md walks ComfyUI/);
+  assert.match(page('launch.md'), /duck-ai-api engine/);
+});
+
+// The duck engine emits its own sentences, and the troubleshooting table answers the ones a person
+// meets: the plan errors under exit 3 and the engine refusals under exit 2.
+test('docs/troubleshooting.md carries the duck plan errors and engine sentences', () => {
+  const doc = page('troubleshooting.md');
+  const plan = section(doc, '## exit 3 - the plan is wrong');
+  const machine = section(doc, '## exit 2 - the machine');
+  for (const says of ['engine.provider is', 'duck.url is empty', 'duck.model is empty']) {
+    assert.ok(plan.includes(says), `exit 3 does not answer \`${says}\``);
+  }
+  for (const says of ['duck unreachable at http://127.0.0.1:4141/health', 'duck answered 502 at /v1/images/generations']) {
+    assert.ok(machine.includes(says), `exit 2 does not answer \`${says}\``);
+  }
 });
 
 // RR-10: a bad release is withdrawn without rewriting its tag, and the reader knows what to run.
