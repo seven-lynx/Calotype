@@ -11,7 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { VERB_FLAGS } from '../src/args.js';
-import { main } from '../src/cli.js';
+import { main, VERSION } from '../src/cli.js';
 
 const DOCS = new URL('../docs/', import.meta.url);
 const ROOT = new URL('../', import.meta.url);
@@ -720,4 +720,33 @@ test('SECURITY.md documents how a release is withdrawn', () => {
   assert.match(body, /CHANGELOG\.md/);
   assert.match(body, /calotype --version/);
   assert.match(body, /git checkout vX\.Y\.Z/);
+});
+
+// RR-29 and RR-33: a drafted announcement, a launch checklist and first-days support coverage.
+test('docs/launch.md carries the announcement draft, checklist and first-days support', () => {
+  const launch = page('launch.md');
+  assert.match(launch, /^## Announcement draft$/m);
+  assert.match(launch, /^## Launch checklist$/m);
+  assert.match(launch, /^## First-days support$/m);
+  assert.match(launch, /releases\/tag\/v0\.1\.0/);
+  assert.match(launch, /MIT/);
+  assert.match(launch, /github\.com\/seven-lynx\/calotype\/issues/);
+  assert.match(launch, /SECURITY\.md/);
+  assert.match(file('README.md'), /docs\/launch\.md/);
+});
+
+// RR-29: the in-app About names the version, the licence and the repository.
+test('calotype help carries the about line with version, licence and repository', async () => {
+  const { streams, out } = capture();
+  assert.equal(await main(['help'], streams), 0);
+  const text = out.join('\n');
+  assert.ok(text.includes(`calotype ${VERSION} - MIT licence - https://github.com/seven-lynx/calotype`),
+    'calotype help has no about line naming the version, licence and repository');
+});
+
+// RR-28: the README shows the social card and points at the brand page.
+test('README.md links the brand page and embeds the social card', () => {
+  const readme = file('README.md');
+  assert.match(readme, /!\[calotype social preview\]\(docs\/branding\/social-card\.png\)/);
+  assert.match(readme, /docs\/branding\/README\.md/);
 });
