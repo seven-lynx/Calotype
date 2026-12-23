@@ -41,6 +41,11 @@ Node 22 or newer, and nothing else to install for the CLI itself.
 npm install --global .
 ```
 
+A release attaches `calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and
+`LICENSE`. Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
+`Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256` in PowerShell - then run
+`npm install --global .` from the unzipped directory.
+
 Rendering needs an engine on the machine. ComfyUI is not bundled, is not a dependency, and is
 never vendored: it is a service this tool talks to over HTTP on 127.0.0.1:8188. The optional
 duck-ai-api server is likewise a service on loopback (default 127.0.0.1:4141), selected through
@@ -88,7 +93,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
-| [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes, dated 2026-12-19 |
+| [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes and attached assets (zip, SHA256SUMS.txt, notices, licence), dated 2026-12-19 |
 
 ## Status
 
