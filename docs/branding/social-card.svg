@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="calotype social preview">
+  <rect width="1200" height="630" fill="#181310"/>
+  <!-- Darkroom registration corner ticks -->
+  <path d="M 48 88 V 48 H 88 M 1112 48 H 1152 V 88 M 48 542 V 582 H 88 M 1112 582 H 1152 V 542" fill="none" stroke="#8C583A" stroke-width="6" stroke-linecap="square"/>
+  <!-- Left Mark (scaled to 340x340) -->
+  <g transform="translate(96, 135) scale(0.703125)">
+    <rect x="24" y="24" width="464" height="464" rx="108" fill="#231B16" stroke="#8C583A" stroke-width="6"/>
+    <rect x="88" y="108" width="336" height="296" rx="16" fill="#F6EFE2"/>
+    <path d="M 104 108 H 256 V 404 H 104 A 16 16 0 0 1 88 388 V 124 A 16 16 0 0 1 104 108 Z" fill="#D97724"/>
+    <polygon points="172,192 236,256 172,320 108,256" fill="#F6EFE2"/>
+    <path d="M 280 148 V 132 H 298 M 382 132 H 400 V 148 M 280 364 V 380 H 298 M 382 380 H 400 V 364" fill="none" stroke="#8C583A" stroke-width="10" stroke-linecap="square"/>
+    <rect x="292" y="188" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="346" y="188" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="292" y="266" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="346" y="266" width="42" height="58" rx="4" fill="#8C583A"/>
+  </g>
+  <!-- Right Typography -->
+  <text x="492" y="258" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="#F6EFE2">calotype</text>
+  <rect x="496" y="288" width="120" height="6" rx="3" fill="#D97724"/>
+  <text x="496" y="352" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="32" font-weight="500" fill="#F6EFE2">Batch-render local image models from</text>
+  <text x="496" y="396" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="32" font-weight="500" fill="#F6EFE2">prompt templates and variable grids.</text>
+  <text x="496" y="468" font-family="Consolas, 'Cascadia Mono', monospace" font-size="18" font-weight="600" letter-spacing="1.0" fill="#D97724">DETERMINISTIC SEEDS · APPEND-ONLY LOG · COMFYUI &amp; DUCK</text>
+</svg>
