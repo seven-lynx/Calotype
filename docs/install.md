@@ -71,7 +71,8 @@ line is a `skip`, and `doctor --live` probes `GET /health` at `duck.url` and pri
 duck-ai-api version on the `engine` line. `run` and `resume` fill the same profile graph as for
 ComfyUI and post its prompt and size to `/v1/images/generations`, accepting a `b64_json` field or
 a `url` to fetch once. The answer must be a PNG or JPEG; the bytes are written to
-`runs/<stamp>/images/duck-<id>.png` or `.jpg` by their magic bytes. A profile size outside duck's
+`runs/<stamp>/images/<step-stem>.png`, or `runs/<stamp>/images/<step-stem>.jpg` when they are JPEG,
+chosen by their magic bytes. A profile size outside duck's
 set (`256x256`, `512x512`, `1024x1024`, `1792x1024`, `1024x1792`) is sent as `auto`.
 
 ## 3. Weights
