@@ -721,3 +721,16 @@ test('SECURITY.md documents how a release is withdrawn', () => {
   assert.match(body, /calotype --version/);
   assert.match(body, /git checkout vX\.Y\.Z/);
 });
+
+// RR-29 and RR-33: a drafted announcement, a launch checklist and first-days support coverage.
+test('docs/launch.md carries the announcement draft, checklist and first-days support', () => {
+  const launch = page('launch.md');
+  assert.match(launch, /^## Announcement draft$/m);
+  assert.match(launch, /^## Launch checklist$/m);
+  assert.match(launch, /^## First-days support$/m);
+  assert.match(launch, /releases\/tag\/v0\.1\.0/);
+  assert.match(launch, /MIT/);
+  assert.match(launch, /github\.com\/seven-lynx\/calotype\/issues/);
+  assert.match(launch, /SECURITY\.md/);
+  assert.match(file('README.md'), /docs\/launch\.md/);
+});

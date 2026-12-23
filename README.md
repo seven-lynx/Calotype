@@ -97,6 +97,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/install.md](docs/install.md) | ComfyUI, the weights, the optional duck-ai-api engine, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
+| [docs/launch.md](docs/launch.md) | the announcement draft, the launch checklist and first-days support coverage |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
 | [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes and attached assets (zip, SHA256SUMS.txt, notices, licence), dated 2026-12-19 |
 
