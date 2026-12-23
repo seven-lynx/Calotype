@@ -300,6 +300,39 @@ test('run renders an edition through the duck config and writes PNGs and sidecar
   assert.ok(prompts.some((prompt) => prompt.includes('a cream knit sweater')));
 });
 
+test('run writes a JPEG duck answer as <step-stem>.jpg and logs that filename', async (t) => {
+  const root = await project(t);
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const { fetch } = responder({
+    '/health': { status: 'ok', version: '0.0.7', modelCount: 5, queueDepth: 0, queueMax: 4 },
+    '/v1/images/generations': { created: 1, data: [{ b64_json: JPEG.toString('base64') }] },
+  });
+  const { streams, out, err } = capture();
+  const code = await main(['run'], streams, root, { fetch, clock: fastClock(10) });
+  assert.equal(code, 0, out.join('\n') + err.join('\n'));
+  assert.deepEqual(err, []);
+
+  const stamp = readdirSync(runsDir(root)).sort()[0];
+  const files = readdirSync(imagesDir(root, stamp)).sort();
+  const jpg = files.find((name) => name.endsWith('.jpg'));
+  assert.ok(jpg, `no .jpg written: ${files.join(', ')}`);
+  assert.equal(files.some((name) => name.endsWith('.png')), false);
+  assert.deepEqual(readFileSync(path.join(imagesDir(root, stamp), jpg)), JPEG);
+
+  const read = readEvents(eventsPath(root, stamp));
+  const listed = read.events.filter((event) => event.type === 'step.done').map((event) => event.image);
+  assert.equal(listed.length, 2);
+  assert.ok(listed.every((image) => image.endsWith('.jpg')), `logged images: ${listed.join(', ')}`);
+  assert.ok(listed.every((image) => files.includes(image)), 'the log names files that are not on disk');
+  const state = fold(read.events, emptyState([]));
+  assert.equal(state.counts.done, 2);
+
+  const verified = capture();
+  assert.equal(await main(['verify'], verified.streams, root), 0, verified.out.join('\n'));
+  assert.ok(verified.out.some((line) => line.includes(jpg)), 'verify did not name the .jpg file');
+  assert.equal(verified.out.some((line) => /not a file a run would build/.test(line)), false);
+});
+
 test('a 502 from the duck endpoint reaches the shell as exit 2', async (t) => {
   const root = await project(t);
   const { fetch } = responder({

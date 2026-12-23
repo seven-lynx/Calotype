@@ -119,9 +119,14 @@ function csvOf(rows) {
  * cell still says what the log said, but no name is invented out of a string nobody checked.
  */
 function stemOf(image) {
-  if (typeof image !== 'string' || !image.endsWith('.png')) return '';
-  const stem = image.slice(0, -'.png'.length);
+  if (typeof image !== 'string' || !(image.endsWith('.png') || image.endsWith('.jpg'))) return '';
+  const stem = image.slice(0, -4);
   return NAME_PATTERN.test(stem) ? stem : '';
+}
+
+/** The extension the log recorded for a done step: `.jpg` when duck answered JPEG, `.png` otherwise. */
+function extOf(image) {
+  return typeof image === 'string' && image.endsWith('.jpg') ? '.jpg' : '.png';
 }
 
 /** One row per step the fold knows, the planned ones included: the edition, not the steps that happened. */
@@ -209,7 +214,7 @@ function sourcesOf(root, stamp, step) {
     );
   }
   const sidecar = sidecarPath(root, stamp, stem);
-  const image = imagePath(root, stamp, stem);
+  const image = imagePath(root, stamp, stem, extOf(step.image));
   for (const file of [sidecar, image]) {
     let there = false;
     try {
@@ -348,9 +353,10 @@ function checkStep(root, stamp, step, digests, logo = false) {
     ];
   }
 
-  const where = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${stem}.png`;
+  const ext = extOf(step.image);
+  const where = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${stem}${ext}`;
   const sidecarWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${stem}.json`;
-  const data = bytesAt(imagePath(root, stamp, stem), where);
+  const data = bytesAt(imagePath(root, stamp, stem, ext), where);
   if (data === undefined) {
     return [{ level: 'FAIL', where, message: `is missing, and the log calls step ${ordinal} done` }];
   }
@@ -565,9 +571,10 @@ function reviewFiles(root, stamp, step) {
       `step ${ordinal} is done and the log names ${JSON.stringify(step.image ?? null)}, which is not a file a run would build, so there is no image to show the model`,
     );
   }
-  const files = { ordinal, stem, where: `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${stem}.png` };
+  const ext = extOf(step.image);
+  const files = { ordinal, stem, where: `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${stem}${ext}` };
   files.sidecar = sidecarPath(root, stamp, stem);
-  files.image = imagePath(root, stamp, stem);
+  files.image = imagePath(root, stamp, stem, ext);
   for (const file of [files.sidecar, files.image]) {
     let there = false;
     try {

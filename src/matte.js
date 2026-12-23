@@ -86,13 +86,18 @@ function toleranceOf(value) {
  * that names a file this tool would not have written is a plan error and not a file to key.
  */
 function stemOf(image, ordinal) {
-  if (typeof image === 'string' && image.endsWith('.png')) {
-    const stem = image.slice(0, -'.png'.length);
+  if (typeof image === 'string' && (image.endsWith('.png') || image.endsWith('.jpg'))) {
+    const stem = image.slice(0, -4);
     if (NAME_PATTERN.test(stem)) return stem;
   }
   throw new PlanError(
     `step ${ordinal} is done and the log names ${JSON.stringify(image ?? null)}, which is not a file a run would build`,
   );
+}
+
+/** The extension the log recorded for a done step: `.jpg` when duck answered JPEG, `.png` otherwise. */
+function extOf(image) {
+  return typeof image === 'string' && image.endsWith('.jpg') ? '.jpg' : '.png';
 }
 
 /** Whether a path is a file on disk, answering false for a missing or unreadable one. */
@@ -112,7 +117,8 @@ function isFile(file) {
 function sourcesOf(root, stamp, step) {
   const ordinal = String(step.step).padStart(STEP_WIDTH, '0');
   const stem = stemOf(step.image, ordinal);
-  const image = imagePath(root, stamp, stem);
+  const ext = extOf(step.image);
+  const image = imagePath(root, stamp, stem, ext);
   const sidecar = sidecarPath(root, stamp, stem);
   for (const file of [sidecar, image]) {
     if (isFile(file)) continue;
@@ -121,7 +127,7 @@ function sourcesOf(root, stamp, step) {
       `${missing} is missing, and the log calls step ${ordinal} done - matte keys the edition the record describes, or none of it`,
     );
   }
-  return { step: step.step, stem, image, sidecar };
+  return { step: step.step, stem, name: `${stem}${ext}`, image, sidecar };
 }
 
 /**
@@ -151,7 +157,7 @@ export function matteEdition(options = {}) {
   let keyedTotal = 0;
   let leftTotal = 0;
   for (const one of planned) {
-    const sourceWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${one.stem}.png`;
+    const sourceWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${path.basename(one.image)}`;
     const targetWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${one.stem}.rgba.png`;
     let data;
     try {

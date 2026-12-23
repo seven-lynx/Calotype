@@ -91,13 +91,18 @@ function sizeOf(value) {
 
 /** The stem the log recorded, judged by `naming.js`'s own pattern, the check `matte` makes. */
 function stemOf(image, ordinal) {
-  if (typeof image === 'string' && image.endsWith('.png')) {
-    const stem = image.slice(0, -'.png'.length);
+  if (typeof image === 'string' && (image.endsWith('.png') || image.endsWith('.jpg'))) {
+    const stem = image.slice(0, -4);
     if (NAME_PATTERN.test(stem)) return stem;
   }
   throw new PlanError(
     `step ${ordinal} is done and the log names ${JSON.stringify(image ?? null)}, which is not a file a run would build`,
   );
+}
+
+/** The extension the log recorded for a done step: `.jpg` when duck answered JPEG, `.png` otherwise. */
+function extOf(image) {
+  return typeof image === 'string' && image.endsWith('.jpg') ? '.jpg' : '.png';
 }
 
 /** Whether a path is a file on disk, answering false for a missing or unreadable one. */
@@ -117,7 +122,8 @@ function isFile(file) {
 function sourcesOf(root, stamp, step) {
   const ordinal = String(step.step).padStart(STEP_WIDTH, '0');
   const stem = stemOf(step.image, ordinal);
-  const image = imagePath(root, stamp, stem);
+  const ext = extOf(step.image);
+  const image = imagePath(root, stamp, stem, ext);
   const sidecar = sidecarPath(root, stamp, stem);
   for (const file of [sidecar, image]) {
     if (isFile(file)) continue;
@@ -126,7 +132,7 @@ function sourcesOf(root, stamp, step) {
       `${missing} is missing, and the log calls step ${ordinal} done - contact draws the edition the record describes, or none of it`,
     );
   }
-  return { step: step.step, stem, image, row: rowOf(sidecar, stem) };
+  return { step: step.step, stem, name: `${stem}${ext}`, image, row: rowOf(sidecar, stem) };
 }
 
 /**
@@ -333,7 +339,7 @@ function renderContact({ stamp, manifest, size, columns, steps, hasCritic }) {
   );
   for (const step of steps) {
     lines.push(
-      `| ${String(step.step).padStart(STEP_WIDTH, '0')} | ${step.stem}.png | ${step.row} | ${step.drawn ? 'drawn' : 'skip'} |`,
+      `| ${String(step.step).padStart(STEP_WIDTH, '0')} | ${step.file} | ${step.row} | ${step.drawn ? 'drawn' : 'skip'} |`,
     );
   }
   lines.push('');
@@ -395,7 +401,7 @@ export function contactSheet(options = {}) {
   const steps = [];
   let skipped = 0;
   for (const one of planned) {
-    const sourceWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${one.stem}.png`;
+    const sourceWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${one.name}`;
     let data;
     try {
       data = readFileSync(one.image);
@@ -406,18 +412,18 @@ export function contactSheet(options = {}) {
     if (frame.ok !== true) {
       lines.push(`${'skip'.padEnd(LABEL_WIDTH)}${sourceWhere}  could not be read: ${frame.reason}`);
       skipped += 1;
-      steps.push({ step: one.step, stem: one.stem, row: one.row, drawn: false });
+      steps.push({ step: one.step, stem: one.stem, file: one.name, row: one.row, drawn: false });
       continue;
     }
     const scaled = pngScale(data, Math.min(edge, frame.width, frame.height));
     if (scaled.ok !== true) {
       lines.push(`${'skip'.padEnd(LABEL_WIDTH)}${sourceWhere}  could not be scaled: ${scaled.reason}`);
       skipped += 1;
-      steps.push({ step: one.step, stem: one.stem, row: one.row, drawn: false });
+      steps.push({ step: one.step, stem: one.stem, file: one.name, row: one.row, drawn: false });
       continue;
     }
     cells.push({ step: one.step, scaled });
-    steps.push({ step: one.step, stem: one.stem, row: one.row, drawn: true });
+    steps.push({ step: one.step, stem: one.stem, file: one.name, row: one.row, drawn: true });
   }
 
   if (cells.length === 0) {
