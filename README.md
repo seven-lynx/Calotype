@@ -48,8 +48,10 @@ checkout is the offline proof: it packs the shipped tree, installs the tarball i
 throwaway prefix, runs `--version`, `init`, `doctor` and `plan` in an empty project, then
 uninstalls and checks nothing is left.
 
-A release attaches `calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and
-`LICENSE`. Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
+A release cut from a tree that carries `.github/workflows/release.yml` attaches
+`calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`. The v0.1.0
+release predates that workflow and its release page carries the release notes only, so build from
+the tag or a checkout. Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
 `Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256` in PowerShell - then run
 `npm install --global .` from the unzipped directory.
 
@@ -102,7 +104,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/launch.md](docs/launch.md) | the announcement draft, the launch checklist and first-days support coverage |
 | [docs/branding/README.md](docs/branding/README.md) | the brand baseline: mark, wordmark lockup, palette, clear space, social card and canonical assets |
 | [CHANGELOG.md](CHANGELOG.md) | one line per commit, under the heading its type names, and the version `--version` prints |
-| [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes and attached assets (zip, SHA256SUMS.txt, notices, licence), dated 2026-12-19 |
+| [v0.1.0 release](https://github.com/seven-lynx/calotype/releases/tag/v0.1.0) | the first release notes, dated 2026-12-19 (the page predates the release workflow, so it carries no attached assets) |
 
 ## Status
 
