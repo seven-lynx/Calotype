@@ -674,8 +674,8 @@ test('README.md states no telemetry and names the issue tracker for support', ()
 });
 
 // RR-32: what to copy before an upgrade, and how to put it back.
-test('docs/install.md section 6 lists the backup paths and the restore steps', () => {
-  const body = section(page('install.md'), '## 6. Backup and restore');
+test('docs/install.md section 7 lists the backup paths and the restore steps', () => {
+  const body = section(page('install.md'), '## 7. Backup and restore');
   assert.notEqual(body.trim(), '');
   for (const name of ['calotype.json', 'profiles/', 'templates/', 'vars/', 'graphs/', 'runs/']) {
     assert.ok(body.includes(name), `docs/install.md backup section does not name ${name}`);
@@ -691,8 +691,8 @@ test('README.md and docs/install.md name the release assets and their checksum',
   assert.match(readme, /SHA256SUMS\.txt/);
   assert.match(readme, /THIRD_PARTY_NOTICES\.md/);
   assert.match(readme, /Get-FileHash/);
-  const body = section(page('install.md'), '## 7. Install from a release asset');
-  assert.notEqual(body.trim(), '', 'docs/install.md has no section 7 on release assets');
+  const body = section(page('install.md'), '## 8. Install from a release asset');
+  assert.notEqual(body.trim(), '', 'docs/install.md has no section 8 on release assets');
   assert.match(body, /calotype-vX\.Y\.Z\.zip/);
   assert.match(body, /SHA256SUMS\.txt/);
   assert.match(body, /Get-FileHash/);
@@ -704,11 +704,24 @@ test('README.md and docs/install.md name the uninstall command and the install-c
   const readme = file('README.md');
   assert.match(readme, /npm uninstall --global calotype/);
   assert.match(readme, /scripts\/install-check\.mjs/);
-  const body = section(page('install.md'), '## 7. Install from a release asset');
+  const body = section(page('install.md'), '## 8. Install from a release asset');
   assert.match(body, /npm uninstall --global calotype/);
   assert.match(body, /unsigned/);
   assert.match(body, /scripts\/install-check\.mjs/);
   assert.match(page('user-guide.md'), /npm uninstall --global calotype/);
+});
+
+// README.md's Docs table and docs/launch.md say docs/install.md walks the optional duck-ai-api
+// engine, and the guide cites that page for its config; the install page has to say so itself.
+test('docs/install.md documents the optional duck-ai-api engine', () => {
+  const body = section(page('install.md'), '## 2. The optional duck-ai-api engine');
+  assert.notEqual(body.trim(), '', 'docs/install.md has no duck engine section');
+  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', 'duck-<id>.png']) {
+    assert.ok(body.includes(claim), `docs/install.md duck section does not name ${claim}`);
+  }
+  assert.match(file('README.md'), /docs\/install\.md.*duck-ai-api/);
+  assert.match(page('launch.md'), /docs\/install\.md walks ComfyUI/);
+  assert.match(page('launch.md'), /duck-ai-api engine/);
 });
 
 // RR-10: a bad release is withdrawn without rewriting its tag, and the reader knows what to run.

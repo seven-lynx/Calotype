@@ -42,7 +42,39 @@ from it: everything is HTTP to 127.0.0.1:8188. See `THIRD_PARTY_NOTICES.md`.
 node src/cli.js doctor --live   # ok   engine  0.x.y at http://127.0.0.1:8188
 ```
 
-## 2. Weights
+## 2. The optional duck-ai-api engine
+
+ComfyUI is the default engine. A project can instead render through a local **duck-ai-api**
+server, an OpenAI-compatible loopback service with a `POST /v1/images/generations` route. The
+server is started by hand, like ComfyUI - this tool never starts it - and its default port is 4141:
+
+```powershell
+npx duck-ai-api@latest        # 127.0.0.1:4141; GET /health answers the version
+```
+
+Select it in `calotype.json` with `engine.provider: "duck"` - the ComfyUI keys stay where they
+are, so removing the provider returns the project to ComfyUI:
+
+```json
+{
+  "engine": { "provider": "duck" },
+  "duck": { "url": "http://127.0.0.1:4141", "model": "gpt-4o-mini" }
+}
+```
+
+`"engine": "duck"` is accepted as shorthand for `{"provider": "duck"}`. `duck.url` defaults to
+`http://127.0.0.1:4141` and `duck.model` to `gpt-4o-mini`; an empty value or a provider other
+than `comfyui` or `duck` is a plan error (exit 3).
+
+The duck engine needs no ComfyUI and no weight files under `engine.home`: `doctor`'s `weights`
+line is a `skip`, and `doctor --live` probes `GET /health` at `duck.url` and prints the
+duck-ai-api version on the `engine` line. `run` and `resume` fill the same profile graph as for
+ComfyUI and post its prompt and size to `/v1/images/generations`, accepting a `b64_json` field or
+a `url` to fetch once. The answer must be a PNG or JPEG; the bytes are written to
+`runs/<stamp>/images/duck-<id>.png` or `.jpg` by their magic bytes. A profile size outside duck's
+set (`256x256`, `512x512`, `1024x1024`, `1792x1024`, `1024x1792`) is sent as `auto`.
+
+## 3. Weights
 
 ComfyUI loads from its own tree, so the files go under `engine.home`:
 
@@ -69,7 +101,7 @@ Turn the card's tail off while rendering. ComfyUI streams from system RAM once V
 that is a ten-times slowdown rather than an error; in the NVIDIA Control Panel set
 **Prefer No Sysmem Fallback** for `python.exe` so an over-budget profile fails instead of crawling.
 
-## 3. Ollama, the sidecar
+## 4. Ollama, the sidecar
 
 Optional. Two jobs: expand a terse prompt into a full one, and review a finished batch with a
 vision model. It cannot render - see `research.md` section 1.
@@ -93,7 +125,7 @@ curl.exe -X POST http://127.0.0.1:11434/api/generate -d '{\"model\":\"qwen3:8b\"
 Measured here on 2026-12-02: Ollama 0.40.19 was already running on 11434 while `ollama` was not on
 `PATH`, so `doctor` is the reliable probe, not `Get-Command`.
 
-## 4. Eject, and what proof looks like
+## 5. Eject, and what proof looks like
 
 ComfyUI has no unload endpoint that answers with a number. `POST /free` sets a flag the worker
 picks up, so the tool re-reads `/system_stats` after the call - every 250 ms for up to 2 s by
@@ -110,7 +142,7 @@ If `vram_free` still does not rise after the wait, the flag was accepted and not
 and the honest report is `eject   0.0 GiB reclaimed - the engine took the request and unloaded
 nothing after 2.0s` rather than a success line.
 
-## 5. What is still manual
+## 6. What is still manual
 
 ComfyUI has no `--eject` and no supervised start, and calotype starts no daemon of its own: it opens
 HTTP connections and nothing else, so there is no process for a later verb to stop and `eject` is the
@@ -118,7 +150,7 @@ only one that reaches the engine's memory. A ComfyUI launched by double clicking
 `run_nvidia_gpu.bat` stays running after a batch, and closing that window is the operator's job -
 killing a process this tool did not start is how a batch loses someone else's work.
 
-## 6. Backup and restore
+## 7. Backup and restore
 
 The project is plain files - there is no database to dump. Back up these paths from the project
 root:
@@ -144,7 +176,7 @@ it by hand. `runs/` can be large, so keep only the editions you care about if sp
 `calotype doctor`. `calotype init --force` rewrites the config, profile, template and grid, so back
 them up before you use it.
 
-## 7. Install from a release asset
+## 8. Install from a release asset
 
 A release cut from a tree that carries `.github/workflows/release.yml` attaches four files:
 `calotype-vX.Y.Z.zip` (the source tree this repository builds a release from - no weights and no
