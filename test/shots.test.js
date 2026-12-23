@@ -157,6 +157,18 @@ test('one shot is two files, and the sha256 in the sidecar is the image on disk'
   assert.equal(sidecar.name, 'a matte black tumbler');
 });
 
+test('a JPEG shot is named .jpg and its bytes land unchanged', (t) => {
+  const root = aRoot(t);
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const shot = writeShot({ root, stamp: STAMP, name: NAME, bytes, record: record() });
+
+  assert.deepEqual(names(root), [`${NAME}.jpg`, `${NAME}.json`]);
+  assert.equal(shot.fileName, `${NAME}.jpg`);
+  assert.equal(shot.image, imagePath(root, STAMP, NAME, '.jpg'));
+  assert.equal(shot.sidecar, sidecarPath(root, STAMP, NAME));
+  assert.deepEqual(readFileSync(imagePath(root, STAMP, NAME, '.jpg')), bytes, 'a JPEG is not rewritten');
+});
+
 test('a valid PNG shot carries seed, profile and prompt in one calotype iTXt chunk before the hash', (t) => {
   const root = aRoot(t);
   const source = solid(2, 2, [0, 0, 0]);

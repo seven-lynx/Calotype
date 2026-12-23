@@ -419,6 +419,33 @@ test('a done step without its image is a hole: exit 3, and no answer is bought',
   assert.equal(existsSync(criticPath(root, STAMP)), false);
 });
 
+test('critic reads a step the log names .jpg and shows those bytes to the model', async (t) => {
+  const root = project(t);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const [one] = ROWS;
+  const stem = stemOf(one);
+  writeShot({
+    root,
+    stamp: STAMP,
+    name: stem,
+    bytes: jpeg,
+    record: { name: one.row, step: one.step, seed: one.seed, prompt: one.prompt, vars: {} },
+  });
+  logged(root, [
+    { type: 'run.start', stamp: STAMP, planned: 1 },
+    { type: 'step.start', step: one.step, seed: one.seed },
+    { type: 'step.done', step: one.step, seed: one.seed, ms: 900, image: `${stem}.jpg`, sha256: 'b'.repeat(64) },
+    { type: 'run.end' },
+  ]);
+
+  const fake = sidecar();
+  const { streams, err } = capture();
+  assert.equal(await main(['critic'], streams, root, { fetch: fake.fetch }), 0, err.join('\n'));
+  assert.equal(fake.calls.length, 1);
+  const shown = fake.calls[0].body.messages.at(-1).images[0];
+  assert.equal(shown, jpeg.toString('base64'));
+});
+
 test('a sidecar that records no prompt leaves nothing to read the image against', async (t) => {
   const root = project(t);
   const [one] = ROWS;

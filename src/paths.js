@@ -72,9 +72,9 @@ export function imagesDir(root, stamp) {
   return path.join(runDir(root, stamp), IMAGES_DIR);
 }
 
-/** `<name>.png` under the run's `images/`. The name carries the index, the vars and the seed. */
-export function imagePath(root, stamp, name) {
-  return path.join(imagesDir(root, stamp), `${name}.png`);
+/** `<name>.png` (or `<name>.jpg` when the bytes are JPEG) under the run's `images/`. The name carries the index, the vars and the seed. */
+export function imagePath(root, stamp, name, ext = '.png') {
+  return path.join(imagesDir(root, stamp), `${name}${ext}`);
 }
 
 /** The provenance of one image, beside it, so an image is never separated from its prompt. */

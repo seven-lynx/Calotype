@@ -347,7 +347,7 @@ async function renderStep(context, step) {
       step: step.step,
       seed: step.seed,
       ms: rendered,
-      image: step.file,
+      image: shot.fileName,
       sha256: shot.sha256,
     });
     return { ok: true, ms: rendered };

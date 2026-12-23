@@ -429,7 +429,8 @@ report `calotype status` prints.
   behind), 3 (the plan is wrong), 4 (aborted, or out of budget: the log is whole and a `resume`
   finishes it).
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
-  `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image. `run.csv` is
+  `runs/<stamp>/images/NNNN__slug__sSS.png` (or `.jpg` when the duck engine answers JPEG bytes) with
+  a `.json` sidecar beside each image. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
 - The engine is the one `calotype.json` selects. ComfyUI (the default) is submitted through
   `POST /prompt` and polled through `/history`; `engine.provider: "duck"` posts the filled prompt

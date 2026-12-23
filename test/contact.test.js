@@ -374,6 +374,26 @@ test('contact links an existing critic page once and contact.md names the review
   assert.equal(readFileSync(contactMdPath(root, STAMP), 'utf8'), page);
 });
 
+test('a .jpg step the PNG codec cannot read is a skip and names the .jpg file', (t) => {
+  const root = project(t);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const name = imageName({ step: 1, row: { name: 'a key field' }, seed: 42 });
+  writeShot({ root, stamp: STAMP, name, bytes: jpeg, record: { name: 'a key field', step: 1, seed: 42 } });
+  logged(root, [
+    { type: 'run.start', stamp: STAMP, planned: 1 },
+    { type: 'step.start', step: 1, seed: 42 },
+    { type: 'step.done', step: 1, seed: 42, ms: 100, image: `${name}.jpg`, sha256: 'a'.repeat(64) },
+    { type: 'run.end' },
+  ]);
+  write(root, { [`runs/${STAMP}/run.json`]: manifestText() });
+
+  const result = contactSheet({ root, size: '32' });
+
+  assert.equal(result.code, 0);
+  assert.ok(result.lines.some((line) => line.includes(`${name}.jpg`) && /could not be read/.test(line)));
+  assert.equal(existsSync(contactPngPath(root, STAMP)), false);
+});
+
 test('contact.md carries no critic link when no review exists yet', (t) => {
   const root = project(t);
   edition(root, [solid(64, 64, FIRST), solid(64, 64, SECOND)]);

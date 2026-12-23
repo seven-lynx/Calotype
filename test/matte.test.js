@@ -189,6 +189,25 @@ test('matte is a codec skip, not a crash, when one frame cannot be read', (t) =>
   assert.equal(existsSync(mattePath(root, STAMP, names[0])), false);
 });
 
+test('a .jpg step the PNG codec cannot read is a skip, not a refusal', (t) => {
+  const root = project(t);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const name = imageName({ step: 1, row: { name: 'a key field' }, seed: 42 });
+  writeShot({ root, stamp: STAMP, name, bytes: jpeg, record: { name: 'a key field', step: 1, seed: 42 } });
+  logged(root, [
+    { type: 'run.start', stamp: STAMP, planned: 1 },
+    { type: 'step.start', step: 1, seed: 42 },
+    { type: 'step.done', step: 1, seed: 42, ms: 100, image: `${name}.jpg`, sha256: sha256(jpeg) },
+    { type: 'run.end' },
+  ]);
+
+  const result = matteEdition({ root, key: '#FF00FF' });
+
+  assert.equal(result.code, 0);
+  assert.deepEqual(result.counts, { keyed: 0, leftOver: 0, skip: 1 });
+  assert.ok(result.lines.some((line) => line.includes(`${name}.jpg`) && /could not be read/.test(line)));
+});
+
 test('matte refuses a missing or malformed key and a tolerance outside 0..255', (t) => {
   const root = project(t);
   edition(root);

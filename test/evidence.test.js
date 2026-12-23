@@ -470,6 +470,32 @@ test('an edited byte in one PNG exits 1, naming the file and both sha256 prefixe
   assert.equal(out.at(-1), 'summary 3 images, 2 match, 1 FAIL, 0 skip');
 });
 
+test('verify and export accept a .jpg image name in the log', async (t) => {
+  const root = project(t);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const { step, row, seed } = ROWS[0];
+  const name = imageName({ step, row: { name: row }, seed });
+  const shot = writeShot({ root, stamp: STAMP, name, bytes: jpeg, record: { name: row, step, seed, width: 2, height: 2 } });
+  assert.equal(shot.fileName, `${name}.jpg`);
+  logged(root, [
+    { type: 'run.start', stamp: STAMP, planned: 1 },
+    { type: 'step.start', step, seed },
+    { type: 'step.done', step, seed, ms: 1200, image: `${name}.jpg`, sha256: shot.sha256 },
+    { type: 'run.end' },
+  ]);
+
+  const verified = await report(root, ['verify']);
+  assert.equal(verified.code, 0, verified.out.join('\n'));
+  assert.equal(verified.out.some((line) => line.startsWith('FAIL')), false);
+  assert.ok(verified.out.some((line) => line.includes(`${name}.jpg`)));
+  assert.equal(verified.out.some((line) => /not a file a run would build/.test(line)), false);
+
+  const exported = await report(root, ['export', '--out', 'edition']);
+  assert.equal(exported.code, 0, exported.out.join('\n') + exported.err.join('\n'));
+  assert.ok(existsSync(path.join(root, 'edition', `${name}.jpg`)));
+  assert.ok(existsSync(path.join(root, 'edition', `${name}.json`)));
+});
+
 test('a done step whose image is gone is a hole and not a skip', async (t) => {
   const root = project(t);
   logged(root, painted(root));

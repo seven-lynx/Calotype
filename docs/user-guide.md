@@ -152,7 +152,7 @@ Terms, one line each:
 - seed: a 52-bit integer derived from `sha256(template + resolved vars + profile hash)`,
   never rolled (src/seed.js:72-83).
 - run: one edition attempt, a directory `runs/<stamp>/` named for the millisecond it
-  started, UTC ISO (src/paths.js:149-157).
+  started, UTC ISO (src/paths.js:154-157).
 - events.jsonl: the log, the record. One JSON object per line, appended, never edited
   (src/journal.js:1-3).
 - sidecar: the `.json` beside each PNG holding the prompt, vars, seed, bytes, sha256,
@@ -250,7 +250,7 @@ Verbs:
   (comma list). `--dry-run` prints the preflight lines and stops before the first image,
   writing nothing. `--accept-license` records the licence terms as read (`license.ack`) and
   lets a refused licence through. With the duck engine selected, each step's `b64_json` or URL
-  result is written as `duck-<id>.png` or `duck-<id>.jpg` by its magic bytes. Exit 0 (finished
+  result is written as `<step-stem>.png` or `<step-stem>.jpg` by its magic bytes. Exit 0 (finished
   or paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3 (plan),
   4 (aborted or out of budget) (src/run.js; src/engine/duck.js; docs/cli.md "run").
 - `resume [--run STAMP] [--accept-license]` - finishes the steps a run's log does not call
@@ -359,13 +359,14 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
 
 - run.json manifest: `version` 1 (src/run.js:50), with template/vars hashes, profile
   hash+license, graph hash, engine version, weight files, counts, startedAt/endedAt.
-- Sidecar `.json`: `version` 1 (src/shots.js:29), plus the record (negative, template,
+- Sidecar `.json`: `version` 1 (src/shots.js:44), plus the record (negative, template,
   profile, profileHash, graph, width, height, name, step, seed, prompt, vars) and the
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
   digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :129, :slugOf).
-  The duck engine's own name is `duck-<promptId>.png` or `.jpg`, extension chosen from the
-  returned bytes (src/engine/duck.js).
+  The duck engine's own ref name is `duck-<promptId>.png` or `.jpg`, extension chosen from the
+  returned bytes (src/engine/duck.js); the written file keeps the step stem and takes `.jpg`
+  for JPEG bytes and `.png` otherwise.
 - run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:97).
 
 ## 8. Typical workflows and recipes
@@ -506,14 +507,14 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | unknown verb -> stderr, exit 2 | `node src/cli.js bogus` -> `not a verb: bogus`, exit 2 |
 | nearest-flag refusal | `node src/cli.js doctor --life` -> `--life is not a flag of doctor - did you mean --live?`, exit 3 |
 | plan/status in a project-less dir exit 3 | `node src/cli.js plan` -> `FAIL  no template in templates/...`; `node src/cli.js status` -> `FAIL  no runs in runs/...` |
-| run stamp UTC ISO, colon-free | src/paths.js:149-157 |
+| run stamp UTC ISO, colon-free | src/paths.js:154-157 |
 | seed = sha256(...) 52 bits | src/seed.js:39 SEED_BITS, :91-93 |
 | profile required keys | src/profiles.js:22 |
 | licenses and commercial terms | src/profiles.js:67-75 |
 | run.json version 1 | src/run.js:50 |
 | poll 500 ms, wait 30 min | src/run.js:60-61 |
 | event version 1 | src/journal.js:19 |
-| sidecar version 1 | src/shots.js:29 |
+| sidecar version 1 | src/shots.js:44 |
 | status --json report version 1 | src/status.js:27 |
 | run.csv columns | src/evidence.js:97 |
 | image name pattern, 60-char cap | src/naming.js:24, :129 |

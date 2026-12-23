@@ -2,8 +2,9 @@
 //
 // ComfyUI keeps a rendered image in its own output directory: `/history/<id>` reports the file it
 // wrote as `{ filename, subfolder, type }`, and `/view` hands the bytes back. Two files land in
-// `runs/<stamp>/images/` - the PNG, and the sidecar beside it in the shape `docs/plan.md` fixes,
-// so an image is never separated from the sentence that made it.
+// `runs/<stamp>/images/` - the image (`.png`, or `.jpg` when the bytes are JPEG), and the sidecar
+// beside it in the shape `docs/plan.md` fixes, so an image is never separated from the sentence that
+// made it.
 //
 // The sidecar is written first, and that order is the whole of the crash story: a kill between the
 // two writes leaves a record with no image, which the next run renders again, and never an image
@@ -24,6 +25,20 @@ import { imagePath, sidecarPath } from './paths.js';
 
 /** Re-exported so callers that reach the signature through this module keep their import. */
 export { PNG_MAGIC };
+
+/** The first three bytes of every JPEG, the duck engine's other accepted format. */
+const JPEG_MAGIC = Buffer.from([0xff, 0xd8, 0xff]);
+
+/**
+ * The extension the written image gets, read from its own bytes: `.jpg` for JPEG and `.png`
+ * otherwise (ComfyUI's door already requires PNG; a malformed PNG stays `.png` and is `verify`'s
+ * skip). One rule for the writer and the readers, so the log's filename and the file agree.
+ */
+export function imageExtension(bytes) {
+  if (bytes.length >= PNG_MAGIC.length && bytes.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) return '.png';
+  if (bytes.length >= JPEG_MAGIC.length && bytes.subarray(0, JPEG_MAGIC.length).equals(JPEG_MAGIC)) return '.jpg';
+  return '.png';
+}
 
 /** The `version` every sidecar carries (D6). Bumped only when a field's meaning changes. */
 export const SIDECAR_VERSION = 1;
@@ -159,12 +174,12 @@ export function writeSidecar({ root, stamp, name, record } = {}) {
 }
 
 /**
- * The PNG, written atomically, and the identity of what landed: the byte count and the hash are
- * taken from the same buffer that was renamed into place.
+ * The image, written atomically under its stem and byte-derived extension, and the identity of what
+ * landed: the byte count and the hash are taken from the same buffer that was renamed into place.
  */
-export function writeImage({ root, stamp, name, bytes } = {}) {
+export function writeImage({ root, stamp, name, bytes, ext = '.png' } = {}) {
   const data = asImage(bytes);
-  const file = imagePath(root, stamp, checkName(name));
+  const file = imagePath(root, stamp, checkName(name), ext);
   writeAtomic(file, data);
   return { file, bytes: data.length, sha256: sha256(data) };
 }
@@ -198,9 +213,11 @@ function embedded(bytes, record) {
  */
 export function writeShot({ root, stamp, name, bytes, record } = {}) {
   const raw = asImage(bytes);
+  const ext = imageExtension(raw);
   const data = embedded(raw, record);
   const digest = sha256(data);
   const sidecar = writeSidecar({ root, stamp, name, record: sidecarOf(record, { bytes: data.length, sha256: digest }) });
-  const image = writeImage({ root, stamp, name, bytes: data });
-  return { name, image: image.file, sidecar, bytes: image.bytes, sha256: digest };
+  const image = writeImage({ root, stamp, name, bytes: data, ext });
+  const fileName = `${checkName(name)}${ext}`;
+  return { name, image: image.file, fileName, sidecar, bytes: image.bytes, sha256: digest };
 }
