@@ -650,3 +650,36 @@ test('docs/cli.md graph section records the negative ruling and the pinned CFG s
   assert.match(body, /declares no `negative` placeholder and pins/);
   assert.match(body, /`CFGGuider` at `cfg 1`/);
 });
+
+// RR-14: a security finding needs a route that exists in a clone, not "tell the maintainer".
+test('SECURITY.md names a private vulnerability reporting route', () => {
+  const security = file('SECURITY.md');
+  assert.match(security, /private vulnerability reporting/i);
+  assert.match(security, /https:\/\/github\.com\/seven-lynx\/calotype\/security\/advisories\/new/);
+});
+
+// RR-20: a contributor's clone has the tracked pages, not the local guidance tree.
+test('CONTRIBUTING.md sends contributors to docs and commands that exist in a clone', () => {
+  const contributing = file('CONTRIBUTING.md');
+  for (const name of ['npm test', 'docs/cli.md', 'docs/user-guide.md', 'docs/troubleshooting.md', 'CHANGELOG.md']) {
+    assert.ok(contributing.includes(name), `CONTRIBUTING.md does not name ${name}`);
+  }
+});
+
+// RR-16 and RR-23: usage reporting and a support channel are stated where a visitor looks.
+test('README.md states no telemetry and names the issue tracker for support', () => {
+  const readme = file('README.md');
+  assert.match(readme, /calotype collects no telemetry/);
+  assert.match(readme, /https:\/\/github\.com\/seven-lynx\/calotype\/issues/);
+});
+
+// RR-32: what to copy before an upgrade, and how to put it back.
+test('docs/install.md section 6 lists the backup paths and the restore steps', () => {
+  const body = section(page('install.md'), '## 6. Backup and restore');
+  assert.notEqual(body.trim(), '');
+  for (const name of ['calotype.json', 'profiles/', 'templates/', 'vars/', 'graphs/', 'runs/']) {
+    assert.ok(body.includes(name), `docs/install.md backup section does not name ${name}`);
+  }
+  assert.match(body, /Restore by copying/);
+  assert.match(body, /never edit/);
+});
