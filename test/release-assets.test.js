@@ -141,6 +141,18 @@ test('checkAssets fails on a changed, missing or extra asset', () => {
   }
 });
 
+const WORKFLOW = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8');
+
+test('release.yml runs on a v tag, checks the suite and the assets, and attaches them', () => {
+  assert.match(WORKFLOW, /tags:\s*\['v\*'\]/);
+  assert.match(WORKFLOW, /contents: write/);
+  assert.match(WORKFLOW, /npm ci/);
+  assert.match(WORKFLOW, /npm test/);
+  assert.match(WORKFLOW, /node scripts\/release-assets\.mjs --out dist/);
+  assert.match(WORKFLOW, /node scripts\/release-assets\.mjs --check --out dist/);
+  assert.match(WORKFLOW, /gh release upload "\$GITHUB_REF_NAME" dist\/\* --clobber/);
+});
+
 test('main builds, checks, refuses an unknown flag and an unknown directory', () => {
   const { root, cleanup } = fixture();
   try {

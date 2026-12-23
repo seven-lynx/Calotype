@@ -684,6 +684,21 @@ test('docs/install.md section 6 lists the backup paths and the restore steps', (
   assert.match(body, /never edit/);
 });
 
+// RR-30: the release page carries assets, and both pages say what they are and how to verify one.
+test('README.md and docs/install.md name the release assets and their checksum', () => {
+  const readme = file('README.md');
+  assert.match(readme, /calotype-vX\.Y\.Z\.zip/);
+  assert.match(readme, /SHA256SUMS\.txt/);
+  assert.match(readme, /THIRD_PARTY_NOTICES\.md/);
+  assert.match(readme, /Get-FileHash/);
+  const body = section(page('install.md'), '## 7. Install from a release asset');
+  assert.notEqual(body.trim(), '', 'docs/install.md has no section 7 on release assets');
+  assert.match(body, /calotype-vX\.Y\.Z\.zip/);
+  assert.match(body, /SHA256SUMS\.txt/);
+  assert.match(body, /Get-FileHash/);
+  assert.match(body, /calotype --version/);
+});
+
 // RR-10: a bad release is withdrawn without rewriting its tag, and the reader knows what to run.
 test('SECURITY.md documents how a release is withdrawn', () => {
   const body = section(file('SECURITY.md'), '## Withdrawing a release');

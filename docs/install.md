@@ -144,3 +144,21 @@ it by hand. `runs/` can be large, so keep only the editions you care about if sp
 `calotype doctor`. `calotype init --force` rewrites the config, profile, template and grid, so back
 them up before you use it.
 
+## 7. Install from a release asset
+
+Each GitHub release attaches four files: `calotype-vX.Y.Z.zip` (the source tree this repository
+builds a release from - no weights and no local state), `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md`
+and `LICENSE`. Download all four into one directory and verify the archive before using it:
+
+```powershell
+Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256   # compare with the line in SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt                          # Linux and macOS
+Expand-Archive calotype-vX.Y.Z.zip -DestinationPath calotype-vX.Y.Z
+cd calotype-vX.Y.Z
+npm install --global .
+calotype --version                                   # prints X.Y.Z
+```
+
+`node scripts/release-assets.mjs --check --out dist` is the same check the tag workflow runs before
+attaching the files.
+
