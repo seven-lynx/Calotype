@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="160" viewBox="0 0 680 160" role="img" aria-labelledby="calotype-logo-title calotype-logo-desc">
+  <title id="calotype-logo-title">calotype</title>
+  <desc id="calotype-logo-desc">calotype negative-to-positive contact frame mark and wordmark lockup.</desc>
+  <g transform="translate(8, 8) scale(0.28125)">
+    <rect x="24" y="24" width="464" height="464" rx="108" fill="#181310"/>
+    <rect x="88" y="108" width="336" height="296" rx="16" fill="#F6EFE2"/>
+    <path d="M 104 108 H 256 V 404 H 104 A 16 16 0 0 1 88 388 V 124 A 16 16 0 0 1 104 108 Z" fill="#D97724"/>
+    <polygon points="172,192 236,256 172,320 108,256" fill="#F6EFE2"/>
+    <path d="M 280 148 V 132 H 298" fill="none" stroke="#8C583A" stroke-width="10" stroke-linecap="square"/>
+    <path d="M 382 132 H 400 V 148" fill="none" stroke="#8C583A" stroke-width="10" stroke-linecap="square"/>
+    <path d="M 280 364 V 380 H 298" fill="none" stroke="#8C583A" stroke-width="10" stroke-linecap="square"/>
+    <path d="M 382 380 H 400 V 364" fill="none" stroke="#8C583A" stroke-width="10" stroke-linecap="square"/>
+    <rect x="292" y="188" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="346" y="188" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="292" y="266" width="42" height="58" rx="4" fill="#8C583A"/>
+    <rect x="346" y="266" width="42" height="58" rx="4" fill="#8C583A"/>
+  </g>
+  <text x="176" y="92" font-family="'IBM Plex Sans', 'Segoe UI', Inter, system-ui, sans-serif" font-size="64" font-weight="600" letter-spacing="-1.5" fill="#181310">calotype</text>
+  <text x="178" y="126" font-family="'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace" font-size="16" font-weight="500" letter-spacing="2.5" fill="#8C583A">TEMPLATE NEGATIVE TO EDITION GRID</text>
+</svg>

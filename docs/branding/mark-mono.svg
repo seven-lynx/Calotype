@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="calotype-mono-title calotype-mono-desc">
+  <title id="calotype-mono-title">calotype monochrome mark</title>
+  <desc id="calotype-mono-desc">Single-ink negative-to-positive split contact frame with diamond aperture and two-by-two edition grid.</desc>
+  <!-- Outer frame in currentColor -->
+  <rect x="72" y="96" width="368" height="320" rx="24" fill="none" stroke="currentColor" stroke-width="24"/>
+  <!-- Left solid negative plate with diamond aperture cutout (evenodd) -->
+  <path fill="currentColor" fill-rule="evenodd" d="M 84 108 H 256 V 404 H 84 Z M 170 188 L 234 256 L 170 324 L 106 256 Z"/>
+  <!-- Right 2x2 positive edition print cells -->
+  <rect x="284" y="180" width="48" height="64" rx="6" fill="currentColor"/>
+  <rect x="348" y="180" width="48" height="64" rx="6" fill="currentColor"/>
+  <rect x="284" y="268" width="48" height="64" rx="6" fill="currentColor"/>
+  <rect x="348" y="268" width="48" height="64" rx="6" fill="currentColor"/>
+  <!-- Corner registration ticks -->
+  <path d="M 276 148 V 132 H 294 M 386 132 H 404 V 148 M 276 364 V 380 H 294 M 386 380 H 404 V 364" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="square"/>
+</svg>
