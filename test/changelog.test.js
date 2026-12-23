@@ -99,6 +99,19 @@ test('every section names its categories, and each one holds a bullet', () => {
   }
 });
 
+test('a release names each category once, so one type has one list', () => {
+  for (const { heading, body } of SECTIONS) {
+    const seen = new Set();
+    for (const { name } of categories(body)) {
+      assert.ok(
+        !seen.has(name),
+        `\`## ${heading}\` names \`### ${name}\` more than once, so one type is split across two lists`,
+      );
+      seen.add(name);
+    }
+  }
+});
+
 test('every bullet is one line, whole, and said only once', () => {
   const seen = new Map();
   for (const { heading, body } of SECTIONS) {
