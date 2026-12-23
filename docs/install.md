@@ -118,3 +118,29 @@ only one that reaches the engine's memory. A ComfyUI launched by double clicking
 `run_nvidia_gpu.bat` stays running after a batch, and closing that window is the operator's job -
 killing a process this tool did not start is how a batch loses someone else's work.
 
+## 6. Backup and restore
+
+The project is plain files - there is no database to dump. Back up these paths from the project
+root:
+
+- `calotype.json` - engine URLs, `engine.home` and the optional Ollama URL
+- `profiles/` - the profiles the runs hash
+- `templates/` - the prompt families
+- `vars/` - the grids
+- `graphs/` - the node graphs a profile references
+- `runs/` - each edition's manifest, event log, sidecars and images
+
+One PowerShell copy writes the whole project to a backup drive:
+
+```powershell
+New-Item -ItemType Directory -Force D:\backup\calotype | Out-Null
+Copy-Item -Recurse calotype.json, profiles, templates, vars, graphs, runs D:\backup\calotype
+```
+
+Restore by copying the same paths back into the project root. `runs/<stamp>/events.jsonl` is the
+append-only log the fold reads - keep it beside the images and sidecars for that run, and never edit
+it by hand. `runs/` can be large, so keep only the editions you care about if space is short.
+`calotype.json` records `engine.home`, so on another machine edit that path before running
+`calotype doctor`. `calotype init --force` rewrites the config, profile, template and grid, so back
+them up before you use it.
+

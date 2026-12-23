@@ -672,3 +672,14 @@ test('README.md states no telemetry and names the issue tracker for support', ()
   assert.match(readme, /calotype collects no telemetry/);
   assert.match(readme, /https:\/\/github\.com\/seven-lynx\/calotype\/issues/);
 });
+
+// RR-32: what to copy before an upgrade, and how to put it back.
+test('docs/install.md section 6 lists the backup paths and the restore steps', () => {
+  const body = section(page('install.md'), '## 6. Backup and restore');
+  assert.notEqual(body.trim(), '');
+  for (const name of ['calotype.json', 'profiles/', 'templates/', 'vars/', 'graphs/', 'runs/']) {
+    assert.ok(body.includes(name), `docs/install.md backup section does not name ${name}`);
+  }
+  assert.match(body, /Restore by copying/);
+  assert.match(body, /never edit/);
+});
