@@ -7,7 +7,7 @@
 // test that passes about a tool nobody ships.
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { VERB_FLAGS } from '../src/args.js';
@@ -749,4 +749,84 @@ test('README.md links the brand page and embeds the social card', () => {
   const readme = file('README.md');
   assert.match(readme, /!\[calotype social preview\]\(docs\/branding\/social-card\.png\)/);
   assert.match(readme, /docs\/branding\/README\.md/);
+});
+
+// 47-duck-image-engine and 48-duck-jpeg-output: the user guide calls itself the full human guide
+// and never mentioned the second engine, its three config keys or the PNG/JPEG output.
+test('docs/user-guide.md documents the duck engine, its config keys and its PNG/JPEG output', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /engine\.provider: "duck"/, 'docs/user-guide.md does not name the duck provider');
+  assert.match(
+    user,
+    /duck\.url` \(default `http:\/\/127\.0\.0\.1:4141`\)/,
+    'docs/user-guide.md does not name the duck.url default',
+  );
+  assert.match(
+    user,
+    /duck\.model` \(default `gpt-4o-mini`\)/,
+    'docs/user-guide.md does not name the duck.model default',
+  );
+  assert.match(user, /GET \/health/, 'docs/user-guide.md does not say doctor --live probes duck /health');
+  assert.match(user, /duck-<id>\.png/, 'docs/user-guide.md does not name the duck PNG output');
+  assert.match(user, /duck-<id>\.jpg/, 'docs/user-guide.md does not name the duck JPEG output');
+});
+
+// 41-doctor-forms, 40-edition-pairs, 23-dryrun, 24-license-ack and 52-launch-prep: the user
+// guide claims "every verb, every flag" and its command reference had stopped before those flags.
+test('docs/user-guide.md names every flag VERB_FLAGS carries for each verb', () => {
+  const user = page('user-guide.md');
+  const body = section(user, '## 5. Command reference (every verb, every flag)');
+  for (const [verb, { booleans, values }] of Object.entries(VERB_FLAGS)) {
+    const names = [...booleans, ...values];
+    if (names.length === 0) continue;
+    const start = body.search(new RegExp(`^- \`${verb.replace('.', '\\.')}[ \`\\[]`, 'm'));
+    assert.notEqual(start, -1, `docs/user-guide.md has no command entry for ${verb}`);
+    const rest = body.slice(start + 1);
+    const next = rest.search(/^- `/m);
+    const block = next === -1 ? rest : rest.slice(0, next);
+    for (const name of names) {
+      assert.ok(
+        block.includes(`--${name}`),
+        `docs/user-guide.md's ${verb} entry never names --${name}, which VERB_FLAGS carries`,
+      );
+    }
+  }
+  assert.match(
+    body,
+    /calotype 0\.1\.0 - MIT licence -\s+https:\/\/github\.com\/seven-lynx\/calotype/,
+    'docs/user-guide.md does not name the help about line',
+  );
+});
+
+// A `src/...:line` citation is the proof a reader can open; a line that moved is a proof that
+// no longer resolves. The list names the ranges that had already moved, so a revert is red too.
+test('every src line citation in docs/user-guide.md resolves inside the file it names', () => {
+  const user = page('user-guide.md');
+  const stale = [
+    'src/cli.js:37-89', 'src/cli.js:93-96', 'src/cli.js:93-100', 'src/cli.js:123-136',
+    'src/cli.js:139-150', 'src/cli.js:240-252', 'src/cli.js:256-259', 'src/cli.js:70,',
+    'src/cli.js:1-7', 'src/args.js:61-107', 'src/args.js:61 VERB_FLAGS', 'src/args.js:110',
+    'src/args.js:54', 'src/config.js:12-17', 'src/seed.js:52-58', 'src/seed.js:31 SEED_BITS',
+    'src/paths.js:123-127', 'src/profiles.js:29-42', 'src/profiles.js:50-58',
+    'src/run.js:48', 'src/run.js:58-59', 'src/shots.js:25', 'src/evidence.js:90',
+    'src/naming.js:41', 'src/control.js:33', 'src/engine/comfyui.js:185', 'src/graph.js:26',
+  ];
+  for (const token of stale) {
+    assert.ok(!user.includes(token), `docs/user-guide.md still cites moved ${token}`);
+  }
+  const seen = new Set();
+  for (const match of user.matchAll(/src\/[a-z0-9/]+\.js(?::\d+(?:-\d+)?)?/g)) {
+    const token = match[0];
+    if (seen.has(token)) continue;
+    seen.add(token);
+    const [rel, spec] = token.split(':');
+    assert.ok(existsSync(new URL(rel, ROOT)), `docs/user-guide.md cites ${rel}, not in the tree`);
+    if (spec === undefined) continue;
+    const count = readFileSync(new URL(rel, ROOT), 'utf8').split(/\r?\n/).length;
+    const [from, to] = spec.split('-').map(Number);
+    assert.ok(
+      from >= 1 && from <= count && (to === undefined || (to >= from && to <= count)),
+      `docs/user-guide.md cites ${token} but ${rel} has ${count} lines`,
+    );
+  }
 });
