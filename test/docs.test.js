@@ -683,3 +683,14 @@ test('docs/install.md section 6 lists the backup paths and the restore steps', (
   assert.match(body, /Restore by copying/);
   assert.match(body, /never edit/);
 });
+
+// RR-10: a bad release is withdrawn without rewriting its tag, and the reader knows what to run.
+test('SECURITY.md documents how a release is withdrawn', () => {
+  const body = section(file('SECURITY.md'), '## Withdrawing a release');
+  assert.notEqual(body.trim(), '', 'SECURITY.md has no Withdrawing a release section');
+  assert.match(body, /WITHDRAWN/);
+  assert.match(body, /Leave the tag in place/);
+  assert.match(body, /CHANGELOG\.md/);
+  assert.match(body, /calotype --version/);
+  assert.match(body, /git checkout vX\.Y\.Z/);
+});
