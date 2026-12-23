@@ -41,6 +41,11 @@ Node 22 or newer, and nothing else to install for the CLI itself.
 npm install --global .
 ```
 
+Remove it with `npm uninstall --global calotype`. `node scripts/install-check.mjs` from a
+checkout is the offline proof: it packs the shipped tree, installs the tarball into a
+throwaway prefix, runs `--version`, `init`, `doctor` and `plan` in an empty project, then
+uninstalls and checks nothing is left.
+
 A release attaches `calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and
 `LICENSE`. Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
 `Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256` in PowerShell - then run
