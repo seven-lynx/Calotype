@@ -665,3 +665,10 @@ test('CONTRIBUTING.md sends contributors to docs and commands that exist in a cl
     assert.ok(contributing.includes(name), `CONTRIBUTING.md does not name ${name}`);
   }
 });
+
+// RR-16 and RR-23: usage reporting and a support channel are stated where a visitor looks.
+test('README.md states no telemetry and names the issue tracker for support', () => {
+  const readme = file('README.md');
+  assert.match(readme, /calotype collects no telemetry/);
+  assert.match(readme, /https:\/\/github\.com\/seven-lynx\/calotype\/issues/);
+});

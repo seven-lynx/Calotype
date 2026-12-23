@@ -125,6 +125,16 @@ plan record beside the working tree,
 deliberately not part of this repository: stages, acceptance criteria and the defects in the code
 that exists are working notes, and a public tree carries claims rather than drafts.
 
+## Privacy and support
+
+calotype collects no telemetry and sends no usage data: every command reads and writes files in the
+working tree and talks only to the engine and the optional Ollama sidecar configured in
+`calotype.json`. No analytics, accounts or remote service are involved.
+
+Bugs, questions and feature requests go to the GitHub issue tracker:
+https://github.com/seven-lynx/calotype/issues. Report security findings through the private route
+in [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT for this tool. Model weights carry their own licenses, and they differ sharply: FLUX.2
