@@ -34,6 +34,13 @@ this and not a node graph"):
 - a seed is derived, not rolled (`sha256(template + resolved vars + profile hash)`,
   src/seed.js:52-58).
 
+Rendering goes through a local engine service on loopback. ComfyUI is the default; a project can
+instead select the Duck AI API server (`engine.provider: "duck"` or the shorthand `"engine": "duck"`
+in `calotype.json`), which talks to the OpenAI-compatible `POST /v1/images/generations` route at
+`duck.url` (default `http://127.0.0.1:4141`) with `duck.model` (default `gpt-4o-mini`) and writes
+the PNG or JPEG bytes it returns into `runs/<stamp>/images/` (src/engine/choose.js;
+src/engine/duck.js).
+
 Who it is for: someone with a local GPU and ComfyUI who wants a reproducible batch of
 images from a prompt family, without a node graph editor.
 
@@ -70,7 +77,8 @@ Current version: 0.1.0 (package.json "version"; `node src/cli.js --version` -> `
 
 - Engine and weights (manual, documented in docs/install.md): ComfyUI Portable NVIDIA,
   moved to master 0.47.0 for the FLUX.2 nodes; three weight files recorded in the
-  profile; Ollama optional.
+  profile; Ollama optional. The optional duck-ai-api engine is a loopback HTTP service
+  selected in `calotype.json` with no weights of its own (docs/install.md).
 
 Check the install works:
 
@@ -195,10 +203,11 @@ Verbs:
   (src/init.js; docs/cli.md "init").
 - `doctor [--live] [--profile NAME]` - one line per check: project, profile, license,
   weights, engine.url, engine, vram, ollama, disk. `--live` probes engine and Ollama over
-  HTTP (without it, no socket); `--profile` overrides defaultProfile. Exit 0 nothing
-  missing, 2 environment (engine down, card too small, less than 5 GiB free), 3 plan (no
-  profile, unparseable JSON, missing weight, forbidden license). Reads, never writes or
-  repairs (src/doctor.js; docs/cli.md "doctor").
+  HTTP (without it, no socket); with `engine.provider: "duck"` the probe is `GET /health`
+  at `duck.url` and the engine line carries the duck-ai-api version. `--profile` overrides
+  defaultProfile. Exit 0 nothing missing, 2 environment (engine down, card too small, less
+  than 5 GiB free), 3 plan (no profile, unparseable JSON, missing weight, forbidden
+  license). Reads, never writes or repairs (src/doctor.js; docs/cli.md "doctor").
 - `graph [PROFILE]` - what `run` will build from a profile: the `graph` header, a
   `placeholder` table naming each declared placeholder's source (`profile`, `template`,
   `step` or `missing`) and the profile's value where it has one, and a `node` table of every
@@ -228,9 +237,10 @@ Verbs:
   recorded in `run.json` so `resume` finishes the same rows. `--limit N` a prefix of the
   selected edition (whole number 1 up); `--max-minutes N` stops at the first image boundary
   past the budget (whole minutes 1 up); `--skip N[,N]` records ordinals as decided-against
-  (comma list). Exit 0 (finished or paused), 1 (a step failed), 2 (engine absent, asked
-  before the dir is created), 3 (plan), 4 (aborted or out of budget) (src/run.js;
-  docs/cli.md "run").
+  (comma list). With the duck engine selected, each step's `b64_json` or URL result is
+  written as `duck-<id>.png` or `duck-<id>.jpg` by its magic bytes. Exit 0 (finished or
+  paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3 (plan),
+  4 (aborted or out of budget) (src/run.js; src/engine/duck.js; docs/cli.md "run").
 - `resume [--run STAMP]` - finishes the steps a run's log does not call done, at the
   seeds the manifest recorded, re-reading template/grid/profile/graph and refusing if any
   of the four hashes moved. Exit 0/1/2/3/4 (src/run.js resume; docs/cli.md "resume").
@@ -290,13 +300,17 @@ EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
 - Environment variable: `CALOTYPE_ROOT` - the directory to operate on (default: the
   working directory). Read once in `main` (src/cli.js:70, root default).
 - Config file: `calotype.json` (committed), a JSON object merged one level deep over the
-  defaults (src/config.js:mergeConfig). Defaults (src/config.js:12-17):
+  defaults (src/config.js:mergeConfig). Defaults (src/config.js:13-22):
+  - `engine.provider comfyui` (or `duck`; `"engine": "duck"` is shorthand)
   - `engine.url http://127.0.0.1:8188`
   - `engine.home ''`
+  - `duck.url http://127.0.0.1:4141`
+  - `duck.model gpt-4o-mini`
   - `ollama.url http://127.0.0.1:11434`
   - `ollama.textModel qwen3:8b`
   - `ollama.visionModel qwen3-vl:8b`
   - `defaultProfile klein-4b-fp8`
+  - `maxCells 500` (the grid-size guardrail)
 - Project files: `profiles/*.json`, `templates/*.md`, `vars/*.csv`, `graphs/*.json`,
   `prompts/*.md`. Precedence: a template's `profile:` overrides `defaultProfile`
   (src/plan.js:profileName line); a `--profile` flag overrides the default for doctor.
@@ -333,6 +347,8 @@ EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
   digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :41, :slugOf).
+  The duck engine's own name is `duck-<promptId>.png` or `.jpg`, extension chosen from the
+  returned bytes (src/engine/duck.js).
 - run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:90).
 
 ## 8. Typical workflows and recipes
@@ -461,9 +477,11 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | MIT license | package.json "license"; LICENSE |
 | no runtime deps | package.json has only devDependencies fast-check |
 | bin calotype -> src/cli.js | package.json "bin" |
-| default engine url 127.0.0.1:8188, home '' | src/config.js:13 |
-| ollama url 11434, textModel qwen3:8b, visionModel qwen3-vl:8b | src/config.js:14 |
-| defaultProfile klein-4b-fp8 | src/config.js:15 |
+| default engine url 127.0.0.1:8188, home '' | src/config.js:14 |
+| ollama url 11434, textModel qwen3:8b, visionModel qwen3-vl:8b | src/config.js:16 |
+| defaultProfile klein-4b-fp8 | src/config.js:17 |
+| duck url 127.0.0.1:4141, model gpt-4o-mini | src/config.js:15; src/engine/choose.js DUCK_URL, DUCK_MODEL |
+| duck accepts PNG or JPEG by magic bytes | src/engine/duck.js imageFormat |
 | boolean flags force/live/help/version/json | src/args.js:54 |
 | boolean words true,false,1,0 | src/args.js:110 |
 | per-verb flag grammar | src/args.js:61 VERB_FLAGS |

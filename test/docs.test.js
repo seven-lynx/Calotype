@@ -750,3 +750,23 @@ test('README.md links the brand page and embeds the social card', () => {
   assert.match(readme, /!\[calotype social preview\]\(docs\/branding\/social-card\.png\)/);
   assert.match(readme, /docs\/branding\/README\.md/);
 });
+
+// 47-duck-image-engine and 48-duck-jpeg-output: the user guide calls itself the full human guide
+// and never mentioned the second engine, its three config keys or the PNG/JPEG output.
+test('docs/user-guide.md documents the duck engine, its config keys and its PNG/JPEG output', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /engine\.provider: "duck"/, 'docs/user-guide.md does not name the duck provider');
+  assert.match(
+    user,
+    /duck\.url` \(default `http:\/\/127\.0\.0\.1:4141`\)/,
+    'docs/user-guide.md does not name the duck.url default',
+  );
+  assert.match(
+    user,
+    /duck\.model` \(default `gpt-4o-mini`\)/,
+    'docs/user-guide.md does not name the duck.model default',
+  );
+  assert.match(user, /GET \/health/, 'docs/user-guide.md does not say doctor --live probes duck /health');
+  assert.match(user, /duck-<id>\.png/, 'docs/user-guide.md does not name the duck PNG output');
+  assert.match(user, /duck-<id>\.jpg/, 'docs/user-guide.md does not name the duck JPEG output');
+});
