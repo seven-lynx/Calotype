@@ -770,3 +770,30 @@ test('docs/user-guide.md documents the duck engine, its config keys and its PNG/
   assert.match(user, /duck-<id>\.png/, 'docs/user-guide.md does not name the duck PNG output');
   assert.match(user, /duck-<id>\.jpg/, 'docs/user-guide.md does not name the duck JPEG output');
 });
+
+// 41-doctor-forms, 40-edition-pairs, 23-dryrun, 24-license-ack and 52-launch-prep: the user
+// guide claims "every verb, every flag" and its command reference had stopped before those flags.
+test('docs/user-guide.md names every flag VERB_FLAGS carries for each verb', () => {
+  const user = page('user-guide.md');
+  const body = section(user, '## 5. Command reference (every verb, every flag)');
+  for (const [verb, { booleans, values }] of Object.entries(VERB_FLAGS)) {
+    const names = [...booleans, ...values];
+    if (names.length === 0) continue;
+    const start = body.search(new RegExp(`^- \`${verb.replace('.', '\\.')}[ \`\\[]`, 'm'));
+    assert.notEqual(start, -1, `docs/user-guide.md has no command entry for ${verb}`);
+    const rest = body.slice(start + 1);
+    const next = rest.search(/^- `/m);
+    const block = next === -1 ? rest : rest.slice(0, next);
+    for (const name of names) {
+      assert.ok(
+        block.includes(`--${name}`),
+        `docs/user-guide.md's ${verb} entry never names --${name}, which VERB_FLAGS carries`,
+      );
+    }
+  }
+  assert.match(
+    body,
+    /calotype 0\.1\.0 - MIT licence -\s+https:\/\/github\.com\/seven-lynx\/calotype/,
+    'docs/user-guide.md does not name the help about line',
+  );
+});

@@ -201,13 +201,20 @@ Verbs:
   templates/smoke.md, vars/example.csv, graphs/flux2.json, the four dirs, and appends
   `runs/` to .gitignore. Idempotent; `--force` overwrites. Exit 0. No socket, no engine
   (src/init.js; docs/cli.md "init").
-- `doctor [--live] [--profile NAME]` - one line per check: project, profile, license,
-  weights, engine.url, engine, vram, ollama, disk. `--live` probes engine and Ollama over
-  HTTP (without it, no socket); with `engine.provider: "duck"` the probe is `GET /health`
-  at `duck.url` and the engine line carries the duck-ai-api version. `--profile` overrides
-  defaultProfile. Exit 0 nothing missing, 2 environment (engine down, card too small, less
-  than 5 GiB free), 3 plan (no profile, unparseable JSON, missing weight, forbidden
-  license). Reads, never writes or repairs (src/doctor.js; docs/cli.md "doctor").
+- `doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]` -
+  one line per check: project, profile, license, weights, engine.url, engine, vram, ollama,
+  disk. `--live` probes engine and Ollama over HTTP (without it, no socket); with
+  `engine.provider: "duck"` the probe is `GET /health` at `duck.url` and the engine line
+  carries the duck-ai-api version. `--profile` overrides defaultProfile. `--all-profiles`
+  checks every profile `profiles/` holds, one block each, exiting with the worst code;
+  `--profile` with `--all-profiles` exits 3. `--fix` creates missing project directories and
+  rewrites any checked profile whose `files` disagree with its model/encoder/vae names,
+  printing a `fix` line per repair. `--json` prints one `{version, code, summary, reports,
+  fixes}` document instead of the tables. `--accept-license` prints the license line as `ok`
+  for terms already read on this call. Exit 0 nothing missing, 2 environment (engine down,
+  card too small, less than 5 GiB free), 3 plan (no profile, unparseable JSON, missing
+  weight, forbidden license). Reads, never writes except `--fix` (src/doctor.js; docs/cli.md
+  "doctor").
 - `graph [PROFILE]` - what `run` will build from a profile: the `graph` header, a
   `placeholder` table naming each declared placeholder's source (`profile`, `template`,
   `step` or `missing`) and the profile's value where it has one, and a `node` table of every
@@ -215,12 +222,14 @@ Verbs:
   `{{placeholder}}`. `PROFILE` defaults to `defaultProfile`. No engine, no socket, no clock;
   writes nothing. Exit 0, or 3 for a profile or graph that cannot be loaded
   (src/graph.js graphReport; docs/cli.md "graph").
-- `plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME]` - prices the
+- `plan [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--accept-license]` - prices the
   edition: seeds, file names, images/minutes/disk. No engine, no socket, no clock.
   `--template`/`--vars` take a stem (with or without extension); with no flag the project must
-  hold exactly one of each; a path is refused. `--select` prices only the named rows and
+  hold exactly one of each; a path is refused. Repeating `--template`/`--vars` pairs prices
+  one edition of pairs with one flat step list. `--select` prices only the named rows and
   `--from` starts at its row inclusive; the row is found from the top of the full grid, not
-  from the selection, and the two intersect. Exit 0 or 3 (src/plan.js; docs/cli.md "plan").
+  from the selection, and the two intersect. `--accept-license` prices a profile whose
+  licence the table does not allow. Exit 0 or 3 (src/plan.js; docs/cli.md "plan").
 - `expand [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--out FILE]` -
   one Ollama chat call per selected row, writes `prompts/<template>--<vars>.md` (default) or
   `--out`. Model is `ollama.textModel` (default qwen3:8b). Exit 0, 2 (sidecar
@@ -231,19 +240,24 @@ Verbs:
   leaves ordinals out, both over the edition's ordinals; a selection that leaves no done
   image exits 3. Model `ollama.visionModel` (default qwen3-vl:8b). Exit 0, 2, 3; a run with
   no done step prints `skip` and exits 0 (src/evidence.js reviewEdition).
-- `run [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--limit N] [--max-minutes N] [--skip N[,N]]` -
-  renders the edition one image at a time. `--select` renders only the named rows and
+- `run [--template NAME] [--vars NAME] [--select NAME[,NAME]] [--from NAME] [--limit N] [--max-minutes N] [--skip N[,N]] [--dry-run] [--accept-license]` -
+  renders the edition one image at a time. Repeating `--template`/`--vars` pairs renders one
+  edition of pairs under one stamp and one journal. `--select` renders only the named rows and
   `--from` starts at its row inclusive from the top of the full grid; the selection is
   recorded in `run.json` so `resume` finishes the same rows. `--limit N` a prefix of the
   selected edition (whole number 1 up); `--max-minutes N` stops at the first image boundary
   past the budget (whole minutes 1 up); `--skip N[,N]` records ordinals as decided-against
-  (comma list). With the duck engine selected, each step's `b64_json` or URL result is
-  written as `duck-<id>.png` or `duck-<id>.jpg` by its magic bytes. Exit 0 (finished or
-  paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3 (plan),
+  (comma list). `--dry-run` prints the preflight lines and stops before the first image,
+  writing nothing. `--accept-license` records the licence terms as read (`license.ack`) and
+  lets a refused licence through. With the duck engine selected, each step's `b64_json` or URL
+  result is written as `duck-<id>.png` or `duck-<id>.jpg` by its magic bytes. Exit 0 (finished
+  or paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3 (plan),
   4 (aborted or out of budget) (src/run.js; src/engine/duck.js; docs/cli.md "run").
-- `resume [--run STAMP]` - finishes the steps a run's log does not call done, at the
-  seeds the manifest recorded, re-reading template/grid/profile/graph and refusing if any
-  of the four hashes moved. Exit 0/1/2/3/4 (src/run.js resume; docs/cli.md "resume").
+- `resume [--run STAMP] [--accept-license]` - finishes the steps a run's log does not call
+  done, at the seeds the manifest recorded, re-reading template/grid/profile/graph and
+  refusing if any of the four hashes moved. `--accept-license` answers a licence the log does
+  not yet name; a run started with the flag carries its acceptance in the fold. Exit
+  0/1/2/3/4 (src/run.js resume; docs/cli.md "resume").
 - `status [--run STAMP] [--json]` - the fold of a run's log. `--json` emits a document
   with its own `version`. Exit 0, 3 (stamp not found), 2 (runs/ unreadable). Reads one
   file, no config/engine/clock (src/status.js).
@@ -253,9 +267,10 @@ Verbs:
 - `export --out DIR [--run STAMP]` - copies the images the log calls done plus their
   sidecars, flat into an empty DIR. `--out` required; target refused if not empty or a
   file. Exit 0, 3, 2 (src/evidence.js exportEdition).
-- `verify [--run STAMP]` - re-hashes each done image against its sidecar and the log
-  digest, and opens the PNG. Exit 0 all agree, 1 any FAIL, 3 stamp not found, 2
-  unreadable. Writes nothing (src/evidence.js verifyEdition).
+- `verify [--run STAMP] [--logo]` - re-hashes each done image against its sidecar and the log
+  digest, and opens the PNG. `--logo` also reads each image against the logo checklist. Exit
+  0 all agree, 1 any FAIL, 3 stamp not found, 2 unreadable. Writes nothing
+  (src/evidence.js verifyEdition).
 - `matte [--run STAMP] --key '#RRGGBB' [--tolerance N]` - keys the images the log calls
   done to alpha, writing `runs/<stamp>/images/<stem>.rgba.png` and `<stem>.matte.json`
   (version, key, tolerance, step, stem, pixelsKeyed, pixelsLeftOver, bytes, sha256)
@@ -277,7 +292,9 @@ Verbs:
   prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number
   of milliseconds from 0 up. Exit 0, 3 for a bad `--wait`, or 2 for the engine.
   Writes nothing, opens no run (src/control.js eject; src/cli.js eject block).
-- `help` / `--version` - the help table; the version line (src/cli.js:93-100).
+- `help` / `--version` - the help table, ending with an about line that names the version,
+  the MIT licence and the repository URL (`calotype 0.1.0 - MIT licence -
+  https://github.com/seven-lynx/calotype`); the version line (src/cli.js:93-100).
 
 Exit codes (src/cli.js:93-96; docs/cli.md table):
 
