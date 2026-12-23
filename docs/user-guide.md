@@ -32,7 +32,7 @@ this and not a node graph"):
 - a prompt is a file, not a widget;
 - the log is the record;
 - a seed is derived, not rolled (`sha256(template + resolved vars + profile hash)`,
-  src/seed.js:52-58).
+  src/seed.js:72-83).
 
 Rendering goes through a local engine service on loopback. ComfyUI is the default; a project can
 instead select the Duck AI API server (`engine.provider: "duck"` or the shorthand `"engine": "duck"`
@@ -50,7 +50,7 @@ What it is not:
   HTTP on 127.0.0.1:8188, never vendored (README.md "Install"; docs/install.md:2-4).
 - It does not generate images through Ollama. Ollama is an optional sidecar for prompt
   expansion (`expand`) and vision review (`critic`) only (README.md "The one thing to
-  know about Ollama"; src/cli.js:139-150, src/cli.js:123-136).
+  know about Ollama"; src/ollama.js:1-9, src/expand.js:19).
 - It is not a GUI. It is a CLI whose artifacts (the log and run.csv) are the record.
 
 License: MIT (package.json "license"; LICENSE). Model weights carry their own licenses;
@@ -150,9 +150,9 @@ Terms, one line each:
 - graph: `graphs/*.json`, the API-format ComfyUI node chain, with `requires` and
   `declare` lists. A profile names one via `graph:` (src/graph.js).
 - seed: a 52-bit integer derived from `sha256(template + resolved vars + profile hash)`,
-  never rolled (src/seed.js:52-58).
+  never rolled (src/seed.js:72-83).
 - run: one edition attempt, a directory `runs/<stamp>/` named for the millisecond it
-  started, UTC ISO (src/paths.js:123-127).
+  started, UTC ISO (src/paths.js:149-157).
 - events.jsonl: the log, the record. One JSON object per line, appended, never edited
   (src/journal.js:1-3).
 - sidecar: the `.json` beside each PNG holding the prompt, vars, seed, bytes, sha256,
@@ -185,14 +185,14 @@ verb; remove the package with `npm uninstall --global calotype`.
 
 ## 5. Command reference (every verb, every flag)
 
-The surface is one table in `src/cli.js` USAGE (src/cli.js:37-89), the same text
-`calotype help` prints. Per-verb grammar is `src/args.js` VERB_FLAGS (src/args.js:61-107).
+The surface is one table in `src/cli.js` USAGE (src/cli.js:40-123), the same text
+`calotype help` prints. Per-verb grammar is `src/args.js` VERB_FLAGS (src/args.js:76-154).
 A verb appears only once it works; `eject --live` is refused because the flag belongs to
 `doctor`.
 
 Global flags, every verb: `--help`/`-h` (the help text), `--version`/`-v` (the version
 only). A boolean flag takes `=true|false|1|0`; any other word is a plan error naming the
-flag (src/args.js:110, coerceBoolean). Flags a verb does not declare are refused by name
+flag (src/args.js:172, coerceBoolean). Flags a verb does not declare are refused by name
 with a nearest-flag hint (src/args.js:unknownFlag).
 
 Verbs:
@@ -263,7 +263,7 @@ Verbs:
   file, no config/engine/clock (src/status.js).
 - `run.csv [--run STAMP]` - the fold as a spreadsheet beside the log,
   `runs/<stamp>/run.csv`, columns step,name,seed,status,image,sidecar. Always exit 0
-  (src/evidence.js runCsv; CSV_COLUMNS src/evidence.js:90).
+  (src/evidence.js runCsv; CSV_COLUMNS src/evidence.js:97).
 - `export --out DIR [--run STAMP]` - copies the images the log calls done plus their
   sidecars, flat into an empty DIR. `--out` required; target refused if not empty or a
   file. Exit 0, 3, 2 (src/evidence.js exportEdition).
@@ -294,9 +294,9 @@ Verbs:
   Writes nothing, opens no run (src/control.js eject; src/cli.js eject block).
 - `help` / `--version` - the help table, ending with an about line that names the version,
   the MIT licence and the repository URL (`calotype 0.1.0 - MIT licence -
-  https://github.com/seven-lynx/calotype`); the version line (src/cli.js:93-100).
+  https://github.com/seven-lynx/calotype`); the version line (src/cli.js:94-95).
 
-Exit codes (src/cli.js:93-96; docs/cli.md table):
+Exit codes (src/cli.js:119-120; docs/cli.md table):
 
 | Code | Means | Whose problem |
 |---|---|---|
@@ -308,14 +308,14 @@ Exit codes (src/cli.js:93-96; docs/cli.md table):
 
 stdout vs stderr: verbs print reports to stdout; an uncaught error prints
 `FAIL  <message>` (plus stack for a bug) to stderr and maps PlanError->3,
-EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
-`not a verb: <word>` to stderr, exit 2 (src/cli.js:256-259). Verified:
+EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
+`not a verb: <word>` to stderr, exit 2 (src/cli.js:446-448). Verified:
 `node src/cli.js bogus` -> `not a verb: bogus`, exit 2.
 
 ## 6. Configuration and environment
 
 - Environment variable: `CALOTYPE_ROOT` - the directory to operate on (default: the
-  working directory). Read once in `main` (src/cli.js:70, root default).
+  working directory). Read once in `main` (src/cli.js:142, root default).
 - Config file: `calotype.json` (committed), a JSON object merged one level deep over the
   defaults (src/config.js:mergeConfig). Defaults (src/config.js:13-22):
   - `engine.provider comfyui` (or `duck`; `"engine": "duck"` is shorthand)
@@ -347,8 +347,8 @@ EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
   (src/vars.js). init writes `product,surface` with two rows (src/init.js VARS).
 - Profile JSON: required keys `model,width,height,steps,license` (src/profiles.js:22);
   render keys `model,textEncoder,vae,width,height,steps,cfg,sampler,scheduler,loras,
-  seedPolicy` (src/profiles.js:29-42). Licenses: apache-2.0, openrail++-m, kommunity-1.0,
-  non-commercial (src/profiles.js:50-58).
+  seedPolicy` (src/profiles.js:29-41). Licenses: apache-2.0, openrail++-m, kommunity-1.0,
+  non-commercial (src/profiles.js:67-75).
 - events.jsonl: one JSON object per line, stamped `{"v":1,"ts":"<local ISO>","seq":N,
   "type":"..."}` (src/journal.js:19 EVENT_VERSION, :append). Real line from docs/guide.md
   section 6:
@@ -357,16 +357,16 @@ EnvironmentError->2, else->1 (src/cli.js:240-252). An unknown verb prints
   {"v":1,"ts":"2026-12-03T18:25:25.493-05:00","seq":4,"type":"step.done","step":1,"seed":752788257012442,"ms":52999,"image":"0001__a-matte-black-coffee-tumbler__s752788257012442.png","sha256":"5ce3b2073950..."}
   ```
 
-- run.json manifest: `version` 1 (src/run.js:48), with template/vars hashes, profile
+- run.json manifest: `version` 1 (src/run.js:50), with template/vars hashes, profile
   hash+license, graph hash, engine version, weight files, counts, startedAt/endedAt.
-- Sidecar `.json`: `version` 1 (src/shots.js:25), plus the record (negative, template,
+- Sidecar `.json`: `version` 1 (src/shots.js:29), plus the record (negative, template,
   profile, profileHash, graph, width, height, name, step, seed, prompt, vars) and the
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
-  digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :41, :slugOf).
+  digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :129, :slugOf).
   The duck engine's own name is `duck-<promptId>.png` or `.jpg`, extension chosen from the
   returned bytes (src/engine/duck.js).
-- run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:90).
+- run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:97).
 
 ## 8. Typical workflows and recipes
 
@@ -463,7 +463,7 @@ Verbs an agent calls: `init`, `doctor`/`doctor --live`, `plan`, `expand`, `run`,
 `help`,
 `--version`. Every verb is driven through `main(argv, streams, root, deps)` with injected
 engine/fetch/clock/signals, so the suite drives each without a port or a GPU
-(src/cli.js:1-7).
+(src/cli.js:5-7).
 
 What an agent must never do:
 
@@ -499,28 +499,28 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | defaultProfile klein-4b-fp8 | src/config.js:17 |
 | duck url 127.0.0.1:4141, model gpt-4o-mini | src/config.js:15; src/engine/choose.js DUCK_URL, DUCK_MODEL |
 | duck accepts PNG or JPEG by magic bytes | src/engine/duck.js imageFormat |
-| boolean flags force/live/help/version/json | src/args.js:54 |
-| boolean words true,false,1,0 | src/args.js:110 |
-| per-verb flag grammar | src/args.js:61 VERB_FLAGS |
-| exit codes 0/1/2/3/4 | src/cli.js:93-96; docs/cli.md table |
+| boolean flags force/live/help/version/json/logo/accept-license/all-profiles/fix | src/args.js:69 |
+| boolean words true,false,1,0 | src/args.js:157 |
+| per-verb flag grammar | src/args.js:76 VERB_FLAGS |
+| exit codes 0/1/2/3/4 | src/cli.js:119-120; docs/cli.md table |
 | unknown verb -> stderr, exit 2 | `node src/cli.js bogus` -> `not a verb: bogus`, exit 2 |
 | nearest-flag refusal | `node src/cli.js doctor --life` -> `--life is not a flag of doctor - did you mean --live?`, exit 3 |
 | plan/status in a project-less dir exit 3 | `node src/cli.js plan` -> `FAIL  no template in templates/...`; `node src/cli.js status` -> `FAIL  no runs in runs/...` |
-| run stamp UTC ISO, colon-free | src/paths.js:123-127 |
-| seed = sha256(...) 52 bits | src/seed.js:31 SEED_BITS, :52-58 |
+| run stamp UTC ISO, colon-free | src/paths.js:149-157 |
+| seed = sha256(...) 52 bits | src/seed.js:39 SEED_BITS, :91-93 |
 | profile required keys | src/profiles.js:22 |
-| licenses and commercial terms | src/profiles.js:50-58 |
-| run.json version 1 | src/run.js:48 |
-| poll 500 ms, wait 30 min | src/run.js:58-59 |
+| licenses and commercial terms | src/profiles.js:67-75 |
+| run.json version 1 | src/run.js:50 |
+| poll 500 ms, wait 30 min | src/run.js:60-61 |
 | event version 1 | src/journal.js:19 |
-| sidecar version 1 | src/shots.js:25 |
+| sidecar version 1 | src/shots.js:29 |
 | status --json report version 1 | src/status.js:27 |
-| run.csv columns | src/evidence.js:90 |
-| image name pattern, 60-char cap | src/naming.js:24, :41 |
-| abort on second signal | src/control.js:33 ABORT_AFTER = 2 |
-| engine HTTP timeout 8000 ms | src/engine/comfyui.js:185 |
+| run.csv columns | src/evidence.js:97 |
+| image name pattern, 60-char cap | src/naming.js:24, :129 |
+| abort on second signal | src/control.js:34 ABORT_AFTER = 2 |
+| engine HTTP timeout 8000 ms | src/engine/comfyui.js:202 |
 | ollama HTTP timeout 120000 ms | src/ollama.js:37 |
-| graph version 1 | src/graph.js:26 |
+| graph version 1 | src/graph.js:28 |
 | gitignored runs/, weights, tmp | .gitignore |
 | eject reads --wait MS (settle window, default 2000) | src/args.js VERB_FLAGS.eject; src/control.js waitOf |
 | doctor/plan/status/verify write nothing | docs/cli.md "Four things hold"; src/evidence.js verifyEdition "Writes nothing" |
