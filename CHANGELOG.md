@@ -42,6 +42,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- embed the social card in README.md and link docs/branding/README.md from its Docs table, because the brand assets and social preview existed with no path from the README (RR-28): `test/docs.test.js` pins both.
 - add `docs/launch.md` with a copyable announcement for v0.1.0, a launch checklist and first-days support coverage, linking the issue tracker and SECURITY.md's private route and pointing README.md at the page, because no announcement was drafted and no launch plan or support coverage was written (RR-29, RR-33): `test/docs.test.js` pins the page and the README row.
 - document `npm uninstall --global calotype` in README.md, docs/install.md section 7 and docs/user-guide.md, name `node scripts/install-check.mjs` as the offline clean-install proof, and state that the release archive is unsigned so SHA256SUMS.txt is the integrity check, because the release-readiness audit found no uninstall string in README or docs and no install -> first run -> uninstall proof (RR-09): `test/docs.test.js` pins the pages.
 - document the release downloads in README.md and docs/install.md section 7: `calotype-vX.Y.Z.zip`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`, how to verify a download with `sha256sum -c` or `Get-FileHash` before unzipping and running `npm install --global .`, because the pages pointed at the release page with no word about what it attaches (RR-30): `test/docs.test.js` pins both pages.

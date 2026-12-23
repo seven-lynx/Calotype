@@ -743,3 +743,10 @@ test('calotype help carries the about line with version, licence and repository'
   assert.ok(text.includes(`calotype ${VERSION} - MIT licence - https://github.com/seven-lynx/calotype`),
     'calotype help has no about line naming the version, licence and repository');
 });
+
+// RR-28: the README shows the social card and points at the brand page.
+test('README.md links the brand page and embeds the social card', () => {
+  const readme = file('README.md');
+  assert.match(readme, /!\[calotype social preview\]\(docs\/branding\/social-card\.png\)/);
+  assert.match(readme, /docs\/branding\/README\.md/);
+});
