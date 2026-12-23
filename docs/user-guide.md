@@ -173,7 +173,7 @@ Status is folded from the log and never stored (src/state.js:1-6).
 
 Reset or clean: delete `runs/` (a run is an artifact). `init` is idempotent and never
 overwrites an existing file without `--force` (src/init.js:1-9). There is no uninstall
-verb.
+verb; remove the package with `npm uninstall --global calotype`.
 
 ## 5. Command reference (every verb, every flag)
 
@@ -421,7 +421,7 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
   settle window (2000 ms by default), so a slower unload or a worker that never acts
   reads 0.0 after the wait (docs/compat.md; src/control.js).
 - No uninstall or cleanup verb beyond deleting `runs/`; `init` never overwrites without
-  `--force`.
+  `--force`. The package itself is removed with `npm uninstall --global calotype`.
 
 ## 11. For skill authors
 

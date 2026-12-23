@@ -699,6 +699,18 @@ test('README.md and docs/install.md name the release assets and their checksum',
   assert.match(body, /calotype --version/);
 });
 
+// RR-09: the uninstall command and the offline clean-install proof are named where an operator looks.
+test('README.md and docs/install.md name the uninstall command and the install-check proof', () => {
+  const readme = file('README.md');
+  assert.match(readme, /npm uninstall --global calotype/);
+  assert.match(readme, /scripts\/install-check\.mjs/);
+  const body = section(page('install.md'), '## 7. Install from a release asset');
+  assert.match(body, /npm uninstall --global calotype/);
+  assert.match(body, /unsigned/);
+  assert.match(body, /scripts\/install-check\.mjs/);
+  assert.match(page('user-guide.md'), /npm uninstall --global calotype/);
+});
+
 // RR-10: a bad release is withdrawn without rewriting its tag, and the reader knows what to run.
 test('SECURITY.md documents how a release is withdrawn', () => {
   const body = section(file('SECURITY.md'), '## Withdrawing a release');
