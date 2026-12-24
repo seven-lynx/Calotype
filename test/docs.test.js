@@ -6,7 +6,7 @@
 // the surface is a list that agrees with the grammar until the first flag is added, and then it is a
 // test that passes about a tool nobody ships.
 
-import assert from 'node:assert/strict';
+import nodeAssert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
@@ -15,6 +15,50 @@ import { main, VERSION } from '../src/cli.js';
 
 const DOCS = new URL('../docs/', import.meta.url);
 const ROOT = new URL('../', import.meta.url);
+
+/**
+ * A sentence pin is about the words, not where a human wrapped the line. A line break landing
+ * mid-sentence must not turn a true claim red, and a stale sentence must not hide behind one.
+ */
+function fold(text) {
+  return text.replace(/[ \t]*\r?\n[ \t]*/g, ' ');
+}
+
+function mentions(text, phrase) {
+  const squash = (value) => String(value).replace(/\s+/g, ' ').trim();
+  return squash(text).includes(squash(phrase));
+}
+
+// Every prose assertion folds wrapped lines before deciding; structural checks that need newlines
+// (headings, table rows, blocks) still match raw first, so their shape is held too.
+const assert = Object.assign(Object.create(nodeAssert), {
+  match(actual, pattern, message) {
+    try {
+      return nodeAssert.match(actual, pattern, message);
+    } catch (error) {
+      if (typeof actual !== 'string') throw error;
+      try {
+        return nodeAssert.match(fold(actual), pattern, message);
+      } catch {
+        throw error;
+      }
+    }
+  },
+  doesNotMatch(actual, pattern, message) {
+    nodeAssert.doesNotMatch(actual, pattern, message);
+    if (typeof actual === 'string') nodeAssert.doesNotMatch(fold(actual), pattern, message);
+  },
+});
+
+test('a prose pin matches across a line wrap and still refuses a stale wrap', () => {
+  assert.match('the page says one stamp,\n  one journal', /one stamp, one journal/);
+  assert.doesNotMatch('the page says one stamp,\n  one journal', /one stamp, one sheet/);
+  assert.ok(mentions('the page says one stamp,\n  one journal', 'one stamp, one journal'));
+  assert.ok(!mentions('the page says one stamp,\n  one journal', 'one stamp, one sheet'));
+  assert.throws(
+    () => assert.doesNotMatch('the page says one stamp,\n  one journal', /one stamp, one journal/),
+  );
+});
 
 /** A page under `docs/`, or '' when it is not there: a missing page is a red test, not a crash. */
 function page(name) {
@@ -193,9 +237,9 @@ const FAILURES = [
 test('docs/troubleshooting.md answers each failure under its own exit code', () => {
   const doc = page('troubleshooting.md');
   for (const [heading, says] of FAILURES) {
-    assert.ok(doc.includes(says), `docs/troubleshooting.md never mentions \`${says}\``);
+    assert.ok(mentions(doc, says), `docs/troubleshooting.md never mentions \`${says}\``);
     assert.ok(
-      section(doc, heading).includes(says),
+      mentions(section(doc, heading), says),
       `\`${says}\` is not under \`${heading}\`, so a reader looks in the wrong place`,
     );
   }
@@ -603,7 +647,7 @@ test('calotype help names every verb the grammar has', async () => {
   const text = out.join('\n');
   for (const verb of VERBS) {
     assert.ok(
-      text.includes(`calotype ${verb}`),
+      mentions(text, `calotype ${verb}`),
       `calotype help never names \`calotype ${verb}\`, so a verb that works is missing from the screen`,
     );
   }
@@ -618,7 +662,7 @@ test('the doctor forms are named in help, cli.md and troubleshooting', async () 
   }
   const body = section(page('cli.md'), '## calotype doctor');
   for (const phrase of ['worst code', '`reports`', '`fixes`', 'fix` line', 'never creates a config']) {
-    assert.ok(body.includes(phrase), `docs/cli.md doctor does not say ${phrase}`);
+    assert.ok(mentions(body, phrase), `docs/cli.md doctor does not say ${phrase}`);
   }
 });
 
@@ -721,7 +765,7 @@ test('SECURITY.md names a private vulnerability reporting route', () => {
 test('CONTRIBUTING.md sends contributors to docs and commands that exist in a clone', () => {
   const contributing = file('CONTRIBUTING.md');
   for (const name of ['npm test', 'docs/cli.md', 'docs/user-guide.md', 'docs/troubleshooting.md', 'CHANGELOG.md']) {
-    assert.ok(contributing.includes(name), `CONTRIBUTING.md does not name ${name}`);
+    assert.ok(mentions(contributing, name), `CONTRIBUTING.md does not name ${name}`);
   }
 });
 
@@ -737,7 +781,7 @@ test('docs/install.md section 7 lists the backup paths and the restore steps', (
   const body = section(page('install.md'), '## 7. Backup and restore');
   assert.notEqual(body.trim(), '');
   for (const name of ['calotype.json', 'profiles/', 'templates/', 'vars/', 'graphs/', 'runs/']) {
-    assert.ok(body.includes(name), `docs/install.md backup section does not name ${name}`);
+    assert.ok(mentions(body, name), `docs/install.md backup section does not name ${name}`);
   }
   assert.match(body, /Restore by copying/);
   assert.match(body, /never edit/);
@@ -776,7 +820,7 @@ test('docs/install.md documents the optional duck-ai-api engine', () => {
   const body = section(page('install.md'), '## 2. The optional duck-ai-api engine');
   assert.notEqual(body.trim(), '', 'docs/install.md has no duck engine section');
   for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', '<step-stem>.jpg']) {
-    assert.ok(body.includes(claim), `docs/install.md duck section does not name ${claim}`);
+    assert.ok(mentions(body, claim), `docs/install.md duck section does not name ${claim}`);
   }
   assert.doesNotMatch(body, /duck-<id>\./, 'docs/install.md still claims a duck-<id> written file');
   assert.match(file('README.md'), /docs\/install\.md.*duck-ai-api/);
@@ -791,10 +835,10 @@ test('docs/troubleshooting.md carries the duck plan errors and engine sentences'
   const plan = section(doc, '## exit 3 - the plan is wrong');
   const machine = section(doc, '## exit 2 - the machine');
   for (const says of ['engine.provider is', 'duck.url is empty', 'duck.model is empty']) {
-    assert.ok(plan.includes(says), `exit 3 does not answer \`${says}\``);
+    assert.ok(mentions(plan, says), `exit 3 does not answer \`${says}\``);
   }
   for (const says of ['duck unreachable at http://127.0.0.1:4141/health', 'duck answered 502 at /v1/images/generations']) {
-    assert.ok(machine.includes(says), `exit 2 does not answer \`${says}\``);
+    assert.ok(mentions(machine, says), `exit 2 does not answer \`${says}\``);
   }
 });
 
@@ -827,7 +871,7 @@ test('calotype help carries the about line with version, licence and repository'
   const { streams, out } = capture();
   assert.equal(await main(['help'], streams), 0);
   const text = out.join('\n');
-  assert.ok(text.includes(`calotype ${VERSION} - MIT licence - https://github.com/seven-lynx/calotype`),
+  assert.ok(mentions(text, `calotype ${VERSION} - MIT licence - https://github.com/seven-lynx/calotype`),
     'calotype help has no about line naming the version, licence and repository');
 });
 
@@ -874,7 +918,7 @@ test('docs/user-guide.md names every flag VERB_FLAGS carries for each verb', () 
     const block = next === -1 ? rest : rest.slice(0, next);
     for (const name of names) {
       assert.ok(
-        block.includes(`--${name}`),
+        mentions(block, `--${name}`),
         `docs/user-guide.md's ${verb} entry never names --${name}, which VERB_FLAGS carries`,
       );
     }
