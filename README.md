@@ -76,6 +76,21 @@ license that forbids commercial output).
 [docs/guide.md](docs/guide.md) is that walk with the output each command printed: the same grid,
 rendered on one machine, from `init` to `verify`.
 
+## Screenshots
+
+Terminal captures of the real CLI output on the demo project `scripts/screenshots.mjs` builds:
+`help`, `plan`, `graph`, and `status`. [`docs/screenshots/README.md`](docs/screenshots/README.md)
+says how they were captured; regenerate them with `node scripts/screenshots.mjs`, or prove
+they are current with `node scripts/screenshots.mjs --check`.
+
+![calotype help](docs/screenshots/help.svg)
+
+![calotype plan](docs/screenshots/plan.svg)
+
+![calotype graph](docs/screenshots/graph.svg)
+
+![calotype status](docs/screenshots/status.svg)
+
 ## Project layout
 
 ```
@@ -93,6 +108,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | File | For |
 |---|---|
 | [docs/guide.md](docs/guide.md) | one edition end to end: the command, then the output it printed, from `init` to `verify` |
+| [docs/screenshots/README.md](docs/screenshots/README.md) | terminal captures of the real `help`, `plan`, `graph` and `status` output, and how to regenerate them |
 | [docs/user-guide.md](docs/user-guide.md) | the full human guide: every verb and flag, the data model, workflows, troubleshooting, limits, and the proof appendix behind each claim |
 | [docs/cli.md](docs/cli.md) | every verb: what it prints, what it writes, what it exits with, and the five exit codes |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | the sentence you were shown, the exit code that sent you there, and the fix |

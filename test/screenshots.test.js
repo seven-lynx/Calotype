@@ -19,6 +19,8 @@ import { makeRoot, remove, write } from './tree.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const shotsDir = path.join(root, ...SCREENSHOT_DIR.split('/'));
+const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+const page = readFileSync(path.join(shotsDir, 'README.md'), 'utf8');
 
 function demoRoot(t) {
   const temp = makeRoot();
@@ -66,6 +68,19 @@ test('the captures show the real help, plan, graph and status output', () => {
   assert.ok(graph.includes('CLIPTextEncode'));
   assert.ok(status.includes('status  done'));
   assert.ok(status.includes('counts  2 planned, 2 done, 0 failed, 0 skipped, 0 remaining'));
+});
+
+test('README embeds every capture and the screenshots page names how they were made', () => {
+  for (const shot of SHOTS) {
+    assert.ok(
+      readme.includes(`](docs/screenshots/${shot.file})`),
+      `README links docs/screenshots/${shot.file}`,
+    );
+    assert.ok(page.includes(shot.file), `docs/screenshots/README.md names ${shot.file}`);
+  }
+  assert.match(page, /scripts\/screenshots\.mjs/);
+  assert.match(page, /2026-12-23/);
+  assert.match(page, /throwaway project/i);
 });
 
 test('checkScreenshots passes committed captures and refuses a stale one', async (t) => {
