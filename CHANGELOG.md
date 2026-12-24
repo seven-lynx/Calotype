@@ -99,6 +99,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- refresh docs/guide.md's transcript warning lines to what the shipped template and profile print: `templates/smoke.md:5` in the plan and run blocks and no stale `klein-4b-fp8.scheduler is "simple"` line in the run and resume blocks, because the shipped profile declares no scheduler (RR-26): `test/docs.test.js` pins both.
 - embed the terminal captures under a Screenshots section in README.md and link `docs/screenshots/README.md` from the Docs table, because the captures existed with no path to them from the front page (RR-26): `test/screenshots.test.js` pins every link and the regeneration command.
 - state the written duck image name truthfully: `docs/install.md`, `docs/user-guide.md` and `docs/cli.md` now name `images/<step-stem>.png` and `images/<step-stem>.jpg` by magic bytes instead of a `duck-<id>` file the tree never writes, and the user-guide citations to `src/paths.js` and `src/shots.js` move with the edited lines; `test/docs.test.js` pins the new claims and rejects the old ones.
 - answer the duck engine's failures in docs/troubleshooting.md: three exit-3 rows for an unknown `engine.provider` and an empty `duck.url` or `duck.model`, and five exit-2 rows for `duck unreachable` on `/health`, the wrapper's 502 `upstream_error`, a non-JSON answer, bytes that are not a PNG or JPEG and an answer with no image data, because the sentences the engine can print were in no page; `test/docs.test.js` adds each sentence to FAILURES.

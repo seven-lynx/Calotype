@@ -643,6 +643,15 @@ test('docs/guide.md says resume prints one step line per image and points at the
   );
 });
 
+// RR-26: the capture pass re-ran the offline preflight; the guide transcript carries the warning
+// the shipped template and profile print, not an older line number or a scheduler line.
+test('docs/guide.md prints the warning the shipped template and profile produce', () => {
+  const guide = page('guide.md');
+  assert.match(guide, /templates\/smoke\.md:5:/, 'docs/guide.md does not print the line 5 warning');
+  assert.doesNotMatch(guide, /templates\/smoke\.md:6:/, 'docs/guide.md still prints the line 6 warning');
+  assert.doesNotMatch(guide, /scheduler is "simple"/, 'docs/guide.md still prints the stale scheduler warning');
+});
+
 // #13: a step Verify runs on this machine and offline; the OS matrix reports after the landing.
 test('docs/user-guide.md says a step Verify is local and offline and the CI matrix is a second reader', () => {
   const user = page('user-guide.md');
