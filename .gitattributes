@@ -1,3 +1,7 @@
 # A hook is a shell script, and a CRLF shebang is a hook that never runs - `core.autocrlf=true` is the
 # default on Windows, so this directory is checked out with LF wherever the clone is made.
 .githooks/* text eol=lf
+
+# The terminal captures are compared byte for byte against a fresh render, so a Windows clone
+# must check them out with the LF the script writes, whatever core.autocrlf says.
+docs/screenshots/*.svg text eol=lf

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 216" width="650" height="216" role="img" aria-label="Terminal capture of calotype status" font-family="Consolas, 'Cascadia Mono', 'Courier New', monospace">
+  <title>calotype - status</title>
+  <style>
+    text { font-size: 14px; }
+    .prompt { fill: #7ee787; font-weight: bold; }
+    .line { fill: #e6edf3; }
+    .title { fill: #8b949e; font-size: 12px; }
+  </style>
+  <rect width="650" height="216" rx="8" fill="#0d1117"/>
+  <rect width="650" height="32" rx="8" fill="#21262d"/>
+  <circle cx="18" cy="16" r="5" fill="#ff5f56"/>
+  <circle cx="36" cy="16" r="5" fill="#ffbd2e"/>
+  <circle cx="54" cy="16" r="5" fill="#27c93f"/>
+  <text class="title" x="72" y="20">calotype - status</text>
+  <text class="prompt" x="18" y="60" xml:space="preserve">$ calotype status</text>
+  <text class="line" x="18" y="80" xml:space="preserve">run     2026-12-23T12-00-00-000Z</text>
+  <text class="line" x="18" y="100" xml:space="preserve">status  done</text>
+  <text class="line" x="18" y="120" xml:space="preserve">counts  2 planned, 2 done, 0 failed, 0 skipped, 0 remaining</text>
+  <text class="line" x="18" y="140" xml:space="preserve"></text>
+  <text class="line" x="18" y="160" xml:space="preserve">step  status     file</text>
+  <text class="line" x="18" y="180" xml:space="preserve">0001  done       0001__a-matte-black-coffee-tumbler__s111268747263604.png</text>
+  <text class="line" x="18" y="200" xml:space="preserve">0002  done       0002__a-cream-knit-sweater__s3692251092261053.png</text>
+</svg>

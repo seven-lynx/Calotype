@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1238 636" width="1238" height="636" role="img" aria-label="Terminal capture of calotype graph" font-family="Consolas, 'Cascadia Mono', 'Courier New', monospace">
+  <title>calotype - graph</title>
+  <style>
+    text { font-size: 14px; }
+    .prompt { fill: #7ee787; font-weight: bold; }
+    .line { fill: #e6edf3; }
+    .title { fill: #8b949e; font-size: 12px; }
+  </style>
+  <rect width="1238" height="636" rx="8" fill="#0d1117"/>
+  <rect width="1238" height="32" rx="8" fill="#21262d"/>
+  <circle cx="18" cy="16" r="5" fill="#ff5f56"/>
+  <circle cx="36" cy="16" r="5" fill="#ffbd2e"/>
+  <circle cx="54" cy="16" r="5" fill="#27c93f"/>
+  <text class="title" x="72" y="20">calotype - graph</text>
+  <text class="prompt" x="18" y="60" xml:space="preserve">$ calotype graph</text>
+  <text class="line" x="18" y="80" xml:space="preserve">graph   graphs/flux2.json for klein-4b-fp8 - 13 nodes, 10 placeholders</text>
+  <text class="line" x="18" y="100" xml:space="preserve"></text>
+  <text class="line" x="18" y="120" xml:space="preserve">placeholder  source    value</text>
+  <text class="line" x="18" y="140" xml:space="preserve">cfg          profile   1</text>
+  <text class="line" x="18" y="160" xml:space="preserve">height       profile   1024</text>
+  <text class="line" x="18" y="180" xml:space="preserve">model        profile   flux-2-klein-4b-fp8.safetensors</text>
+  <text class="line" x="18" y="200" xml:space="preserve">prompt       template  the template body, filled per grid row</text>
+  <text class="line" x="18" y="220" xml:space="preserve">sampler      profile   euler</text>
+  <text class="line" x="18" y="240" xml:space="preserve">seed         step      derived per step from the template, grid and profile</text>
+  <text class="line" x="18" y="260" xml:space="preserve">steps        profile   4</text>
+  <text class="line" x="18" y="280" xml:space="preserve">textEncoder  profile   qwen_3_4b.safetensors</text>
+  <text class="line" x="18" y="300" xml:space="preserve">vae          profile   flux2-vae.safetensors</text>
+  <text class="line" x="18" y="320" xml:space="preserve">width        profile   1024</text>
+  <text class="line" x="18" y="340" xml:space="preserve"></text>
+  <text class="line" x="18" y="360" xml:space="preserve">node      class_type             inputs</text>
+  <text class="line" x="18" y="380" xml:space="preserve">unet      UNETLoader             unet_name=flux-2-klein-4b-fp8.safetensors, weight_dtype=default</text>
+  <text class="line" x="18" y="400" xml:space="preserve">clip      CLIPLoader             clip_name=qwen_3_4b.safetensors, type=flux2, device=default</text>
+  <text class="line" x="18" y="420" xml:space="preserve">vae       VAELoader              vae_name=flux2-vae.safetensors</text>
+  <text class="line" x="18" y="440" xml:space="preserve">positive  CLIPTextEncode         clip=[&quot;clip&quot;,0], text={{prompt}}</text>
+  <text class="line" x="18" y="460" xml:space="preserve">negative  CLIPTextEncode         clip=[&quot;clip&quot;,0], text=</text>
+  <text class="line" x="18" y="480" xml:space="preserve">schedule  Flux2Scheduler         steps=4, width=1024, height=1024</text>
+  <text class="line" x="18" y="500" xml:space="preserve">guider    CFGGuider              model=[&quot;unet&quot;,0], positive=[&quot;positive&quot;,0], negative=[&quot;negative&quot;,0], cfg=1</text>
+  <text class="line" x="18" y="520" xml:space="preserve">noise     RandomNoise            noise_seed={{seed}}</text>
+  <text class="line" x="18" y="540" xml:space="preserve">select    KSamplerSelect         sampler_name=euler</text>
+  <text class="line" x="18" y="560" xml:space="preserve">latent    EmptyFlux2LatentImage  width=1024, height=1024, batch_size=1</text>
+  <text class="line" x="18" y="580" xml:space="preserve">sample    SamplerCustomAdvanced  noise=[&quot;noise&quot;,0], guider=[&quot;guider&quot;,0], sampler=[&quot;select&quot;,0], sigmas=[&quot;schedule&quot;,0], latent_image=[&quot;latent&quot;,0]</text>
+  <text class="line" x="18" y="600" xml:space="preserve">decode    VAEDecode              samples=[&quot;sample&quot;,0], vae=[&quot;vae&quot;,0]</text>
+  <text class="line" x="18" y="620" xml:space="preserve">save      SaveImage              filename_prefix=calotype, images=[&quot;decode&quot;,0]</text>
+</svg>

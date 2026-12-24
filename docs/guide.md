@@ -71,7 +71,7 @@ calotype plan
 ```
 
 ```
-warn  templates/smoke.md:6: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead
+warn  templates/smoke.md:5: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead
 
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 6 rows
 
@@ -159,8 +159,7 @@ calotype run --limit 4
 ```
 
 ```
-warn  templates/smoke.md:6: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead
-warn  klein-4b-fp8.scheduler is "simple", and graphs/flux2.json declares no scheduler - the key moves the seed and nothing else, so two values of it render one graph
+warn  templates/smoke.md:5: "no text overlays" names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead
 
 step  0001  done  104.3 s
 step  0002  done  45.1 s
@@ -204,8 +203,6 @@ calotype resume
 ```
 
 ```
-warn  klein-4b-fp8.scheduler is "simple", and graphs/flux2.json declares no scheduler - the key moves the seed and nothing else, so two values of it render one graph
-
 run     2026-12-03T23-23-46-263Z
 status  done
 counts  6 planned, 6 done, 0 failed, 0 skipped, 0 remaining
