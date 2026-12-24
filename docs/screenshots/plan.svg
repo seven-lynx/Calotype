@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 296" width="1212" height="296" role="img" aria-label="Terminal capture of calotype plan" font-family="Consolas, 'Cascadia Mono', 'Courier New', monospace">
+  <title>calotype - plan</title>
+  <style>
+    text { font-size: 14px; }
+    .prompt { fill: #7ee787; font-weight: bold; }
+    .line { fill: #e6edf3; }
+    .title { fill: #8b949e; font-size: 12px; }
+  </style>
+  <rect width="1212" height="296" rx="8" fill="#0d1117"/>
+  <rect width="1212" height="32" rx="8" fill="#21262d"/>
+  <circle cx="18" cy="16" r="5" fill="#ff5f56"/>
+  <circle cx="36" cy="16" r="5" fill="#ffbd2e"/>
+  <circle cx="54" cy="16" r="5" fill="#27c93f"/>
+  <text class="title" x="72" y="20">calotype - plan</text>
+  <text class="prompt" x="18" y="60" xml:space="preserve">$ calotype plan</text>
+  <text class="line" x="18" y="80" xml:space="preserve">warn  templates/smoke.md:5: &quot;no text overlays&quot; names what is not there, and FLUX.2 has no negative prompt - say what fills the frame instead</text>
+  <text class="line" x="18" y="100" xml:space="preserve"></text>
+  <text class="line" x="18" y="120" xml:space="preserve">plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 2 rows</text>
+  <text class="line" x="18" y="140" xml:space="preserve"></text>
+  <text class="line" x="18" y="160" xml:space="preserve">step  seed              file</text>
+  <text class="line" x="18" y="180" xml:space="preserve">0001  111268747263604   0001__a-matte-black-coffee-tumbler__s111268747263604.png</text>
+  <text class="line" x="18" y="200" xml:space="preserve">0002  3692251092261053  0002__a-cream-knit-sweater__s3692251092261053.png</text>
+  <text class="line" x="18" y="220" xml:space="preserve"></text>
+  <text class="line" x="18" y="240" xml:space="preserve">images  2</text>
+  <text class="line" x="18" y="260" xml:space="preserve">minutes unknown - the profile does not say expect.secPerImage</text>
+  <text class="line" x="18" y="280" xml:space="preserve">disk    8.0 MiB - 2 images at 4 bytes per pixel of 1024x1024: the raw size, not a measurement</text>
+</svg>
