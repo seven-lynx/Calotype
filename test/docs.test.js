@@ -708,6 +708,14 @@ test('docs/guide.md discloses the extended grid and the dated seeds of its walk'
   assert.doesNotMatch(guide, /its only edits are/, 'docs/guide.md still claims only the install edits');
 });
 
+// The quick start hands the reader the guide's six-row transcript as the output of the four
+// commands on a fresh project; it names the extended grid and what a fresh plan prints beside it.
+test('docs/user-guide.md quick start names the extended grid beside the guide transcript', () => {
+  const user = page('user-guide.md');
+  assert.match(user, /`vars\/example\.csv` extended from the shipped two rows to six/);
+  assert.match(user, /A fresh `calotype plan` prices the two shipped rows/);
+});
+
 // The guide's limits must agree with docs/compat.md: both sidecar verbs met Ollama 0.40.19 on
 // 2026-12-22, so the older "fake Ollama only" limit is a claim the tree has since disproved.
 test('docs/user-guide.md matches docs/compat.md on the live Ollama sidecar measurement', () => {

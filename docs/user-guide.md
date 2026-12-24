@@ -118,8 +118,9 @@ calotype run           # render the edition, one image at a time
 ```
 
 Real output for the same four commands is the whole of docs/guide.md (a run on one
-machine, 2026-12-03, scratch dir `%TEMP%\calotype-live-03`). The `plan` step from that
-run:
+machine, 2026-12-03, scratch dir `%TEMP%\calotype-live-03`, on a `vars/example.csv`
+extended from the shipped two rows to six). A fresh `calotype plan` prices the two shipped
+rows. The `plan` step from that run:
 
 ```
 plan    templates/smoke.md x vars/example.csv at klein-4b-fp8 - 1024x1024, 4 steps, 6 rows
