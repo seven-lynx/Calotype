@@ -45,7 +45,7 @@ function streams() {
 }
 
 /** One command run through the real entry point, with the clock fixed and no socket touched. */
-async function runMain(argv, root) {
+export async function runMain(argv, root) {
   const { out, err, streams: io } = streams();
   const fixed = { now: () => Date.parse('2026-12-23T12:00:00.000Z'), sleep: async () => {} };
   const code = await main(argv, io, root, { clock: fixed });
