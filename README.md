@@ -83,6 +83,12 @@ Terminal captures of the real CLI output on the demo project `scripts/screenshot
 says how they were captured; regenerate them with `node scripts/screenshots.mjs`, or prove
 they are current with `node scripts/screenshots.mjs --check`.
 
+`docs/screenshots/demo.svg` is an animated terminal walkthrough of the same project, looping over
+`plan`, `graph`, `status` and `help`. Regenerate it with `node scripts/demo.mjs`, or prove it
+is current with `node scripts/demo.mjs --check`.
+
+![calotype terminal demo](docs/screenshots/demo.svg)
+
 ![calotype help](docs/screenshots/help.svg)
 
 ![calotype plan](docs/screenshots/plan.svg)
