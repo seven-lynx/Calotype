@@ -6,6 +6,13 @@
   "bin": {
     "calotype": "src/cli.js"
   },
+  "files": [
+    "src",
+    "graphs",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "engines": {
     "node": ">=22"
   },
