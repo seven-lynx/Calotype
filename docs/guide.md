@@ -5,10 +5,15 @@ first run reaches for them and the output each one printed. `docs/cli.md` is the
 verb writes, what it exits with; this page is the walk, so every block below is output rather than a
 shape, and a reader can hold their own screen beside it.
 
-The project is a scratch directory (`%TEMP%\calotype-live-03` on this machine) and its only edits are
-the two `docs/install.md` asks for: `engine.home` in `calotype.json`, and the three weight files in
-the profile's `model`, `textEncoder`, `vae` and `files`. `calotype init` wrote everything else and
-ended on `next    calotype doctor`.
+The project is a scratch directory (`%TEMP%\calotype-live-03` on this machine). Its edits are the
+two `docs/install.md` asks for - `engine.home` in `calotype.json`, and the three weight files in
+the profile's `model`, `textEncoder`, `vae` and `files` - and four rows added to `vars/example.csv`
+beside the shipped two: a brass desk lamp, a stoneware mug, a folded wool blanket and a glass bud
+vase. `calotype init` wrote everything else and ended on `next    calotype doctor`.
+
+The transcript below is the 2026-12-03 run of that project. It predates the weight-name correction
+and the seed re-derivation, so a fresh `calotype plan` prints the shipped two rows with today's
+seeds; the seeds, times and hashes quoted here are the ones that run wrote.
 
 ## 1. What is missing, before a socket is opened
 
