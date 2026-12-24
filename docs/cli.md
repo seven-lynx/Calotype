@@ -42,8 +42,7 @@ in `doctor` until the operator passes `--accept-license`, and a run started unde
 the acceptance in its log as the `license.ack` event `resume` and `status` read back.
 
 - `--force` - overwrite a file that is already there.
-- Exits 0. A directory it cannot create is not mapped to a code of its own: it reaches the shell as
-  1 with the stack, because that is a bug here rather than a mistake in the project.
+- Exits 0, or 2 when a project directory or file cannot be created or written.
 - Writes the files above and nothing else. No socket, no engine, no `runs/`.
 
 ### profile keys

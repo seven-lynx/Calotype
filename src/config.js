@@ -5,9 +5,10 @@
 // committed, so a teammate on the same box gets the same result, and the defaults live here rather
 // than in a verb, so `doctor` and a later `run` read one object instead of two sets of fallbacks.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { PlanError } from './errors.js';
+import { writeAtomic } from './fsx.js';
 import { CONFIG_FILE, configPath } from './paths.js';
 
 export const DEFAULTS = {
@@ -56,6 +57,5 @@ export function readConfig(root = process.cwd()) {
 export function writeConfig(root, config) {
   const { file, found, ...rest } = config;
   const target = configPath(root);
-  writeFileSync(target, `${JSON.stringify(rest, null, 2)}\n`, 'utf8');
-  return target;
+  return writeAtomic(target, `${JSON.stringify(rest, null, 2)}\n`);
 }

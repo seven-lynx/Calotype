@@ -117,20 +117,41 @@ export function configPath(root = process.cwd()) {
   return path.join(root, CONFIG_FILE);
 }
 
+/** The project's own ignore file: `runs/` is appended here when the directories are scaffolded. */
+export function gitignorePath(root = process.cwd()) {
+  return path.join(root, '.gitignore');
+}
+
 export function templatesDir(root = process.cwd()) {
   return path.join(root, TEMPLATES_DIR);
+}
+
+export function templatePath(root, name) {
+  return path.join(templatesDir(root), `${name}.md`);
 }
 
 export function varsDir(root = process.cwd()) {
   return path.join(root, VARS_DIR);
 }
 
+export function varsPath(root, name) {
+  return path.join(varsDir(root), `${name}.csv`);
+}
+
 export function profilesDir(root = process.cwd()) {
   return path.join(root, PROFILES_DIR);
 }
 
+export function profilePath(root, name) {
+  return path.join(profilesDir(root), `${name}.json`);
+}
+
 export function graphsDir(root = process.cwd()) {
   return path.join(root, GRAPHS_DIR);
+}
+
+export function graphPath(root, name) {
+  return path.join(graphsDir(root), `${name}.json`);
 }
 
 export function promptsDir(root = process.cwd()) {

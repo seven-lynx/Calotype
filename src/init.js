@@ -8,11 +8,23 @@
 // everyone who clones. It overwrites only with `--force`, since a profile carries a license
 // choice and a template carries wording that took thought.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 
 import { DEFAULTS } from './config.js';
-import { GRAPHS_DIR, PROFILES_DIR, TEMPLATES_DIR, VARS_DIR, graphsDir, profilesDir, templatesDir, varsDir } from './paths.js';
+import { EnvironmentError } from './errors.js';
+import { writeAtomic } from './fsx.js';
+import {
+  configPath,
+  gitignorePath,
+  graphPath,
+  graphsDir,
+  profilePath,
+  profilesDir,
+  templatePath,
+  templatesDir,
+  varsDir,
+  varsPath,
+} from './paths.js';
 import { weightFiles } from './profiles.js';
 
 /**
@@ -79,12 +91,20 @@ const CONFIG = () => ({
   engine: { ...DEFAULTS.engine, home: '' },
 });
 
-function writeFile(root, relative, text, force) {
-  const file = path.join(root, ...relative.split('/'));
+function writeFile(file, text, force) {
   if (existsSync(file) && !force) return { file, state: 'kept' };
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, text, 'utf8');
+  writeAtomic(file, text);
   return { file, state: 'wrote' };
+}
+
+function ensureDir(dir) {
+  if (existsSync(dir)) return 'kept';
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch (error) {
+    throw new EnvironmentError(`${dir} cannot be created: ${error.message}`);
+  }
+  return 'wrote';
 }
 
 /**
@@ -93,17 +113,17 @@ function writeFile(root, relative, text, force) {
  * template change.
  */
 function ensureIgnore(root) {
-  const file = path.join(root, '.gitignore');
+  const file = gitignorePath(root);
   const line = 'runs/';
   const has = (text) => text.split(/\r?\n/).some((entry) => entry.trim() === line || entry.trim() === `/${line}`);
   if (!existsSync(file)) {
-    writeFileSync(file, `${line}\n`, 'utf8');
+    writeAtomic(file, `${line}\n`);
     return { file, state: 'wrote' };
   }
   const text = readFileSync(file, 'utf8');
   if (has(text)) return { file, state: 'kept' };
   const glued = text === '' || text.endsWith('\n') ? text : `${text}\n`;
-  writeFileSync(file, `${glued}${line}\n`, 'utf8');
+  writeAtomic(file, `${glued}${line}\n`);
   return { file, state: 'wrote' };
 }
 
@@ -112,24 +132,20 @@ export function init({ root = process.cwd(), force = false } = {}) {
   const written = [];
 
   for (const dir of [templatesDir(root), profilesDir(root), varsDir(root), graphsDir(root)]) {
-    if (existsSync(dir)) {
-      lines.push(`kept   ${dir}`);
-    } else {
-      mkdirSync(dir, { recursive: true });
-      lines.push(`wrote  ${dir}`);
-    }
+    const state = ensureDir(dir);
+    lines.push(`${state.padEnd(7)}${dir}`);
   }
 
   const files = [
-    ['config', 'calotype.json', `${JSON.stringify(CONFIG(), null, 2)}\n`],
-    ['profile', `${PROFILES_DIR}/klein-4b-fp8.json`, `${JSON.stringify(PROFILE, null, 2)}\n`],
-    ['template', `${TEMPLATES_DIR}/smoke.md`, TEMPLATE],
-    ['vars', `${VARS_DIR}/example.csv`, VARS],
-    ['graph', `${GRAPHS_DIR}/flux2.json`, GRAPH],
+    ['config', configPath(root), `${JSON.stringify(CONFIG(), null, 2)}\n`],
+    ['profile', profilePath(root, 'klein-4b-fp8'), `${JSON.stringify(PROFILE, null, 2)}\n`],
+    ['template', templatePath(root, 'smoke'), TEMPLATE],
+    ['vars', varsPath(root, 'example'), VARS],
+    ['graph', graphPath(root, 'flux2'), GRAPH],
   ];
 
-  for (const [, relative, text] of files) {
-    const result = writeFile(root, relative, text, force);
+  for (const [, file, text] of files) {
+    const result = writeFile(file, text, force);
     lines.push(`${result.state.padEnd(7)}${result.file}`);
     written.push(result.file);
   }
