@@ -81,6 +81,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Tests
 
+- fold line wraps when `test/docs.test.js` compares prose, because a sentence pin with a literal space went red when the page wrapped the sentence across lines: a local `fold` helper and assertion wrapper retry prose matches with wrapped lines joined, `mentions` folds both sides of prose `includes` checks, structural heading and table checks still match raw, and a self-test proves a wrapped true sentence matches while a wrapped stale sentence still fails.
 - move the install-check staging fixture to neutral hidden directories, because the suite named two local guidance paths in a tracked test and the rules forbid naming a guidance tree anywhere tracked: `test/install-check.test.js` writes `.hidden/skills/next/SKILL.md` and `.private/00-core.md` and asserts both stay out of the stage, leaving the packing, install and uninstall cases unchanged.
 - reject a changelog release that names the same category twice, because `[Unreleased]` carried two `### Added` and two `### Docs` sections after merges split one type across two lists: `test/changelog.test.js` walks each release's categories and fails a repeated name, and the duplicate headings in `CHANGELOG.md` are merged into one list per type.
 - switch `test/run.test.js` to the shared `scriptedEngine` from `test/fake-engine.js` and drop its local copy and the `EngineError` import it leaves unused (#12): every `answer`, `die` and `version` call site is unchanged.
