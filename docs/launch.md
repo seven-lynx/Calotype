@@ -40,6 +40,8 @@ reports in the first days after launch.
 - `node scripts/install-check.mjs` exits 0, proving install -> first run -> uninstall from a packed
   tarball;
 - `npm test` and `node src/cli.js guard` are green at the tagged commit;
+- `node scripts/demo.mjs --check` exits 0, so the animated terminal demo in
+  `docs/screenshots/demo.svg` still matches what the current CLI prints;
 - the announcement above is posted only after the release page shows its notes, and no sentence
   claims assets the v0.1.0 page does not carry;
 - the social card is `docs/branding/social-card.png` (1200x630), so the link preview is populated.

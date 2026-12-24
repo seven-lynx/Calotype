@@ -120,6 +120,31 @@ test('writeDemoSvg writes the demo and reports its bytes', async (t) => {
   );
 });
 
+test('README, the screenshots page and the launch checklist name the demo', () => {
+  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+  const screenshots = readme.slice(
+    readme.indexOf('## Screenshots'),
+    readme.indexOf('## Project layout'),
+  );
+  assert.ok(screenshots.includes(`](${DEMO_PATH})`), `README embeds ${DEMO_PATH} under Screenshots`);
+  assert.match(readme, /node scripts\/demo\.mjs(?! --check)/, 'README names the demo regeneration command');
+  assert.match(readme, /node scripts\/demo\.mjs --check/, 'README names the demo check command');
+
+  const shots = readFileSync(path.join(root, 'docs/screenshots/README.md'), 'utf8');
+  assert.ok(shots.includes(`| \`${DEMO_FILE}\` |`), `docs/screenshots/README.md rows ${DEMO_FILE}`);
+  assert.match(shots, /^## Animated walkthrough$/m, 'docs/screenshots/README.md has an Animated walkthrough section');
+  assert.match(shots, /scripts\/demo\.mjs(?! --check)/, 'docs/screenshots/README.md names the demo script');
+  assert.match(shots, /scripts\/demo\.mjs --check/, 'docs/screenshots/README.md names the demo check');
+  assert.match(shots, /test\/demo\.test\.js/, 'docs/screenshots/README.md names the demo test');
+
+  const launch = readFileSync(path.join(root, 'docs/launch.md'), 'utf8').replace(/\s+/g, ' ');
+  assert.match(
+    launch,
+    /- `node scripts\/demo\.mjs --check` exits 0, so the animated terminal demo in `docs\/screenshots\/demo\.svg` still matches what the current CLI prints;/,
+    'docs/launch.md launch checklist carries the demo sentence',
+  );
+});
+
 test('the demo script imports node built-ins, the CLI sources and the screenshot fixture, and nothing else', () => {
   const text = readFileSync(new URL('../scripts/demo.mjs', import.meta.url), 'utf8');
   const imports = [...text.matchAll(/^import .+ from '([^']+)';$/gm)].map((match) => match[1]);
