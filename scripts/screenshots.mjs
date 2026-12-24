@@ -168,7 +168,8 @@ export async function checkScreenshots(root, outDir) {
   for (const shot of shots) {
     let current = '';
     try {
-      current = readFileSync(path.join(outDir, shot.file), 'utf8');
+      // A clone whose core.autocrlf wrote CRLF into the worktree still holds the same capture.
+      current = readFileSync(path.join(outDir, shot.file), 'utf8').replace(/\r\n/g, '\n');
     } catch {
       current = '';
     }

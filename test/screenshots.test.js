@@ -31,9 +31,32 @@ function demoRoot(t) {
 test('committed terminal captures are a fresh run of the current CLI output', async (t) => {
   const temp = demoRoot(t);
   for (const shot of await capture(temp)) {
-    const committed = readFileSync(path.join(shotsDir, shot.file), 'utf8');
+    const committed = readFileSync(path.join(shotsDir, shot.file), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(committed, shot.svg, `${shot.file} matches a fresh capture`);
   }
+});
+
+test('.gitattributes pins the captures to LF so a Windows clone keeps the bytes the script writes', () => {
+  const attrs = readFileSync(path.join(root, '.gitattributes'), 'utf8');
+  assert.match(attrs, /^docs\/screenshots\/\*\.svg\s+text\s+eol=lf$/m);
+});
+
+test('a CRLF checkout of the captures still checks as current', async (t) => {
+  const temp = demoRoot(t);
+  const crlfDir = makeRoot();
+  t.after(() => remove(crlfDir));
+  write(
+    crlfDir,
+    Object.fromEntries(
+      SHOTS.map((shot) => [
+        shot.file,
+        readFileSync(path.join(shotsDir, shot.file), 'utf8').replace(/\r?\n/g, '\r\n'),
+      ]),
+    ),
+  );
+  const current = await checkScreenshots(temp, crlfDir);
+  assert.equal(current.code, 0, current.lines.join('\n'));
+  assert.match(current.lines.at(-1), /^ok - 4 capture\(s\) current$/);
 });
 
 test('each screenshot is a standalone ASCII SVG terminal window', () => {
