@@ -4,12 +4,27 @@
 // client asked where the image came from.
 
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { readConfig } from '../src/config.js';
 import { init } from '../src/init.js';
 import { loadProfile, RENDER_KEYS } from '../src/profiles.js';
 import { makeRoot, read, remove, write } from './tree.js';
+
+const SRC = fileURLToPath(new URL('../src', import.meta.url));
+
+function sourceFiles(dir) {
+  const files = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...sourceFiles(full));
+    else if (entry.name.endsWith('.js')) files.push(full);
+  }
+  return files;
+}
 
 test('init writes what a first doctor can read, and nothing it cannot', (t) => {
   const root = makeRoot();
@@ -30,6 +45,22 @@ test('init writes what a first doctor can read, and nothing it cannot', (t) => {
   assert.match(read(root, 'vars/example.csv'), /^product,surface$/m);
   assert.match(read(root, '.gitignore'), /^runs\/$/m);
   assert.match(result.lines.at(-1), /^next\s+calotype doctor$/);
+});
+
+// The atomic guarantee is one module's job: a verb, config writer or scaffold that calls node's
+// direct write APIs can truncate a project file on a kill and bypass the writeAtomic contract.
+test('no src module outside fsx.js writes a file directly', () => {
+  const fsx = path.join(SRC, 'fsx.js');
+  const direct = [];
+  for (const file of sourceFiles(SRC)) {
+    if (file === fsx) continue;
+    const text = readFileSync(file, 'utf8');
+    const hits = [...text.matchAll(/\b(?:writeFileSync|appendFileSync|createWriteStream)\b/g)].map(
+      (match) => match[0],
+    );
+    if (hits.length > 0) direct.push(`${path.relative(SRC, file)}: ${[...new Set(hits)].join(', ')}`);
+  }
+  assert.deepEqual(direct, []);
 });
 
 // The three names are the files ComfyUI actually publishes, with the repository named beside each:
