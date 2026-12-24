@@ -696,6 +696,18 @@ test('docs/guide.md prints the warning the shipped template and profile produce'
   assert.doesNotMatch(guide, /scheduler is "simple"/, 'docs/guide.md still prints the stale scheduler warning');
 });
 
+// The 2026-12-03 walk quotes a scratch `vars/example.csv` extended from the shipped two rows to
+// six, and it predates the weight rename that re-derived the seeds: the page names both rather
+// than presenting the old six-row output as what a fresh `calotype init` and `plan` print today.
+test('docs/guide.md discloses the extended grid and the dated seeds of its walk', () => {
+  const guide = page('guide.md');
+  assert.match(guide, /four rows added to `vars\/example\.csv`/, 'docs/guide.md does not name the added rows');
+  assert.match(guide, /a brass desk lamp, a stoneware mug, a folded wool blanket and a glass bud vase/);
+  assert.match(guide, /2026-12-03/);
+  assert.match(guide, /a fresh `calotype plan` prints the shipped two rows/, 'docs/guide.md does not distinguish a fresh two-row plan');
+  assert.doesNotMatch(guide, /its only edits are/, 'docs/guide.md still claims only the install edits');
+});
+
 // The guide's limits must agree with docs/compat.md: both sidecar verbs met Ollama 0.40.19 on
 // 2026-12-22, so the older "fake Ollama only" limit is a claim the tree has since disproved.
 test('docs/user-guide.md matches docs/compat.md on the live Ollama sidecar measurement', () => {
