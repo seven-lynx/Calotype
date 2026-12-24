@@ -441,7 +441,7 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
 - Side effects are narrow. Writers: `init` (project files), `expand` (a page under
   prompts/ or --out), `run`/`resume` (runs/<stamp>/), `export` (--out), `run.csv`
   (run.csv), `critic` (critic.md), `matte` (runs/<stamp>/images/), `contact`
-  (runs/<stamp>/contact.png and contact.md). `doctor`, `plan`,
+  (runs/<stamp>/contact.png and contact.md). `doctor`, `plan`, `graph`,
   `status`, `verify`, `help`,
   `--version` write nothing; `verify` and `eject` write nothing at all (docs/cli.md "Four
   things hold for every verb").
@@ -450,18 +450,20 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
   finds the sentence beside the picture (src/shots.js:writeShot).
 - Known limits (docs/compat.md section 4): measured on one engine (ComfyUI 0.47.0), one
   card (RTX 3060 Ti), one profile (klein-4b-fp8); Windows only for those numbers (CI runs
-  against a fake engine); `expand`/`critic` were verified against the test fake Ollama,
-  not a real sidecar (unverified against a live Ollama); `eject` polls for at most its
-  settle window (2000 ms by default), so a slower unload or a worker that never acts
-  reads 0.0 after the wait (docs/compat.md; src/control.js).
+  against a fake engine); `expand` and `critic` have met Ollama 0.40.19 on 2026-12-22 with
+  `qwen3:8b` and `qwen3-vl:8b` (one 33-word row in 90.8 s and a two-image review in
+  150.6 s), while another model's answer shape and a call longer than the 120 s deadline
+  remain unmeasured; `eject` polls for at most its settle window (2000 ms by default), so
+  a slower unload or a worker that never acts reads 0.0 after the wait (docs/compat.md;
+  src/control.js).
 - No uninstall or cleanup verb beyond deleting `runs/`; `init` never overwrites without
   `--force`. The package itself is removed with `npm uninstall --global calotype`.
 
 ## 11. For skill authors
 
-Verbs an agent calls: `init`, `doctor`/`doctor --live`, `plan`, `expand`, `run`,
-`resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`, `contact`, `eject`,
-`help`,
+Verbs an agent calls: `init`, `doctor`/`doctor --live`, `graph [PROFILE]`, `plan`, `expand`,
+`critic`, `run`, `resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`,
+`contact`, `eject`, `help`,
 `--version`. Every verb is driven through `main(argv, streams, root, deps)` with injected
 engine/fetch/clock/signals, so the suite drives each without a port or a GPU
 (src/cli.js:5-7).
@@ -531,8 +533,9 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 Unverified or not independently re-measured in this guide (carried from the source
 brief, which read the repo read-only on 2026-12-21):
 
-- `expand` and `critic` were verified against the test fake Ollama, not a real live
-  sidecar (docs/compat.md section 4).
+- `expand` and `critic` have met Ollama 0.40.19 at `qwen3:8b` and `qwen3-vl:8b` on
+  2026-12-22, but another model's answer shape and a call longer than the 120 s deadline
+  are still unmeasured (docs/compat.md section 4).
 - `eject`'s settle window is 2000 ms by default (`--wait MS`), so an unload slower than
   that is reported as the wait found it (docs/compat.md; src/control.js).
 - The byte-for-byte determinism claim rests on docs/compat.md section 3 (two measured
