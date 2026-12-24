@@ -652,6 +652,48 @@ test('docs/guide.md prints the warning the shipped template and profile produce'
   assert.doesNotMatch(guide, /scheduler is "simple"/, 'docs/guide.md still prints the stale scheduler warning');
 });
 
+// The guide's limits must agree with docs/compat.md: both sidecar verbs met Ollama 0.40.19 on
+// 2026-12-22, so the older "fake Ollama only" limit is a claim the tree has since disproved.
+test('docs/user-guide.md matches docs/compat.md on the live Ollama sidecar measurement', () => {
+  const user = page('user-guide.md');
+  const compat = page('compat.md');
+  assert.match(
+    compat,
+    /Both sidecar verbs have met Ollama 0\.40\.19/,
+    'docs/compat.md does not carry the live sidecar measurement',
+  );
+  assert.match(
+    user,
+    /`expand` and `critic` have met Ollama 0\.40\.19 on\s+2026-12-22/,
+    'docs/user-guide.md does not carry the live sidecar measurement',
+  );
+  assert.doesNotMatch(
+    user,
+    /verified against the test fake Ollama/,
+    'docs/user-guide.md still limits expand/critic to the fake Ollama',
+  );
+  assert.doesNotMatch(
+    user,
+    /unverified against a live Ollama/,
+    'docs/user-guide.md still calls the live sidecar unverified',
+  );
+  assert.match(
+    user,
+    /another model's answer shape and a call longer than the 120 s deadline\s+remain unmeasured/,
+    'docs/user-guide.md does not name what remains unmeasured',
+  );
+  assert.match(
+    user,
+    /Verbs an agent calls:[\s\S]*`graph \[PROFILE\]`[\s\S]*`critic`/,
+    'docs/user-guide.md agent verbs omit graph or critic',
+  );
+  assert.match(
+    user,
+    /`doctor`, `plan`, `graph`,\s+`status`/,
+    'docs/user-guide.md write-nothing list omits graph',
+  );
+});
+
 // #13: a step Verify runs on this machine and offline; the OS matrix reports after the landing.
 test('docs/user-guide.md says a step Verify is local and offline and the CI matrix is a second reader', () => {
   const user = page('user-guide.md');
