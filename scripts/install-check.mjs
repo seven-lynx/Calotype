@@ -3,9 +3,11 @@
 // or package directory behind? The release-readiness audit found that path proven
 // nowhere (RR-09).
 //
-// The stage copies exactly the files `releaseFiles` says ship, so hidden guidance trees
-// and local state never enter the package. Every process goes through the injected
-// `run`, so the suite drives the sequence against a temp tree; only `main` runs npm.
+// `checkPack` reads `npm pack --dry-run --json` from the checkout, because `files` in
+// package.json is what keeps local state out of `npm install --global .`; `--check-pack`
+// runs that check alone. The stage copies the files `releaseFiles` says ship, and every
+// process goes through the injected `run`, so the suite drives the sequence against a
+// temp tree; only `main` runs npm.
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -39,6 +41,63 @@ export function defaultRun(command, args, options = {}) {
 
 function firstLine(text) {
   return String(text).trim().split(/\r?\n/).filter(Boolean)[0] ?? '';
+}
+
+/** Runtime paths a packed package must carry: the manifest, the CLI and the graph `init` copies. */
+export const REQUIRED_PACK = Object.freeze(['package.json', 'src/cli.js', 'graphs/flux2.json']);
+
+/** Top-level paths a packed package may carry; everything else is local state or a dev file. */
+export const ALLOWED_PACK = Object.freeze([
+  'package.json',
+  'README.md',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+  'src',
+  'graphs',
+]);
+
+/** Read the paths `npm pack --dry-run --json` says npm would carry from `root`. */
+export function packList({ root = ROOT, run = defaultRun, node = process.execPath, npmCli = npmCliPath(node) } = {}) {
+  const answer = run(node, [npmCli, 'pack', '--dry-run', '--json'], { cwd: root });
+  if (answer.status !== 0) throw new Error(`npm pack --dry-run failed: ${firstLine(answer.stderr || answer.stdout)}`);
+  let parsed;
+  try {
+    parsed = JSON.parse(String(answer.stdout));
+  } catch (error) {
+    throw new Error(`npm pack --dry-run --json printed no JSON: ${error.message}`);
+  }
+  const entry = Array.isArray(parsed) ? parsed[0] : parsed?.[Object.keys(parsed ?? {})[0]];
+  const listed = Array.isArray(entry?.files) ? entry.files : [];
+  const files = listed
+    .map((item) => (typeof item === 'string' ? item : String(item?.path ?? '')))
+    .filter((name) => name !== '');
+  if (files.length === 0) throw new Error('npm pack --dry-run --json listed no files');
+  return files;
+}
+
+/** What a packlist is missing or would leak; empty when it carries exactly the runtime files. */
+export function packFindings(files) {
+  const list = Array.isArray(files) ? files : [];
+  const findings = [];
+  for (const required of REQUIRED_PACK) {
+    if (!list.includes(required)) findings.push(`missing ${required}`);
+  }
+  for (const rel of list) {
+    const first = String(rel).split('/')[0];
+    if (!ALLOWED_PACK.includes(first)) findings.push(`outside the allowlist: ${rel}`);
+  }
+  return findings;
+}
+
+/** Check the checkout's own packlist; throws with every finding, answers the file count. */
+export function checkPack({ root = ROOT, run = defaultRun, node = process.execPath, npmCli = npmCliPath(node) } = {}) {
+  const files = packList({ root, run, node, npmCli });
+  const findings = packFindings(files);
+  if (findings.length > 0) {
+    const more = findings.length > 5 ? `; and ${findings.length - 5} more` : '';
+    throw new Error(`npm pack would ship ${findings.length} finding(s): ${findings.slice(0, 5).join('; ')}${more}`);
+  }
+  return files;
 }
 
 /** Copy the shipped files from `root` into `stage`; answers the relative paths. */
@@ -118,15 +177,24 @@ export function cleanInstall({ root = ROOT, run = defaultRun, node = process.exe
 
 export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, root = ROOT, deps = {}) {
   if (argv.includes('--help') || argv.includes('-h')) {
-    stdout('usage: node scripts/install-check.mjs');
+    stdout('usage: node scripts/install-check.mjs [--check-pack]');
     return 0;
   }
-  const unknown = argv.find((arg) => arg !== '');
+  const checkOnly = argv.includes('--check-pack');
+  const unknown = argv.find((arg) => arg !== '' && arg !== '--check-pack');
   if (unknown !== undefined) {
     stderr(`unknown flag: ${unknown}`);
-    stderr('usage: node scripts/install-check.mjs');
+    stderr('usage: node scripts/install-check.mjs [--check-pack]');
     return 2;
   }
+  try {
+    const files = checkPack({ root, ...deps });
+    stdout(`ok   packlist  ${files.length} files - runtime only`);
+  } catch (error) {
+    stderr(`FAIL ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+  if (checkOnly) return 0;
   const result = cleanInstall({ root, ...deps });
   for (const line of result.lines) (result.ok ? stdout : stderr)(line);
   return result.code;

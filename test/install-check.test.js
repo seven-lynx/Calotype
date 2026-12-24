@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { cleanInstall, main, stageTree } from '../scripts/install-check.mjs';
+import { checkPack, cleanInstall, main, packFindings, packList, stageTree } from '../scripts/install-check.mjs';
 
 function tempTree() {
   const dir = mkdtempSync(path.join(tmpdir(), 'calotype-install-test-'));
@@ -182,6 +182,119 @@ test('cleanInstall reports a pack failure and leaves no temp tree behind', () =>
     rmSync(root, { recursive: true, force: true });
     rmSync(parent, { recursive: true, force: true });
   }
+});
+
+function packReply(parsed) {
+  return { status: 0, stdout: typeof parsed === 'string' ? parsed : JSON.stringify(parsed), stderr: '' };
+}
+
+test('packList reads npm pack --dry-run --json in both object and array shapes', () => {
+  const asked = [];
+  const run = (command, args, options = {}) => {
+    asked.push({ command, args, cwd: options.cwd });
+    return packReply({ calotype: { files: [{ path: 'package.json' }, { path: 'src/cli.js' }] } });
+  };
+  const files = packList({ root: 'root-dir', run, node: 'node', npmCli: 'npm-cli.js' });
+  assert.deepEqual(files, ['package.json', 'src/cli.js']);
+  assert.deepEqual(asked[0].args, ['npm-cli.js', 'pack', '--dry-run', '--json']);
+  assert.equal(asked[0].cwd, 'root-dir');
+  const arrayForm = packList({
+    root: 'root-dir',
+    run: () => packReply([{ files: ['package.json', 'src/cli.js'] }]),
+    node: 'node',
+    npmCli: 'npm-cli.js',
+  });
+  assert.deepEqual(arrayForm, ['package.json', 'src/cli.js']);
+});
+
+test('packList refuses a failed, non-JSON or empty npm pack answer', () => {
+  const options = { root: 'root-dir', node: 'node', npmCli: 'npm-cli.js' };
+  assert.throws(
+    () => packList({ ...options, run: () => ({ status: 1, stdout: '', stderr: 'npm ERR! offline' }) }),
+    /npm pack --dry-run failed: npm ERR! offline/,
+  );
+  assert.throws(
+    () => packList({ ...options, run: () => ({ status: 0, stdout: 'npm notice not json', stderr: '' }) }),
+    /printed no JSON/,
+  );
+  assert.throws(
+    () => packList({ ...options, run: () => packReply({ calotype: { files: [] } }) }),
+    /listed no files/,
+  );
+});
+
+test('packFindings accepts the runtime allowlist and names every missing or leaking path', () => {
+  const allowed = ['package.json', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'src/cli.js', 'graphs/flux2.json'];
+  assert.deepEqual(packFindings(allowed), []);
+  assert.deepEqual(
+    packFindings([
+      'package.json',
+      'src/cli.js',
+      '.hidden/skills/next/SKILL.md',
+      'docs/guide.md',
+      'test/install-check.test.js',
+      'scripts/install-check.mjs',
+    ]),
+    [
+      'missing graphs/flux2.json',
+      'outside the allowlist: .hidden/skills/next/SKILL.md',
+      'outside the allowlist: docs/guide.md',
+      'outside the allowlist: test/install-check.test.js',
+      'outside the allowlist: scripts/install-check.mjs',
+    ],
+  );
+});
+
+test('checkPack fails when the packlist leaks local state and passes the allowlist', () => {
+  const options = { root: 'root-dir', node: 'node', npmCli: 'npm-cli.js' };
+  const allowed = checkPack({
+    ...options,
+    run: () => packReply({ calotype: { files: ['package.json', 'src/cli.js', 'graphs/flux2.json'] } }),
+  });
+  assert.deepEqual(allowed, ['package.json', 'src/cli.js', 'graphs/flux2.json']);
+  assert.throws(
+    () =>
+      checkPack({
+        ...options,
+        run: () =>
+          packReply({
+            calotype: {
+              files: [
+                'package.json',
+                'src/cli.js',
+                'graphs/flux2.json',
+                '.private/00-core.md',
+                'runs/2026/events.jsonl',
+              ],
+            },
+          }),
+      }),
+    /npm pack would ship 2 finding\(s\): outside the allowlist: \.private\/00-core\.md; outside the allowlist: runs\/2026\/events\.jsonl/,
+  );
+});
+
+test('package.json allowlists only the runtime files for npm pack', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(pkg.files, ['src', 'graphs', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
+});
+
+test('main --check-pack reports the packlist and returns 1 on a leak', () => {
+  const okOut = [];
+  const code = main(['--check-pack'], { stdout: (line) => okOut.push(line), stderr: () => {} }, 'root-dir', {
+    run: () => packReply({ calotype: { files: ['package.json', 'src/cli.js', 'graphs/flux2.json'] } }),
+    node: 'node',
+    npmCli: 'npm-cli.js',
+  });
+  assert.equal(code, 0);
+  assert.match(okOut.join('\n'), /^ok {3}packlist {2}3 files - runtime only$/);
+  const errLines = [];
+  const bad = main(['--check-pack'], { stdout: () => {}, stderr: (line) => errLines.push(line) }, 'root-dir', {
+    run: () => packReply({ calotype: { files: ['package.json', 'src/cli.js', 'graphs/flux2.json', 'docs/guide.md'] } }),
+    node: 'node',
+    npmCli: 'npm-cli.js',
+  });
+  assert.equal(bad, 1);
+  assert.match(errLines.join('\n'), /^FAIL npm pack would ship 1 finding\(s\): outside the allowlist: docs\/guide\.md$/);
 });
 
 test('main refuses an unknown flag and prints usage for --help', () => {
