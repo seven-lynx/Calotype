@@ -1,6 +1,8 @@
 // The Duck AI API engine is one HTTP client over an injected `fetch`, so the whole suite answers
 // from real `Response` objects: no port, no duck-ai-api server, no network. A tiny PNG built by the
-// fixture is the image every success path returns, once as base64 and once behind a URL.
+// fixture is the image every success path returns, once as base64 and once behind a URL. A JPEG
+// answer is the other path: the fixture writes one this tree can decode, and a hand-cut four-byte
+// body is the one it cannot.
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -15,6 +17,7 @@ import { eventsPath, imagesDir, runJsonPath, runsDir } from '../src/paths.js';
 import { readEvents } from '../src/journal.js';
 import { emptyState, fold } from '../src/state.js';
 import { solid } from './png-fixture.js';
+import { jpegFixture } from './jpeg-fixture.js';
 import { fastClock, makeRoot, read, remove, write } from './tree.js';
 
 const PNG_A = solid(2, 2, [255, 0, 0]);
@@ -138,7 +141,23 @@ test('submit posts the prompt and stores a b64_json response for the render path
   assert.equal(calls.length, 1, 'a known prompt id is reconciled without a second generation');
 });
 
-test('submit accepts JPEG bytes from duck and names the file .jpg', async () => {
+test('submit converts a JPEG answer once and names the file .png, with the source recorded', async () => {
+  const JPEG = jpegFixture({ y: 76, cb: 85, cr: 255 });
+  const { fetch } = responder({
+    '/v1/images/generations': { created: 1, data: [{ b64_json: JPEG.toString('base64') }] },
+  });
+  const engine = createDuck({ fetch, baseUrl: 'http://127.0.0.1:4141' });
+  await engine.submit(GRAPH, '', 'prompt-jpeg');
+  const entry = await engine.history('prompt-jpeg');
+  assert.match(entry.outputs.duck.images[0].filename, /^duck-prompt-jpeg\.png$/);
+  assert.deepEqual(entry.raw.derived, { source: 'jpeg', output: 'png' });
+  const image = await engine.fetchImage({ ref: entry.outputs.duck.images[0] });
+  assert.deepEqual(image.bytes.subarray(0, 8), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  assert.deepEqual(image.derived, { source: 'jpeg', output: 'png' });
+  assert.notDeepEqual(image.bytes, JPEG);
+});
+
+test('a JPEG this tree cannot decode stays .jpg, with the reason beside it', async () => {
   const JPEG_A = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
   const { fetch } = responder({
     '/v1/images/generations': { created: 1, data: [{ b64_json: JPEG_A.toString('base64') }] },
@@ -149,6 +168,9 @@ test('submit accepts JPEG bytes from duck and names the file .jpg', async () => 
   assert.match(entry.outputs.duck.images[0].filename, /^duck-prompt-jpg\.jpg$/);
   const image = await engine.fetchImage({ ref: entry.outputs.duck.images[0] });
   assert.deepEqual(image.bytes, JPEG_A);
+  assert.equal(image.derived.source, 'jpeg');
+  assert.equal(image.derived.output, 'jpg');
+  assert.match(image.derived.reason, /past the end|not a PNG or JPEG|entropy/);
 });
 
 test('submit fetches a url response once and returns the PNG bytes', async () => {
@@ -300,7 +322,7 @@ test('run renders an edition through the duck config and writes PNGs and sidecar
   assert.ok(prompts.some((prompt) => prompt.includes('a cream knit sweater')));
 });
 
-test('run writes a JPEG duck answer as <step-stem>.jpg and logs that filename', async (t) => {
+test('run keeps a JPEG it cannot decode as <step-stem>.jpg and logs that filename', async (t) => {
   const root = await project(t);
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
   const { fetch } = responder({
@@ -331,6 +353,34 @@ test('run writes a JPEG duck answer as <step-stem>.jpg and logs that filename', 
   assert.equal(await main(['verify'], verified.streams, root), 0, verified.out.join('\n'));
   assert.ok(verified.out.some((line) => line.includes(jpg)), 'verify did not name the .jpg file');
   assert.equal(verified.out.some((line) => /not a file a run would build/.test(line)), false);
+});
+
+test('run writes a decoded duck JPEG as <step-stem>.png, and the sidecar says where it came from', async (t) => {
+  const root = await project(t);
+  const JPEG = jpegFixture({ y: 120, cb: 100, cr: 170 });
+  const { fetch } = responder({
+    '/health': { status: 'ok', version: '0.0.7', modelCount: 5, queueDepth: 0, queueMax: 4 },
+    '/v1/images/generations': { created: 1, data: [{ b64_json: JPEG.toString('base64') }] },
+  });
+  const { streams, out, err } = capture();
+  const code = await main(['run'], streams, root, { fetch, clock: fastClock(10) });
+  assert.equal(code, 0, out.join('\n') + err.join('\n'));
+
+  const stamp = readdirSync(runsDir(root)).sort()[0];
+  const files = readdirSync(imagesDir(root, stamp)).sort();
+  assert.equal(files.some((name) => name.endsWith('.jpg')), false, `a .jpg was written: ${files.join(', ')}`);
+  const pngs = files.filter((name) => name.endsWith('.png'));
+  assert.equal(pngs.length, 2);
+  for (const name of pngs) {
+    const bytes = readFileSync(path.join(imagesDir(root, stamp), name));
+    assert.deepEqual(bytes.subarray(0, 8), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const record = JSON.parse(readFileSync(path.join(imagesDir(root, stamp), name.replace(/\.png$/, '.json')), 'utf8'));
+    assert.deepEqual(record.derived, { source: 'jpeg', output: 'png' });
+  }
+  const listed = readEvents(eventsPath(root, stamp))
+    .events.filter((event) => event.type === 'step.done')
+    .map((event) => event.image);
+  assert.ok(listed.every((image) => image.endsWith('.png')), `logged images: ${listed.join(', ')}`);
 });
 
 test('a 502 from the duck endpoint reaches the shell as exit 2', async (t) => {

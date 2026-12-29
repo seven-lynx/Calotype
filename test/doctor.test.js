@@ -374,6 +374,46 @@ test('weights are only checked when the profile lists them and the home is known
   assert.match(text(missing), /^FAIL\s+weights\s+missing: models\/diffusion_models\/x\.safetensors$/m);
 });
 
+test('a duck profile that sets model and steps is warned about, and never fails', async (t) => {
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...PROFILE, name: 'dev' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, profile: 'dev', fetch: noFetch });
+  assert.equal(result.code, 0);
+  assert.match(
+    text(result),
+    /^warn\s+duck\.inert\s+dev: model "flux2-klein-4b-fp8\.safetensors" and steps 4 are set, and the duck service reads neither - the picture cannot change, so neither is hashed$/m,
+  );
+  assert.match(text(result), /^ok\s+profile\s+dev - 1024x1024, 4 steps, dev\.json$/m);
+});
+
+test('a duck profile without model and steps prints its size, and no inert warning', async (t) => {
+  const { model, steps, ...duck } = PROFILE;
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...duck, name: 'dev' }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, profile: 'dev', fetch: noFetch });
+  assert.equal(result.code, 0);
+  assert.match(text(result), /^ok\s+profile\s+dev - 1024x1024, dev\.json$/m);
+  assert.doesNotMatch(text(result), /duck\.inert/);
+  assert.equal(result.summary.warn, 0);
+});
+
+test('a duck profile records the service terms, and doctor prints them beside license', async (t) => {
+  const { model, steps, license, ...duck } = PROFILE;
+  const terms = { text: 'the duck service terms govern this output', url: 'https://example.com/terms' };
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...duck, name: 'dev', terms }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, profile: 'dev', fetch: noFetch });
+  assert.equal(result.code, 0);
+  assert.match(text(result), /^skip\s+license\s+no weight licence claimed - the terms recorded in terms govern a hosted service$/m);
+  assert.match(text(result), /^ok\s+terms\s+the duck service terms govern this output - https:\/\/example\.com\/terms$/m);
+});
+
 test('a down duck engine FAIL names the server to start', async (t) => {
   const root = project(t, {
     'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,

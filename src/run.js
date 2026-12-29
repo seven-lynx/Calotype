@@ -340,6 +340,10 @@ async function renderStep(context, step) {
         seed: step.seed,
         prompt: step.prompt,
         vars: step.vars,
+        // What the bytes were before this tree wrote them: a duck JPEG answer becomes a PNG, and the
+        // sidecar says so, because a PNG's lossless frame around a JPEG's lossy pixels is not vector
+        // art and not a lossless capture. Engines that hand back PNG record nothing here.
+        ...(view.derived === undefined ? {} : { derived: view.derived }),
       },
     });
 
@@ -629,7 +633,9 @@ export async function run(options = {}) {
     // first, because it precedes the run it authorises, and naming the licence, because a profile
     // edited to another one since is a refusal `resume` has to meet again. A permitted licence with
     // the flag records nothing - the event says terms were read, and there were none to read here.
-    if (acceptLicense === true && !licenseOf(profile).ok) {
+    // A profile that records service terms and claims no licence has nothing for this flag to accept:
+    // the event names a licence, and there is none.
+    if (acceptLicense === true && profile.license !== undefined && !licenseOf(profile).ok) {
       journal.append({ type: 'license.ack', license: profile.license });
     }
     journal.append({ type: 'run.start', stamp, planned: total });
@@ -1057,7 +1063,12 @@ export async function resume(options = {}) {
     clearSentinel(pausePath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${PAUSE_FILE}` });
     // The flag answers a refusal this resume met because the log held no ack: recorded above the
     // `run.resume` line, so the next fold reads the acceptance from the journal and needs no flag.
-    if (acceptLicense === true && !licenseOf(profile).ok && state.run.licenseAck !== profile.license) {
+    if (
+      acceptLicense === true &&
+      profile.license !== undefined &&
+      !licenseOf(profile).ok &&
+      state.run.licenseAck !== profile.license
+    ) {
       journal.append({ type: 'license.ack', license: profile.license });
     }
     journal.append({ type: 'run.resume', stamp, remaining: remaining.length });

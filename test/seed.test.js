@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PlanError } from '../src/errors.js';
+import { DUCK_SEED_VERSION } from '../src/profiles.js';
 import { parseTemplate } from '../src/template.js';
 import { parseVars } from '../src/vars.js';
 import { seed, seedText } from '../src/seed.js';
@@ -123,6 +124,16 @@ test('a comment moves no seed, and a step count does', () => {
   assert.equal(at({ profile: { ...PROFILE, note: 'rewritten prose' } }), at());
   assert.equal(at({ profile: { ...PROFILE, files: ['elsewhere.safetensors'] } }), 4168407998093056);
   assert.notEqual(at({ profile: { ...PROFILE, steps: 8 } }), at());
+});
+
+test('a duck edition seeds the same whatever its model and steps say', () => {
+  const duck = (profile) => seed({ template: parseTemplate(TEMPLATE), row: first, profile, provider: 'duck' });
+  assert.equal(duck(PROFILE), duck({ ...PROFILE, model: 'another.safetensors', steps: 12 }));
+  assert.notEqual(duck(PROFILE), seed({ template: parseTemplate(TEMPLATE), row: first, profile: PROFILE }));
+  assert.match(
+    seedText({ template: parseTemplate(TEMPLATE), row: first, profile: PROFILE, provider: 'duck' }),
+    new RegExp(`^${DUCK_SEED_VERSION}\\|`),
+  );
 });
 
 test('a second image of a row is its own seed, and the first is the row\'s', () => {

@@ -52,13 +52,26 @@ the acceptance in its log as the `license.ack` event `resume` and `status` read 
 ### profile keys
 
 `profiles/<name>.json` is one JSON object. The required keys are `model`, `width`, `height`, `steps`
-and `license`; `graph` names the graph file. The render keys hashed into every seed are `model`,
-`textEncoder`, `vae`, `width`, `height`, `steps`, `cfg`, `sampler`, `scheduler`, `loras` and
-`seedPolicy`.
+and `license`; `graph` names the graph file. A duck profile may omit `model` and `steps`: the request
+carries the prompt and the size, `model` there is `duck.model`, and no step count is sent at all. The
+render keys hashed into every seed are `model`, `textEncoder`, `vae`, `width`, `height`, `steps`,
+`cfg`, `sampler`, `scheduler`, `loras` and `seedPolicy`; for the duck provider `model` and `steps` are
+left out of the subset, under the preimage tag `seed:v1-duck`, because editing either cannot move the
+picture.
+
+A duck profile that still sets `model` or `steps` is not an error: `plan` and `doctor` print one
+warning naming the key and saying the service ignores it.
+
+`terms` records a hosted service's terms in place of a weight licence: a free-text sentence and the
+URL it was read at. On a duck profile `terms` may stand where `license` would, and `doctor` prints the
+sentence and the URL on its own `terms` line beside `license`; ComfyUI still needs a `license` from the
+table, because it reads weight files. `terms` is prose and is hashed into no seed, and the licence
+table keeps no row for a service - this tool does not interpret another party's terms.
 
 | Key | Meaning |
 |---|---|
 | `seedPolicy` | optional; absent or `"derived"` derives each seed from the template, row and profile, and any other value is refused at exit 3 |
+| `terms` | optional; `{ "text": "...", "url": "https://..." }`, a hosted service's terms, printed by `doctor` beside the licence and never turned into a licence value |
 
 ## calotype doctor
 
@@ -66,7 +79,8 @@ and `license`; `graph` names the graph file. The render keys hashed into every s
 calotype doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]
 ```
 
-One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url` (or
+One line per check, in this order: `project`, `profile`, `duck.inert` (when a duck profile sets
+`model` or `steps`), `license`, `terms` (when the profile records any), `weights`, `engine.url` (or
 `duck.url` when the project selected the duck engine), `engine`, `vram`, `ollama`, `disk`. Each
 starts with `ok`, `warn`, `FAIL` or `skip`, then the label, then the sentence; the last line is
 `summary  6 ok, 1 warn, 0 FAIL, 2 skip`.
@@ -435,8 +449,8 @@ report `calotype status` prints.
   behind), 3 (the plan is wrong), 4 (aborted, or out of budget: the log is whole and a `resume`
   finishes it).
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
-  `runs/<stamp>/images/NNNN__slug__sSS.png` (or `.jpg` when the duck engine answers JPEG bytes) with
-  a `.json` sidecar beside each image. `run.csv` is
+  `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image; a duck JPEG
+  answer becomes that PNG, and only a JPEG this build cannot decode is written as `.jpg`. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
 - The engine is the one `calotype.json` selects. ComfyUI (the default) is submitted through
   `POST /prompt` and polled through `/history`; `engine.provider: "duck"` posts the filled prompt
@@ -444,6 +458,13 @@ report `calotype status` prints.
   `b64_json` or a `url` image in the response, and hands the bytes to the same image writer. A
   timeout, refused connection or non-2xx answer (including the wrapper's `502 upstream_error` when
   `b64_json` is requested but upstream returns only a URL) is an `EngineError` at exit 2.
+- A JPEG answer is decoded once in this process and written as a PNG (`src/jpeg.js` reads baseline
+  8-bit Huffman frames; `src/png.js` writes the frame). The sidecar records
+  `derived: { source: "jpeg", output: "png" }`, because a PNG frame around a JPEG's pixels is
+  lossless about bytes that had already lost colour - it is not vector art and not a lossless
+  capture. A JPEG this build refuses (progressive, arithmetic-coded, CMYK, twelve-bit) is written
+  unchanged as `.jpg` with `derived: { source: "jpeg", output: "jpg", reason }`, so a paid-for image
+  is never thrown away. No SVG is written.
 - Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR when the payload is
   Latin-1, or an `iTXt` chunk (UTF-8) when it is wider: compact JSON with `version` (1), `seed`,
   `profile` and `prompt`. The chunk is inserted before the bytes are hashed, so the sidecar's

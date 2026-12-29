@@ -20,6 +20,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { readConfig } from './config.js';
+import { engineProvider } from './engine/choose.js';
 import { PlanError } from './errors.js';
 import { graphsDir } from './paths.js';
 import { loadProfile } from './profiles.js';
@@ -403,7 +404,7 @@ export function graphReport(options = {}) {
   const config = readConfig(root);
   const name = String(given ?? '').trim() || String(config.defaultProfile ?? '').trim();
   if (name === '') throw new PlanError('graph needs a profile - name one: `calotype graph <profile>`');
-  const profile = loadProfile(root, name);
+  const profile = loadProfile(root, name, { provider: engineProvider(config) });
   const loaded = graphFor(root, profile);
 
   const keys = Object.keys(loaded.declare).sort();

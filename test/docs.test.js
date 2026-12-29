@@ -839,7 +839,7 @@ test('README.md and docs/install.md name the uninstall command and the install-c
 test('docs/install.md documents the optional duck-ai-api engine', () => {
   const body = section(page('install.md'), '## 2. The optional duck-ai-api engine');
   assert.notEqual(body.trim(), '', 'docs/install.md has no duck engine section');
-  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', '<step-stem>.jpg']) {
+  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', '<step-stem>.png', 'derived']) {
     assert.ok(mentions(body, claim), `docs/install.md duck section does not name ${claim}`);
   }
   assert.doesNotMatch(body, /duck-<id>\./, 'docs/install.md still claims a duck-<id> written file');
@@ -920,7 +920,20 @@ test('docs/user-guide.md documents the duck engine, its config keys and its PNG/
   assert.match(user, /GET \/health/, 'docs/user-guide.md does not say doctor --live probes duck /health');
   assert.match(user, /<step-stem>\.png/, 'docs/user-guide.md does not name the duck PNG output');
   assert.match(user, /<step-stem>\.jpg/, 'docs/user-guide.md does not name the duck JPEG output');
+  assert.match(user, /derived: \{ source: "jpeg", output: "png" \}/, 'docs/user-guide.md does not name the sidecar record');
   assert.doesNotMatch(user, /duck-<id>\./, 'docs/user-guide.md still claims duck-<id> is the written file');
+});
+
+// Issue 88: a hosted service's terms are recorded beside the licence, never as a licence value, so
+// the profile page names the field and the matrix gives Terms its own column and the service its own
+// table.
+test('docs/cli.md and docs/research.md record terms beside the license, not as one', () => {
+  const cli = page('cli.md');
+  assert.match(section(cli, '### profile keys'), /`terms` records a hosted service's terms/);
+  const research = page('research.md');
+  assert.match(research, /^\| Model \| License \| Terms \|/m);
+  assert.match(research, /^\| duck-ai-api \| `POST \/v1\/images\/generations` \| `terms: \{/m);
+  assert.doesNotMatch(section(cli, '### profile keys'), /service-terms|duck-ai-api terms/, 'docs/cli.md invented a service licence value');
 });
 
 // 41-doctor-forms, 40-edition-pairs, 23-dryrun, 24-license-ack and 52-launch-prep: the user

@@ -7,15 +7,19 @@
 // Duck answers synchronously where ComfyUI queues and polls, so `submit` performs the generation and
 // records the result under the prompt id the run derived; `history` then reports that prompt done.
 // The response may carry either `b64_json` or a `url` (which is fetched once, with the same
-// timeout), and the bytes have to be a PNG before the caller writes them under `images/`. A 502
-// from the wrapper - for example when b64_json was requested and upstream only produced a URL - is
-// an `EngineError` with the status and the wrapper's `type`/`message`, so the shell sees exit 2 and
-// the operator sees the cause.
+// timeout). A JPEG answer is decoded once and written as a PNG, because the route answers JPEG and
+// icon and brand work takes a PNG: the bytes stay lossy about what the service lost, so the run's
+// sidecar records `derived: { source: 'jpeg', output: 'png' }` and nobody reads the file as vector
+// art or a lossless capture. A JPEG this tree cannot decode stays a JPEG, with the reason beside it,
+// rather than failing a step that was already paid for. A 502 from the wrapper - for example when
+// b64_json was requested and upstream only produced a URL - is an `EngineError` with the status and
+// the wrapper's `type`/`message`, so the shell sees exit 2 and the operator sees the cause.
 
 import { createHash, randomUUID } from 'node:crypto';
 
 import { realClock } from '../clock.js';
-import { PNG_MAGIC } from '../png.js';
+import { jpegDecode } from '../jpeg.js';
+import { PNG_MAGIC, pngWrite } from '../png.js';
 import { EngineError } from './comfyui.js';
 
 const ALLOWED_SIZES = new Set([
@@ -124,6 +128,19 @@ function imageFormat(bytes, where) {
     `duck answered ${where} with ${bytes.length} bytes that are not a PNG or JPEG`,
     { code: 'body', body: bytes.subarray(0, 200).toString('utf8') },
   );
+}
+
+/**
+ * The PNG a JPEG answer becomes: one decode, one encode, and the reason when it cannot. The decode
+ * is the only one the answer gets, and the PNG holds the pixels that decode produced, so the file
+ * loses nothing further - while the JPEG's own loss is already in those pixels.
+ */
+function pngFromJpeg(bytes) {
+  const decoded = jpegDecode(bytes);
+  if (decoded.ok !== true) return { ok: false, reason: decoded.reason };
+  const written = pngWrite({ width: decoded.width, height: decoded.height, pixels: decoded.pixels });
+  if (written.ok !== true) return { ok: false, reason: written.reason };
+  return { ok: true, bytes: written.bytes };
 }
 
 export function createDuck({
@@ -252,18 +269,33 @@ export function createDuck({
         });
       }
       const ext = imageFormat(bytes, source === 'url' ? 'the image URL' : '/v1/images/generations');
+      // The bytes that land, and what to tell a reader about where they came from. A JPEG becomes a
+      // PNG here, once; a JPEG this reader refuses is kept as it arrived so the image is not lost.
+      let stored = bytes;
+      let output = ext;
+      let derived;
+      if (ext === 'jpg') {
+        const png = pngFromJpeg(bytes);
+        if (png.ok) {
+          stored = png.bytes;
+          output = 'png';
+          derived = { source: 'jpeg', output: 'png' };
+        } else {
+          derived = { source: 'jpeg', output: 'jpg', reason: png.reason };
+        }
+      }
 
       const id = promptId !== '' ? promptId : randomUUID();
       sequence += 1;
-      const filename = `duck-${id}.${ext}`;
+      const filename = `duck-${id}.${output}`;
       entries.set(id, {
         state: 'done',
         outputs: { duck: { images: [{ filename, subfolder: '', type: 'output' }] } },
         error: null,
-        raw: { source },
+        raw: { source, ...(derived === undefined ? {} : { derived }) },
         number: sequence,
       });
-      images.set(filename, { bytes, source });
+      images.set(filename, { bytes: stored, source, ...(derived === undefined ? {} : { derived }) });
       return { promptId: id, number: sequence };
     },
 
@@ -290,6 +322,7 @@ export function createDuck({
         bytes: found.bytes,
         url: `${base}/v1/images/generations#${encodeURIComponent(filename)}`,
         source: found.source,
+        ...(found.derived === undefined ? {} : { derived: found.derived }),
         sha256: createHash('sha256').update(found.bytes).digest('hex'),
       };
     },

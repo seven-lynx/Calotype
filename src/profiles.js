@@ -4,6 +4,17 @@
 // different answers to "may I sell this", and an answer that lives in a markdown file nobody
 // opens before a run is not an answer.
 //
+// The provider decides what a profile must carry, because the two engines read different keys. A
+// duck render sends the prompt and the size, so `model` is the client's `duck.model` and `steps` is
+// no field of the request: a duck profile may omit both, and both are dropped from its render subset
+// so editing either cannot move a seed that the picture would not move with. The version tag moves
+// with the subset, so the change is a named derivation and not a silent reseed.
+//
+// A hosted service has terms, not a weight licence, so a duck profile may record `terms` - a sentence
+// and the URL it was read at - in place of `license`. The field is shown beside a licence and never in
+// its column: this tool does not interpret another party's terms, and a row in the licence table
+// would be this tool claiming to.
+//
 // The hash is what makes a seed reproducible: change a step count and the seed changes with
 // it, which is the honest behavior, because a different step count is a different graph. Change
 // a comment and nothing moves, which is the other half of the same contract.
@@ -17,14 +28,18 @@ import { profilesDir } from './paths.js';
 
 /**
  * Keys without which a profile cannot describe a render. `name` is not one of them: a profile is
- * named by its file, and a name inside the file can only disagree with it.
+ * named by its file, and a name inside the file can only disagree with it. `model` and `steps` are
+ * skipped for the duck provider, which sends neither.
  */
 export const REQUIRED = ['model', 'width', 'height', 'steps', 'license'];
 
+/** The keys only a local ComfyUI graph reads. The duck request carries the prompt and the size. */
+export const DUCK_INERT = ['model', 'steps'];
+
 /**
  * The keys a seed may depend on: what the graph reads, in the order it reads them, and nothing
- * a human wrote. `note`, `description`, `expect`, `files`, `name` and `license` are all outside
- * it - editing a comment must not re-render an edition that a resume would otherwise keep.
+ * a human wrote. `note`, `description`, `expect`, `files`, `name`, `license` and `terms` are all
+ * outside it - editing a comment must not re-render an edition that a resume would otherwise keep.
  */
 export const RENDER_KEYS = [
   'model',
@@ -42,6 +57,14 @@ export const RENDER_KEYS = [
 
 /** The preimage's version tag. Changing what is hashed is a new version, not a silent reseed. */
 export const SEED_VERSION = 'seed:v1';
+
+/** The duck preimage's tag: the same shape, with `model` and `steps` left out of the subset. */
+export const DUCK_SEED_VERSION = 'seed:v1-duck';
+
+/** The tag a provider's preimage starts with. */
+export function seedVersion(provider = 'comfyui') {
+  return provider === 'duck' ? DUCK_SEED_VERSION : SEED_VERSION;
+}
 
 /**
  * Where ComfyUI keeps each of the three weight files a profile names, relative to `engine.home`,
@@ -80,19 +103,51 @@ function isPositiveInteger(value) {
 }
 
 /**
+ * The two strings a recorded set of terms has to carry: the sentence a person reads, and where it was
+ * published. Prose about a hosted service's terms is not this tool's to summarize, so it is kept as
+ * written and printed as written.
+ */
+function validateTerms(profile, terms) {
+  const name = profile.name ?? '(unnamed)';
+  if (terms === null || typeof terms !== 'object' || Array.isArray(terms)) {
+    throw new PlanError(`profile ${name}: terms must hold an object with text and url`);
+  }
+  if (typeof terms.text !== 'string' || terms.text.trim() === '') {
+    throw new PlanError(`profile ${name}: terms needs text - the sentence a person reads`);
+  }
+  if (typeof terms.url !== 'string' || terms.url.trim() === '') {
+    throw new PlanError(`profile ${name}: terms needs url - where those terms are published`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(terms.url);
+  } catch {
+    throw new PlanError(`profile ${name}: terms.url ${JSON.stringify(terms.url)} is not an absolute URL`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new PlanError(`profile ${name}: terms.url ${JSON.stringify(terms.url)} is ${parsed.protocol}, and terms are published over http or https`);
+  }
+}
+
+/**
  * Throw a named error rather than returning a list: a profile that cannot describe a render
  * stops the verb that loaded it, and the message says which key is missing.
  */
-export function validateProfile(profile) {
+export function validateProfile(profile, { provider = 'comfyui' } = {}) {
   if (profile === null || typeof profile !== 'object' || Array.isArray(profile)) {
     throw new PlanError('profile: must hold a JSON object');
   }
   for (const key of REQUIRED) {
+    if (provider === 'duck' && DUCK_INERT.includes(key)) continue;
+    // A hosted service's terms are not a weight licence: with `terms` recorded, a duck profile needs
+    // no licence of its own. ComfyUI reads weight files, so it keeps the licence and the table.
+    if (provider === 'duck' && key === 'license' && profile.terms !== undefined) continue;
     const value = profile[key];
     const missing = value === undefined || value === null || value === '';
     if (missing) throw new PlanError(`profile ${profile.name ?? '(unnamed)'}: needs ${key}`);
   }
   for (const key of ['width', 'height', 'steps']) {
+    if (provider === 'duck' && DUCK_INERT.includes(key) && profile[key] === undefined) continue;
     if (!isPositiveInteger(profile[key])) {
       throw new PlanError(`profile ${profile.name}: ${key} must be a positive whole number`);
     }
@@ -105,7 +160,8 @@ export function validateProfile(profile) {
       `profile ${profile.name}: seedPolicy ${JSON.stringify(profile.seedPolicy)} is not supported - only "derived" is`,
     );
   }
-  if (!(profile.license in LICENSES)) {
+  if (profile.terms !== undefined) validateTerms(profile, profile.terms);
+  if (profile.license !== undefined && !(profile.license in LICENSES)) {
     throw new PlanError(`profile ${profile.name}: unknown license ${JSON.stringify(profile.license)}`);
   }
   if (profile.expect !== undefined && typeof profile.expect !== 'object') {
@@ -132,22 +188,38 @@ export function canonical(value) {
  * `loras: []` are two different graphs, but not saying anything and not saying anything twice
  * has to hash the same, or every default added to `init` would reseed every existing project.
  */
-export function renderSubset(profile) {
+export function renderSubset(profile, { provider = 'comfyui' } = {}) {
   const subset = {};
   for (const key of RENDER_KEYS) {
+    if (provider === 'duck' && DUCK_INERT.includes(key)) continue;
     if (profile[key] !== undefined) subset[key] = profile[key];
   }
   return subset;
 }
 
 /** What is hashed: the version, then the subset with its keys sorted. */
-export function seedPreimage(profile) {
-  return `${SEED_VERSION}|${canonical(renderSubset(profile))}`;
+export function seedPreimage(profile, { provider = 'comfyui' } = {}) {
+  return `${seedVersion(provider)}|${canonical(renderSubset(profile, { provider }))}`;
 }
 
 /** The profile hash a seed is derived from. Stable across key order, across a re-read, and across prose. */
-export function hashProfile(profile) {
-  return createHash('sha256').update(seedPreimage(profile)).digest('hex');
+export function hashProfile(profile, options = {}) {
+  return createHash('sha256').update(seedPreimage(profile, options)).digest('hex');
+}
+
+/**
+ * The sentence `doctor` and `plan` print for the keys a duck profile sets and the service never
+ * reads, or the empty string when it sets none. One sentence, so the two verbs cannot describe the
+ * same inert key two ways.
+ */
+export function duckInert(profile) {
+  const set = DUCK_INERT.filter((key) => profile?.[key] !== undefined);
+  if (set.length === 0) return '';
+  const listed = set.map((key) => `${key} ${JSON.stringify(profile[key])}`);
+  if (set.length === 1) {
+    return `${listed[0]} is set, and the duck service does not read it - the picture cannot change, so it is not hashed`;
+  }
+  return `${listed.join(' and ')} are set, and the duck service reads neither - the picture cannot change, so neither is hashed`;
 }
 
 export function licenseOf(profile) {
@@ -184,7 +256,7 @@ export function listProfiles(root = process.cwd()) {
  * file that calls itself something else is a plan error rather than a rename, since both names are
  * then in circulation.
  */
-export function loadProfile(root, name) {
+export function loadProfile(root, name, options = {}) {
   const entry = profileEntries(root).find((candidate) => candidate.name === name);
   if (entry === undefined) {
     const known = listProfiles(root);
@@ -198,12 +270,12 @@ export function loadProfile(root, name) {
   } catch (error) {
     throw new PlanError(`profile ${name} is not JSON: ${error.message}`);
   }
-  const profile = validateProfile(parsed);
+  const profile = validateProfile(parsed, options);
   if (profile.name !== undefined && profile.name !== name) {
     throw new PlanError(
       `profile ${name}: this file is ${name}.json but it calls itself ${JSON.stringify(profile.name)}` +
         ' - the name is the file\'s, so two profiles cannot share one',
     );
   }
-  return { ...profile, name, file, hash: hashProfile(profile) };
+  return { ...profile, name, file, hash: hashProfile(profile, options) };
 }

@@ -35,7 +35,7 @@ import {
   templatesDir,
   varsDir,
 } from './paths.js';
-import { loadProfile, licenseOf } from './profiles.js';
+import { duckInert, loadProfile, licenseOf } from './profiles.js';
 import { engineProvider } from './engine/choose.js';
 import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
@@ -363,6 +363,8 @@ export function plan(options = {}) {
     licenseAck = '',
   } = options;
   const settings = config ?? readConfig(root);
+  // What the engine is decides what a profile must carry: a duck render sends the prompt and the size.
+  const provider = engineProvider(settings);
   const pairs = pairList(template, vars);
   const editions = [];
   const steps = [];
@@ -386,7 +388,15 @@ export function plan(options = {}) {
     if (profileName === '') {
       profileName = named;
       firstWhere = source.where;
-      loaded = loadProfile(root, profileName);
+      loaded = loadProfile(root, profileName, { provider });
+      // A duck render reads the prompt and the size. A profile that still carries a weight name or a
+      // step count records a graph the service cannot read, and the seed no longer follows either, so
+      // the sentence is a warning beside the price: the profile is not wrong, it is describing another
+      // engine.
+      const inert = provider === 'duck' ? duckInert(loaded) : '';
+      if (inert !== '') {
+        allWarnings.push({ where: source.where, line: 1, message: `profile ${loaded.name}: ${inert}` });
+      }
       // A licence the table says is not `ok` is a refusal before an image exists, not a warning beside
       // the price - the sentence in `profiles.js` about `license` is this line. Two answers lift it, and
       // they are different acts: `acceptLicense` is the operator reading the terms on this call, and
@@ -394,7 +404,10 @@ export function plan(options = {}) {
       // own log). An ack that names another licence is not this licence's ack: the key moved after the
       // run was logged, and the terms accepted are not the terms in front of the operator now.
       const license = licenseOf(loaded);
-      if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
+      // A duck profile with `terms` and no `license` has recorded whose terms govern the output; there
+      // is no weight licence here for this tool to allow or refuse, so the price prints.
+      const serviceTerms = loaded.license === undefined && loaded.terms !== undefined;
+      if (!serviceTerms && !license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
         throw new PlanError(
           `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
             'read the terms, then pass --accept-license to record that you did',
@@ -497,7 +510,7 @@ export function plan(options = {}) {
         // The ordinal is the edition's, not the row's: a run renders this list in order, and the file
         // names sort in that order, so `images/` reads as the run that made it.
         const step = steps.length + 1;
-        const value = seed({ template: parsed, row, profile: loaded, index });
+        const value = seed({ template: parsed, row, profile: loaded, index, provider });
         const name = imageName({ step, row, seed: value });
         // `rowName`, `vars`, `edition` and `negative` are carried for the verb that renders next: the
         // sidecar has to name the row, repeat the values it was filled with and say which template
@@ -583,12 +596,12 @@ export function plan(options = {}) {
     .join(' + ');
   lines.push(
     `${'plan'.padEnd(LABEL_WIDTH)}${described} at ${loaded.name} - ` +
-      `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${totalRows} ${rows}`,
+      `${loaded.width}x${loaded.height}, ${loaded.steps === undefined ? '' : `${loaded.steps} steps, `}${totalRows} ${rows}`,
   );
   // A duck render asks for a size and the route answers with the one it produced: 1792x1024 came
   // back 1672x941 on 2026-12-28. The price is still the profile's arithmetic, so say where it can
   // move instead of printing a total that reads like a measurement.
-  if (engineProvider(settings) === 'duck') {
+  if (provider === 'duck') {
     lines.push(
       `${'engine'.padEnd(LABEL_WIDTH)}duck - the server decides the returned size, so minutes and disk are estimates`,
     );

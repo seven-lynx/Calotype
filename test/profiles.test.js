@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 
 import {
+  DUCK_SEED_VERSION,
   RENDER_KEYS,
   SEED_VERSION,
   canonical,
@@ -36,6 +37,33 @@ test('an unknown license is refused by name, not defaulted', () => {
   assert.throws(() => validateProfile({ ...PROFILE, license: 'cc-by' }), /unknown license "cc-by"/);
 });
 
+const TERMS = { text: 'the duck service terms govern this output', url: 'https://example.com/terms' };
+
+test('a duck profile with terms and no license is a complete profile', () => {
+  const { model, steps, license, ...duck } = PROFILE;
+  const loaded = validateProfile({ ...duck, terms: TERMS }, { provider: 'duck' });
+  assert.deepEqual(loaded.terms, TERMS);
+  assert.equal(loaded.license, undefined);
+  assert.throws(() => validateProfile(duck, { provider: 'duck' }), /needs license/);
+  const { license: dropped, ...withoutLicense } = PROFILE;
+  assert.throws(() => validateProfile({ ...withoutLicense, terms: TERMS }), /needs license/);
+});
+
+test('terms needs a sentence and an absolute http url', () => {
+  const { model, steps, ...rest } = PROFILE;
+  const duck = (terms) => validateProfile({ ...rest, terms }, { provider: 'duck' });
+  assert.throws(() => duck('text'), /terms must hold an object/);
+  assert.throws(() => duck({ url: 'https://example.com' }), /terms needs text/);
+  assert.throws(() => duck({ text: 'the terms' }), /terms needs url/);
+  assert.throws(() => duck({ text: 'the terms', url: 'ftp://example.com' }), /http or https/);
+  assert.throws(() => duck({ text: 'the terms', url: 'not a url' }), /absolute/);
+  assert.equal(duck({ text: 'the terms', url: 'https://example.com/t' }).terms.url, 'https://example.com/t');
+});
+
+test('terms are prose, so they move no hash', () => {
+  assert.equal(hashProfile({ ...PROFILE, terms: TERMS }), hashProfile(PROFILE));
+});
+
 test('a seedPolicy other than derived is refused by name, not silently derived', () => {
   assert.equal(validateProfile({ ...PROFILE, seedPolicy: 'derived' }).seedPolicy, 'derived');
   assert.equal(validateProfile(PROFILE).seedPolicy, undefined);
@@ -48,6 +76,43 @@ test('a seedPolicy other than derived is refused by name, not silently derived',
       `seedPolicy ${String(seedPolicy)}`,
     );
   }
+});
+
+test('a duck profile may omit model and steps, because the request carries neither', () => {
+  const { model, steps, ...rest } = PROFILE;
+  assert.equal(validateProfile(rest, { provider: 'duck' }).model, undefined);
+  assert.throws(() => validateProfile(rest, { provider: 'comfyui' }), /needs model/);
+  assert.throws(() => validateProfile(rest), /needs model/);
+  assert.throws(() => validateProfile({ ...rest, width: undefined }, { provider: 'duck' }), /needs width/);
+  assert.throws(() => validateProfile({ ...rest, license: '' }, { provider: 'duck' }), /needs license/);
+});
+
+test('the duck hash ignores the weight name and the step count, and names its own version', () => {
+  const base = { ...PROFILE };
+  const hashed = hashProfile(base, { provider: 'duck' });
+  assert.equal(hashProfile({ ...base, model: 'other.safetensors' }, { provider: 'duck' }), hashed);
+  assert.equal(hashProfile({ ...base, steps: 12 }, { provider: 'duck' }), hashed);
+  assert.notEqual(hashProfile({ ...base, width: 1792 }, { provider: 'duck' }), hashed);
+  assert.notEqual(hashProfile(base), hashed);
+  assert.match(seedPreimage(base, { provider: 'duck' }), new RegExp(`^${DUCK_SEED_VERSION}\\|`));
+  assert.match(seedPreimage(base), new RegExp(`^${SEED_VERSION}\\|`));
+  assert.equal(hashProfile(PROFILE), hashProfile(PROFILE, { provider: 'comfyui' }));
+});
+
+test('a duck profile on disk loads without model or steps', (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const { model, steps, ...duck } = PROFILE;
+  write(root, {
+    ...PROJECT,
+    'profiles/duck.json': JSON.stringify({ ...duck, name: 'duck' }),
+  });
+  const loaded = loadProfile(root, 'duck', { provider: 'duck' });
+  assert.equal(loaded.hash, hashProfile(duck, { provider: 'duck' }));
+  assert.throws(
+    () => loadProfile(root, 'duck', { provider: 'comfyui' }),
+    (error) => error instanceof PlanError && /needs model/.test(error.message),
+  );
 });
 
 test('a profile on disk with seedPolicy random is refused by loadProfile', (t) => {
