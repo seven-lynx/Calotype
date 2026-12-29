@@ -52,9 +52,15 @@ the acceptance in its log as the `license.ack` event `resume` and `status` read 
 ### profile keys
 
 `profiles/<name>.json` is one JSON object. The required keys are `model`, `width`, `height`, `steps`
-and `license`; `graph` names the graph file. The render keys hashed into every seed are `model`,
-`textEncoder`, `vae`, `width`, `height`, `steps`, `cfg`, `sampler`, `scheduler`, `loras` and
-`seedPolicy`.
+and `license`; `graph` names the graph file. A duck profile may omit `model` and `steps`: the request
+carries the prompt and the size, `model` there is `duck.model`, and no step count is sent at all. The
+render keys hashed into every seed are `model`, `textEncoder`, `vae`, `width`, `height`, `steps`,
+`cfg`, `sampler`, `scheduler`, `loras` and `seedPolicy`; for the duck provider `model` and `steps` are
+left out of the subset, under the preimage tag `seed:v1-duck`, because editing either cannot move the
+picture.
+
+A duck profile that still sets `model` or `steps` is not an error: `plan` and `doctor` print one
+warning naming the key and saying the service ignores it.
 
 | Key | Meaning |
 |---|---|

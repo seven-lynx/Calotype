@@ -1,7 +1,9 @@
 // The seed an edition is rendered at: derived, never rolled.
 //
 // `seed:v1 | template | rendered vars | render subset`, each part named, plus the image index when
-// the template asks for more than one image per row. The parts are the ones a render reads: change
+// the template asks for more than one image per row. The tag is the provider's: a duck render reads
+// neither the weight name nor the step count, so its subset leaves both out under `seed:v1-duck`.
+// The parts are the ones a render reads: change
 // any of them and the pixels change, so the seed has to move with them, or `resume` keeps an image
 // the prompt no longer describes. What a human wrote around them stays out - a profile's `note` is
 // already dropped by `renderSubset`, and a template's `note:` is dropped here - so editing prose
@@ -21,7 +23,7 @@
 import { createHash } from 'node:crypto';
 
 import { PlanError } from './errors.js';
-import { SEED_VERSION, canonical, renderSubset } from './profiles.js';
+import { canonical, renderSubset, seedVersion } from './profiles.js';
 
 /**
  * The frontmatter keys a template contributes. None today: the body is the prompt, and the
@@ -69,15 +71,15 @@ export function renderedVars(template, row) {
  * absent key out. The first image of a row is the row's seed, whatever the count is, so a template
  * that gains a `count: 3` re-renders the two images it added and none of the one it had.
  */
-export function seedText({ template, row, profile, index = 0 } = {}) {
+export function seedText({ template, row, profile, index = 0, provider = 'comfyui' } = {}) {
   if (!Number.isInteger(index) || index < 0) {
     throw new PlanError(`seed index must be a whole number from 0 up; got ${JSON.stringify(index)}`);
   }
   const parts = [
-    SEED_VERSION,
+    seedVersion(provider),
     `template:${canonical(templateSubset(template))}`,
     `vars:${canonical(renderedVars(template, row))}`,
-    `profile:${canonical(renderSubset(profile ?? {}))}`,
+    `profile:${canonical(renderSubset(profile ?? {}, { provider }))}`,
   ];
   if (index !== 0) parts.push(`index:${index}`);
   return parts.join('|');

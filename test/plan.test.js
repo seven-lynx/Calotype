@@ -90,6 +90,33 @@ test('plan prices what init writes, at the seed and the file a run would use', a
   ]);
 });
 
+test('a duck profile that sets model and steps warns once, and still prices the edition', async (t) => {
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root, { fetch: noFetch }), 0);
+  assert.equal(
+    out[0],
+    'warn  templates/smoke.md:1: profile klein-4b-fp8: model "flux2-klein-4b-fp8.safetensors" and steps 4 are set, ' +
+      'and the duck service reads neither - the picture cannot change, so neither is hashed',
+  );
+  assert.match(out.join('\n'), /^plan\s+templates\/smoke\.md x vars\/example\.csv at klein-4b-fp8 - 1024x1024, 4 steps, 1 row$/m);
+});
+
+test('a duck profile without model and steps prices with a size and no step count', async (t) => {
+  const { model, steps, ...duck } = PROFILE;
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' }, defaultProfile: 'dev' }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...duck, name: 'dev' }, null, 2)}\n`,
+    'templates/smoke.md': '---\nprofile: dev\n---\na cup on a desk\n',
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root, { fetch: noFetch }), 0);
+  assert.match(out.join('\n'), /^plan\s+templates\/smoke\.md x vars\/example\.csv at dev - 1024x1024, 1 row$/m);
+  assert.doesNotMatch(out.join('\n'), /undefined|duck service reads/);
+});
+
 test('plan prints one text line per quoted run, with hyphen spacing when it has it', async (t) => {
   const spaced =
     '---\nprofile: klein-4b-fp8\n---\n' +
@@ -760,7 +787,9 @@ test('a duck plan does not apply FLUX.2 negation or length rules', async (t) => 
   });
   const first = capture();
   assert.equal(await main(['plan'], first.streams, duck), 0);
-  assert.equal(first.out.some((line) => line.startsWith('warn')), false, first.out.join('\n'));
+  // The duck provider turns the FLUX.2 lint off; its own `duck.inert` warning is not a lint finding,
+  // so the assertion names the finding rather than every `warn` line.
+  assert.equal(first.out.some((line) => /names what is not there/.test(line)), false, first.out.join('\n'));
   assert.equal(first.out.some((line) => line.includes('FLUX.2')), false);
 
   const comfy = project(t, { 'templates/smoke.md': body });

@@ -16,7 +16,7 @@ import { PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { createOllama } from './ollama.js';
 import { GRAPHS_DIR, PROFILES_DIR, TEMPLATES_DIR, VARS_DIR, graphsDir, profilesDir, templatesDir, varsDir } from './paths.js';
-import { licenseOf, listProfiles, loadProfile, weightFiles } from './profiles.js';
+import { duckInert, licenseOf, listProfiles, loadProfile, weightFiles } from './profiles.js';
 
 const LABEL_WIDTH = 9;
 const GIB = 1024 ** 3;
@@ -73,7 +73,7 @@ function codeOf(checks) {
  * `profile` check to report, and an unchanged file is not rewritten, so a second `--fix` finds
  * nothing to do.
  */
-function applyFixes({ root, names }) {
+function applyFixes({ root, names, provider = 'comfyui' }) {
   const fixes = [];
   const dirs = [
     [TEMPLATES_DIR, templatesDir(root)],
@@ -90,7 +90,7 @@ function applyFixes({ root, names }) {
     if (!name) continue;
     let loaded;
     try {
-      loaded = loadProfile(root, name);
+      loaded = loadProfile(root, name, { provider });
     } catch {
       continue;
     }
@@ -173,8 +173,14 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
 
   let loaded = null;
   try {
-    loaded = loadProfile(root, wanted);
-    add('ok', 'profile', `${loaded.name} - ${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${path.basename(loaded.file)}`);
+    loaded = loadProfile(root, wanted, { provider });
+    const steps = loaded.steps === undefined ? '' : `, ${loaded.steps} steps`;
+    add('ok', 'profile', `${loaded.name} - ${loaded.width}x${loaded.height}${steps}, ${path.basename(loaded.file)}`);
+    // A duck render sends the prompt and the size, so a weight name and a step count describe a graph
+    // the service never builds. A warning, not a FAIL: the profile still describes a render, and the
+    // key is inert rather than wrong.
+    const inert = provider === 'duck' ? duckInert(loaded) : '';
+    if (inert !== '') add('warn', 'duck.inert', `${loaded.name}: ${inert}`);
   } catch (error) {
     add('FAIL', 'profile', error.message, 'plan');
   }
@@ -322,7 +328,7 @@ export async function doctor(options = {}) {
     }
   }
   const names = allProfiles ? listProfiles(root) : [profile || settings.defaultProfile || ''];
-  const fixes = fix ? applyFixes({ root, names }) : [];
+  const fixes = fix ? applyFixes({ root, names, provider: engineProvider(settings) }) : [];
   const reports = [];
   let first = null;
   if (allProfiles && names.length === 0) {
