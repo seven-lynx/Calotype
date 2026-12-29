@@ -347,3 +347,23 @@ test('a 502 from the duck endpoint reaches the shell as exit 2', async (t) => {
   assert.equal(code, 2);
   assert.match(err.join('\n'), /duck answered 502 at \/v1\/images\/generations: upstream_error: Upstream chat request rejected/);
 });
+
+test('a duck profile needs no textEncoder or vae, because the request carries only prompt and size', async (t) => {
+  const root = await project(t);
+  const profile = JSON.parse(read(root, 'profiles/klein-4b-fp8.json'));
+  delete profile.textEncoder;
+  delete profile.vae;
+  write(root, { 'profiles/klein-4b-fp8.json': `${JSON.stringify(profile, null, 2)}\n` });
+
+  const { fetch, calls } = responder({
+    '/health': { status: 'ok', version: '0.0.7' },
+    '/v1/images/generations': { created: 1, data: [{ b64_json: PNG_A.toString('base64') }] },
+  });
+  const { streams, out, err } = capture();
+  const code = await main(['run', '--limit', '1'], streams, root, { fetch, clock: fastClock(10) });
+  assert.equal(code, 0, out.join('\n') + err.join('\n'));
+  assert.deepEqual(err, []);
+  const posted = calls.find((call) => call.url === 'http://127.0.0.1:4141/v1/images/generations');
+  assert.equal(posted.body.size, '1024x1024');
+  assert.equal(typeof posted.body.prompt, 'string');
+});

@@ -287,7 +287,9 @@ async function renderStep(context, step) {
     context.promptIds?.[String(step.step)] ?? shotPromptId({ stamp: context.stamp, step: step.step, seed: step.seed });
   journal.append({ type: 'step.start', step: step.step, seed: step.seed, promptId });
   try {
-    const filled = graph(context.loaded, valuesFor({ ...context, step }), `${context.graphWhere} for step ${step.step}`);
+    const filled = graph(context.loaded, valuesFor({ ...context, step }), `${context.graphWhere} for step ${step.step}`, {
+      partial: context.provider === 'duck',
+    });
     // A resume reconciles before it submits: the log has a step that never landed, and the engine
     // may still hold the prompt a timed-out attempt put there. `/history` first, then `/queue`;
     // only when neither knows the id is a fresh submission safe, because current ComfyUI does
@@ -372,13 +374,14 @@ async function renderStep(context, step) {
  * have to be one host: a resumed run that fetched its bytes from where the first run's engine used
  * to be would be reading another machine's output directory (D8).
  */
-function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, engine, fetch, journal, pollMs, waitMs, reconcile = false, promptIds = {} }) {
+function contextFor({ root, stamp, manifest, edition, profile, loaded, clock, engine, fetch, journal, pollMs, waitMs, provider = 'comfyui', reconcile = false, promptIds = {} }) {
   return {
     root,
     stamp,
     loaded,
     edition,
     profile,
+    provider,
     clock,
     engine,
     fetch,
@@ -606,6 +609,7 @@ export async function run(options = {}) {
     journal,
     pollMs,
     waitMs,
+    provider: engineProvider(settings),
   });
 
   // The listener outlives no run: it is installed here, where the directory it watches exists, and
@@ -1034,6 +1038,7 @@ export async function resume(options = {}) {
     journal,
     pollMs,
     waitMs,
+    provider: engineProvider(settings),
     reconcile: true,
     promptIds,
   });

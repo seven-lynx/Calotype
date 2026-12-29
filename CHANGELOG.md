@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Fixed
+
+- fix a duck profile without `textEncoder` or `vae` stopping `run` at step 1: the duck client sends only the prompt and the size, so the graph fill for that provider leaves a declared key the profile cannot answer as the file's own literal, while ComfyUI still refuses a missing placeholder; `test/duck.test.js` drives a duck run over a profile with both keys removed and reads the posted size.
+
 ### Added
 
 - add an animated terminal demo of the real CLI output: `scripts/demo.mjs` reuses the screenshot fixture, runs plan, graph, status and help in-process and writes `docs/screenshots/demo.svg`, a deterministic ASCII SVG that shows each frame in turn and loops, with `--check` exiting 1 on a stale file, because the release-readiness audit named a demo video or GIF as the last open part of RR-29: `test/demo.test.js` pins the fresh-capture match, the ASCII animated SVG shape and the stale refusal, and `scripts/screenshots.mjs` exports `runMain` for the shared fixture.
