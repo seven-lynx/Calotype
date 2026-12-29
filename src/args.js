@@ -74,7 +74,7 @@ export const BOOLEANS = new Set(['force', 'live', 'help', 'version', 'json', 'lo
  * actually reads appear here: a reserved name is a promise `calotype help` would have to keep.
  */
 export const VERB_FLAGS = {
-  init: { booleans: ['force'], values: [] },
+  init: { booleans: ['force', 'prompt-csv'], values: [] },
   // `--accept-license` is the answer to the refusal `plan` throws for a licence the table does not
   // allow; `doctor` reads it because it is the verb that meets that licence before the operator
   // types the second command, and it lifts the FAIL line the same way - a check that refuses

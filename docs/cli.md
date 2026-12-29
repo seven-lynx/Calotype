@@ -26,7 +26,7 @@ where `--out` says) and `export` (where `--out` says).
 ## calotype init
 
 ```powershell
-calotype init [--force]
+calotype init [--force] [--prompt-csv]
 ```
 
 Writes the five things a first `doctor` can read: `calotype.json`, `profiles/klein-4b-fp8.json`,
@@ -42,6 +42,10 @@ in `doctor` until the operator passes `--accept-license`, and a run started unde
 the acceptance in its log as the `license.ack` event `resume` and `status` read back.
 
 - `--force` - overwrite a file that is already there.
+- `--prompt-csv` - scaffold the whole-sentence pair instead: `templates/prompt.md` carries the body
+  `{{prompt}}`, and `vars/prompts.csv` is `variant,prompt` with one sentence per row, so the first
+  plan prices two complete prompts without a product-by-surface grid. The same idempotence and
+  `--force` rule apply, and `smoke.md`/`example.csv` are not written.
 - Exits 0, or 2 when a project directory or file cannot be created or written.
 - Writes the files above and nothing else. No socket, no engine, no `runs/`.
 

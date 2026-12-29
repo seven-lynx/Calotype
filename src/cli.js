@@ -40,7 +40,8 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 const USAGE = `calotype ${VERSION} - batch render local image models from prompt templates
 
 usage
-  calotype init [--force]             write calotype.json, a profile, a template and a grid
+  calotype init [--force] [--prompt-csv]
+            write calotype.json, a profile, a template and a grid
   calotype doctor [--live]            what is missing before a run
         [--profile NAME]              check one profile (default: defaultProfile)
         [--all-profiles]              check every profile in profiles/
@@ -171,7 +172,7 @@ export async function main(
     }
 
     if (verb === 'init') {
-      const result = init({ root, force: opts.force === true });
+      const result = init({ root, force: opts.force === true, promptCsv: opts['prompt-csv'] === true });
       printLines(streams.out, result.lines);
       return result.code;
     }

@@ -86,6 +86,24 @@ a matte black coffee tumbler,a weathered oak desk
 a cream knit sweater,raw linen
 `;
 
+/**
+ * The other starter pair: one whole sentence per row, which is how a prompt written by hand
+ * arrives. The template is the sentence and the grid is a label plus it, so `variant` is the file
+ * name and `prompt` is the whole body. A project scaffolded this way has one template and one grid,
+ * which is what bare `plan` prices.
+ */
+const PROMPT_TEMPLATE = `---
+profile: klein-4b-fp8
+count: 1
+---
+{{prompt}}
+`;
+
+const PROMPT_VARS = `variant,prompt
+window-light,a matte black coffee tumbler on a weathered oak desk in soft window light
+linen,a cream knit sweater on raw linen in soft window light
+`;
+
 const CONFIG = () => ({
   ...DEFAULTS,
   engine: { ...DEFAULTS.engine, home: '' },
@@ -127,7 +145,7 @@ function ensureIgnore(root) {
   return { file, state: 'wrote' };
 }
 
-export function init({ root = process.cwd(), force = false } = {}) {
+export function init({ root = process.cwd(), force = false, promptCsv = false } = {}) {
   const lines = [];
   const written = [];
 
@@ -136,11 +154,14 @@ export function init({ root = process.cwd(), force = false } = {}) {
     lines.push(`${state.padEnd(7)}${dir}`);
   }
 
+  const starter = promptCsv
+    ? { template: ['prompt', PROMPT_TEMPLATE], vars: ['prompts', PROMPT_VARS] }
+    : { template: ['smoke', TEMPLATE], vars: ['example', VARS] };
   const files = [
     ['config', configPath(root), `${JSON.stringify(CONFIG(), null, 2)}\n`],
     ['profile', profilePath(root, 'klein-4b-fp8'), `${JSON.stringify(PROFILE, null, 2)}\n`],
-    ['template', templatePath(root, 'smoke'), TEMPLATE],
-    ['vars', varsPath(root, 'example'), VARS],
+    ['template', templatePath(root, starter.template[0]), starter.template[1]],
+    ['vars', varsPath(root, starter.vars[0]), starter.vars[1]],
     ['graph', graphPath(root, 'flux2'), GRAPH],
   ];
 
