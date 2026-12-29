@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Fixed
 
+- fix a duck plan pricing a size the route may not return: one `engine` line now says the server decides the returned size, so the minutes and disk totals are estimates, because a 1792x1024 request came back 1672x941 on 2026-12-28; `test/plan.test.js` pins the line and the existing one-template/one-grid default that prices without `--template` or `--vars`.
 - fix `plan` and `run` judging a duck render by FLUX.2's rules: `negative` and `length` are now applied only when the selected provider is ComfyUI, because the duck route read negation and ran 150-227 word prompts in 10-15 s on 2026-12-27, while the quality, vague, filler and text-shape rules stay for both; `docs/prompts.md` names which rule belongs to which engine and `test/prompt.test.js` holds the duck and comfyui cases.
 - fix a duck profile without `textEncoder` or `vae` stopping `run` at step 1: the duck client sends only the prompt and the size, so the graph fill for that provider leaves a declared key the profile cannot answer as the file's own literal, while ComfyUI still refuses a missing placeholder; `test/duck.test.js` drives a duck run over a profile with both keys removed and reads the posted size.
 

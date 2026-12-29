@@ -768,3 +768,22 @@ test('a duck plan does not apply FLUX.2 negation or length rules', async (t) => 
   assert.equal(await main(['plan'], second.streams, comfy), 0);
   assert.ok(second.out.some((line) => /names what is not there/.test(line)), second.out.join('\n'));
 });
+
+test('a duck plan says the route decides the returned size, so the totals are estimates', async (t) => {
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root), 0);
+  const line = out.find((entry) => entry.startsWith('engine'));
+  assert.ok(line, out.join('\n'));
+  assert.match(line, /^engine {2}duck - the server decides the returned size/);
+  assert.match(line, /minutes and disk are estimates/);
+});
+
+test('one template and one grid are the default, with no --template or --vars', async (t) => {
+  const root = project(t);
+  const { streams, out, err } = capture();
+  assert.equal(await main(['plan'], streams, root), 0, err.join('\n'));
+  assert.ok(out.some((line) => line.startsWith('plan    templates/smoke.md x vars/example.csv')));
+});

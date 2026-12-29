@@ -184,7 +184,10 @@ step  seed              file
 0001  111268747263604   0001__a-matte-black-coffee-tumbler__s111268747263604.png
 ```
 
-then `images`, `minutes` and `disk`. A template's `lint:` frontmatter widens the long band
+then `images`, `minutes` and `disk`. On a duck project one `engine` line sits under the `plan`
+header: the route decides the returned size (1792x1024 came back 1672x941 on 2026-12-28), so the
+minutes and disk figures are estimates rather than the size the profile asked for. A template's
+`lint:` frontmatter widens the long band
 (`length=140`) or accepts a finding code, and an accepted finding prints as `accepted  file:line: ...`
 instead of `warn` (`prompts.md`). `minutes` reads `expect.secPerImage` when the profile sets it;
 when the profile is silent it folds the project's own runs and takes the median `ms` of their done
