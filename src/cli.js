@@ -81,7 +81,7 @@ usage
                                       (default: the newest run in runs/)
         [--accept-license]          answer a licence the log does not yet name
   calotype note [--run STAMP] TEXT      append a sentence to a run's log, shown by status
-calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
+  calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
         [--json]                      (default: the newest run in runs/)
   calotype run.csv [--run STAMP]      the same fold as a spreadsheet, written beside the log
   calotype export [--out DIR]         copy the images the log calls done, and their records
@@ -344,17 +344,17 @@ export async function main(
     }
 
     if (verb === 'note') {
-    const result = note({
-      root,
-      run: typeof opts.run === 'string' ? opts.run : '',
-      text: positional.slice(1).join(' '),
-      clock,
-    });
-    printLines(streams.out, result.lines);
-    return result.code;
-  }
+      const result = note({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        text: positional.slice(1).join(' '),
+        clock,
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
 
-  if (verb === 'status') {
+    if (verb === 'status') {
       // The log is the record, so this reads one file and folds it: no config, no engine, no clock.
       // A `status` that probed the engine would report on a machine as well as on a run, and the two
       // do not have the same fix.

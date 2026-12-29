@@ -56,7 +56,7 @@
   <text class="line" x="18" y="880" xml:space="preserve">                                      (default: the newest run in runs/)</text>
   <text class="line" x="18" y="900" xml:space="preserve">        [--accept-license]          answer a licence the log does not yet name</text>
   <text class="line" x="18" y="920" xml:space="preserve">  calotype note [--run STAMP] TEXT      append a sentence to a run&apos;s log, shown by status</text>
-  <text class="line" x="18" y="940" xml:space="preserve">calotype status [--run STAMP]       the fold of a run&apos;s log: what is done and what is left</text>
+  <text class="line" x="18" y="940" xml:space="preserve">  calotype status [--run STAMP]       the fold of a run&apos;s log: what is done and what is left</text>
   <text class="line" x="18" y="960" xml:space="preserve">        [--json]                      (default: the newest run in runs/)</text>
   <text class="line" x="18" y="980" xml:space="preserve">  calotype run.csv [--run STAMP]      the same fold as a spreadsheet, written beside the log</text>
   <text class="line" x="18" y="1000" xml:space="preserve">  calotype export [--out DIR]         copy the images the log calls done, and their records</text>

@@ -93,6 +93,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Fixed
 
+- restore the help table's alignment after the `note` row: `calotype status` prints at column two again and the note branch sits at its block's depth, with `test/cli.test.js` pinning both verb rows so a table edit cannot lose the indent.
 - fix `doctor --live` reporting a down duck engine without saying the server is hand-started: the FAIL line now ends `duck-ai-api is a separate server; start it (npx duck-ai-api@latest), then retry`, because the 2026-12-27 run met the probe sentence with no next command; `test/doctor.test.js` drives a refused fetch and `docs/troubleshooting.md` quotes the line under exit 2.
 - fix a duck plan pricing a size the route may not return: one `engine` line now says the server decides the returned size, so the minutes and disk totals are estimates, because a 1792x1024 request came back 1672x941 on 2026-12-28; `test/plan.test.js` pins the line and the existing one-template/one-grid default that prices without `--template` or `--vars`.
 - fix `plan` and `run` judging a duck render by FLUX.2's rules: `negative` and `length` are now applied only when the selected provider is ComfyUI, because the duck route read negation and ran 150-227 word prompts in 10-15 s on 2026-12-27, while the quality, vague, filler and text-shape rules stay for both; `docs/prompts.md` names which rule belongs to which engine and `test/prompt.test.js` holds the duck and comfyui cases.
