@@ -94,13 +94,18 @@ Decide what the picture is for and order around it:
 
 `calotype plan` and `calotype run` print a `warn` line, naming the file and the line, for a body that:
 
-- names something by its absence - `no`, `without`, `avoid`, `exclude`, `not`
+- names something by its absence - `no`, `without`, `avoid`, `exclude`, `not` (FLUX.2 only)
 - carries a quality tag that names nothing in the frame - `masterpiece`, `8k`, `highly detailed`
 - leans on an adjective no camera can act on - `beautiful`, `stunning`, `amazing`
 - opens a style with `in the style of`, which names an artist where a style belongs
-- runs under ten words, or past eighty
+- runs under ten words, or past eighty (FLUX.2 only)
 - quotes text to render after the twelfth word
 - quotes a single word longer than eight characters without hyphenation - `Nightshade`
+
+The two `FLUX.2 only` rules are not applied when `calotype.json` selects the duck engine: that
+route read negation and ran 150-227 word prompts in 10-15 s on 2026-12-27, so a duck plan does not
+warn about a phrase to avoid or a length FLUX was measured on. The other five describe a prompt
+rather than a model and print for both.
 
 A negation inside quotation marks is text to render and not an instruction, so a `"NO PARKING"` sign
 is not warned about. The word range is measured on the filled prompts rather than the body, so a

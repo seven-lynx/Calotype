@@ -51,6 +51,8 @@ test('help prints the table, including the exit codes a shell reads', async () =
   assert.equal(await main(['help'], streams), 0);
   const text = out.join('\n');
   assert.match(text, /calotype init \[--force\]/);
+  assert.match(text, /^  calotype note \[--run STAMP\] TEXT/m);
+  assert.match(text, /^  calotype status \[--run STAMP\]/m);
   assert.match(text, /exit codes/);
 });
 

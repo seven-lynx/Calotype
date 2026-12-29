@@ -193,3 +193,11 @@ test('findings arrive in line order, so a report reads down the file', () => {
     [2, 3],
   );
 });
+
+test('the duck engine is not judged by FLUX.2 rules for negation or length', () => {
+  assert.deepEqual(codes(lintPrompt('a plate with no logo', { engine: 'duck' })), []);
+  assert.deepEqual(codes(lintPrompt('a plate with no logo')), ['negative']);
+  assert.deepEqual(codes(lintPrompt('a kettle', { words: { min: 4, max: 4 }, engine: 'duck' })), []);
+  assert.deepEqual(codes(lintPrompt('a kettle', { words: { min: 4, max: 4 } })), ['length']);
+  assert.deepEqual(codes(lintPrompt('a beautiful plate', { engine: 'duck' })), ['vague']);
+});

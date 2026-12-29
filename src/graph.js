@@ -276,8 +276,13 @@ export function graphFor(root = process.cwd(), profile = {}) {
  * The loaded graph with the step's values in it. Required, not optional, per placeholder: an input
  * declared and left unfilled is the file's own literal arriving in a render, and the run that does
  * it looks exactly like a run that meant it.
+ *
+ * `partial` is the duck engine's exception and only its: that client reads the prompt and the two
+ * dimensions from the filled graph and sends nothing else, so a declared key the pool cannot answer
+ * is a value the request never carried and not a literal arriving in a render. The ComfyUI path keeps
+ * the refusal, because every one of its declared keys is a node input.
  */
-export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
+export function graph(loaded, values = {}, where = `graph ${loaded.family}`, { partial = false } = {}) {
   const out = structuredClone(loaded.graph);
   const declared = Object.keys(loaded.declare).sort();
   const { references, ...rest } = values;
@@ -294,6 +299,7 @@ export function graph(loaded, values = {}, where = `graph ${loaded.family}`) {
     const value = rest[key];
     const [first] = loaded.declare[key];
     if (value === undefined || value === null) {
+      if (partial) continue;
       throw new PlanError(
         `${where} has no ${key}, and the graph reads it at ${first.node}.${first.input}` +
           " - a placeholder nothing fills renders the file's own literal",

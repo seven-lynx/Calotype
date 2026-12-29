@@ -8,7 +8,7 @@
 // config to report on a log would be refusing to say what the log says.
 
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { main } from '../src/cli.js';
@@ -334,3 +334,40 @@ test('status is in the help, because it works', async (t) => {
   assert.match(text, /calotype status \[--run STAMP\]/);
   assert.match(text, /--json/);
 });
+
+test('note appends one run.note, and status prints it beside the counts', async (t) => {
+  const root = logged(project(t), [
+    { type: 'run.start', stamp: STAMP, planned: 1 },
+    { type: 'run.end' },
+  ]);
+  const wrote = capture();
+  assert.equal(
+    await main(['note', '--run', STAMP, 'the plate was rejected as a study'], wrote.streams, root),
+    0,
+    wrote.err.join('\n'),
+  );
+  assert.match(wrote.out.join('\n'), /^note\s+the plate was rejected as a study$/m);
+
+  const events = readFileSync(eventsPath(root, STAMP), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
+  const notes = events.filter((event) => event.type === 'run.note');
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].text, 'the plate was rejected as a study');
+  assert.equal(notes[0].seq, 3);
+
+  const shown = await report(root, ['status', '--run', STAMP]);
+  assert.equal(shown.code, 0);
+  assert.match(shown.out.join('\n'), /^note\s+the plate was rejected as a study$/m);
+});
+
+test('an empty note is a plan error and appends nothing', async (t) => {
+  const root = logged(project(t), [{ type: 'run.start', stamp: STAMP, planned: 1 }]);
+  const empty = capture();
+  assert.equal(await main(['note', '--run', STAMP], empty.streams, root), 3);
+  assert.match(empty.err.join('\n'), /note: the text is empty/);
+  const events = readFileSync(eventsPath(root, STAMP), 'utf8').trim().split('\n');
+  assert.equal(events.length, 1);
+});
+

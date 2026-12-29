@@ -198,9 +198,11 @@ with a nearest-flag hint (src/args.js:unknownFlag).
 
 Verbs:
 
-- `init [--force]` - writes calotype.json, profiles/klein-4b-fp8.json,
+- `init [--force] [--prompt-csv]` - writes calotype.json, profiles/klein-4b-fp8.json,
   templates/smoke.md, vars/example.csv, graphs/flux2.json, the four dirs, and appends
-  `runs/` to .gitignore. Idempotent; `--force` overwrites. Exit 0. No socket, no engine
+  `runs/` to .gitignore. `--prompt-csv` writes templates/prompt.md (`{{prompt}}`) and
+  vars/prompts.csv (`variant,prompt`) instead of the product-by-surface pair. Idempotent;
+  `--force` overwrites. Exit 0. No socket, no engine
   (src/init.js; docs/cli.md "init").
 - `doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]` -
   one line per check: project, profile, license, weights, engine.url, engine, vram, ollama,
@@ -259,6 +261,9 @@ Verbs:
   refusing if any of the four hashes moved. `--accept-license` answers a licence the log does
   not yet name; a run started with the flag carries its acceptance in the fold. Exit
   0/1/2/3/4 (src/run.js resume; docs/cli.md "resume").
+- `note [--run STAMP] TEXT` - appends one `run.note` to a run's log and prints it; `status`
+  shows each note under the counts. Append-only, so it works after `run.end`. Exit 0, 3
+  (empty sentence or stamp not found), 2 (runs/ unreadable) (src/note.js).
 - `status [--run STAMP] [--json]` - the fold of a run's log. `--json` emits a document
   with its own `version`. Exit 0, 3 (stamp not found), 2 (runs/ unreadable). Reads one
   file, no config/engine/clock (src/status.js).
@@ -463,7 +468,7 @@ Where evidence lives: the run's own `runs/<stamp>/events.jsonl` (the record), `r
 ## 11. For skill authors
 
 Verbs an agent calls: `init`, `doctor`/`doctor --live`, `graph [PROFILE]`, `plan`, `expand`,
-`critic`, `run`, `resume`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`,
+`critic`, `run`, `resume`, `note [--run STAMP] TEXT`, `status [--json]`, `run.csv`, `export --out DIR`, `verify`, `matte`,
 `contact`, `eject`, `help`,
 `--version`. Every verb is driven through `main(argv, streams, root, deps)` with injected
 engine/fetch/clock/signals, so the suite drives each without a port or a GPU

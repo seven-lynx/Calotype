@@ -4,11 +4,12 @@
 // client asked where the image came from.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { main } from '../src/cli.js';
 import { readConfig } from '../src/config.js';
 import { init } from '../src/init.js';
 import { loadProfile, RENDER_KEYS } from '../src/profiles.js';
@@ -132,4 +133,27 @@ test('the profile init writes carries no render key its own graph cannot honor',
   const declared = new Set(Object.keys(graph.declare));
   const inert = Object.keys(profile).filter((key) => RENDER_KEYS.includes(key) && !declared.has(key));
   assert.deepEqual(inert, []);
+});
+
+test('init --prompt-csv writes a whole-sentence template and its grid', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  const out = [];
+  const streams = { out: (line = '') => out.push(line), err: () => {} };
+  assert.equal(await main(['init', '--prompt-csv'], streams, root), 0);
+
+  assert.match(read(root, 'templates/prompt.md'), /^\{\{prompt\}\}$/m);
+  assert.match(read(root, 'vars/prompts.csv'), /^variant,prompt$/m);
+  assert.equal(existsSync(path.join(root, 'templates', 'smoke.md')), false);
+  assert.equal(existsSync(path.join(root, 'vars', 'example.csv')), false);
+
+  const planned = [];
+  const planStreams = { out: (line = '') => planned.push(line), err: () => {} };
+  assert.equal(await main(['plan'], planStreams, root), 0);
+  assert.ok(planned.some((line) => line.startsWith('plan    templates/prompt.md x vars/prompts.csv')));
+
+  const again = [];
+  const againStreams = { out: (line = '') => again.push(line), err: () => {} };
+  assert.equal(await main(['init', '--prompt-csv'], againStreams, root), 0);
+  assert.ok(again.some((line) => /^kept\s+.*prompts\.csv$/.test(line)), again.join('\n'));
 });

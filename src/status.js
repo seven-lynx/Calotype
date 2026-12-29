@@ -143,6 +143,7 @@ export function status(options = {}) {
       elapsedMs: stopped === null ? null : stopped.elapsedMs,
       steps,
       warnings: state.warnings,
+      notes: state.notes,
     };
     return { code: 0, lines: JSON.stringify(document, null, 2).split('\n'), state };
   }
@@ -157,6 +158,11 @@ export function status(options = {}) {
     if (stopped.elapsedMs !== null) {
       lines.push(`${'elapsed'.padEnd(LABEL_WIDTH)}${elapsedLine(stopped.elapsedMs)}`);
     }
+  }
+  // A note is a person's sentence about the run, appended after the engine's events. It is printed
+  // where the run-level facts are, not against a step, because a note may be about the edition.
+  for (const entry of state.notes) {
+    lines.push(`${'note'.padEnd(LABEL_WIDTH)}${entry.text}`);
   }
   lines.push('');
   lines.push(['step'.padEnd(stepWidth), 'status'.padEnd(STATUS_WIDTH), 'file'].join('  '));

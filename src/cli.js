@@ -23,6 +23,7 @@ import { graphReport } from './graph.js';
 import { init } from './init.js';
 import { contactSheet } from './contact.js';
 import { matteEdition } from './matte.js';
+import { note } from './note.js';
 import { plan } from './plan.js';
 import { run, resume } from './run.js';
 import { status } from './status.js';
@@ -40,7 +41,8 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 const USAGE = `calotype ${VERSION} - batch render local image models from prompt templates
 
 usage
-  calotype init [--force]             write calotype.json, a profile, a template and a grid
+  calotype init [--force] [--prompt-csv]
+            write calotype.json, a profile, a template and a grid
   calotype doctor [--live]            what is missing before a run
         [--profile NAME]              check one profile (default: defaultProfile)
         [--all-profiles]              check every profile in profiles/
@@ -78,6 +80,7 @@ usage
   calotype resume [--run STAMP]       finish the steps a run's log does not call done
                                       (default: the newest run in runs/)
         [--accept-license]          answer a licence the log does not yet name
+  calotype note [--run STAMP] TEXT      append a sentence to a run's log, shown by status
   calotype status [--run STAMP]       the fold of a run's log: what is done and what is left
         [--json]                      (default: the newest run in runs/)
   calotype run.csv [--run STAMP]      the same fold as a spreadsheet, written beside the log
@@ -171,7 +174,7 @@ export async function main(
     }
 
     if (verb === 'init') {
-      const result = init({ root, force: opts.force === true });
+      const result = init({ root, force: opts.force === true, promptCsv: opts['prompt-csv'] === true });
       printLines(streams.out, result.lines);
       return result.code;
     }
@@ -335,6 +338,17 @@ export async function main(
         // The same answer, for the case the log does not hold it: a licence edited between the run
         // and the resume is a refusal the flag settles by recording the acceptance in the log.
         acceptLicense: opts['accept-license'] === true,
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
+
+    if (verb === 'note') {
+      const result = note({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        text: positional.slice(1).join(' '),
+        clock,
       });
       printLines(streams.out, result.lines);
       return result.code;

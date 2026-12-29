@@ -36,6 +36,7 @@ import {
   varsDir,
 } from './paths.js';
 import { loadProfile, licenseOf } from './profiles.js';
+import { engineProvider } from './engine/choose.js';
 import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
@@ -481,6 +482,7 @@ export function plan(options = {}) {
       words,
       accept: lintAck.accept,
       long: lintAck.long,
+      engine: engineProvider(settings),
     });
     allWarnings.push(...warnings);
     for (const run of quotedRuns(parsed.body, { bodyLine: parsed.bodyLine })) {
@@ -583,6 +585,14 @@ export function plan(options = {}) {
     `${'plan'.padEnd(LABEL_WIDTH)}${described} at ${loaded.name} - ` +
       `${loaded.width}x${loaded.height}, ${loaded.steps} steps, ${totalRows} ${rows}`,
   );
+  // A duck render asks for a size and the route answers with the one it produced: 1792x1024 came
+  // back 1672x941 on 2026-12-28. The price is still the profile's arithmetic, so say where it can
+  // move instead of printing a total that reads like a measurement.
+  if (engineProvider(settings) === 'duck') {
+    lines.push(
+      `${'engine'.padEnd(LABEL_WIDTH)}duck - the server decides the returned size, so minutes and disk are estimates`,
+    );
+  }
   if (allReferences.length > 0) {
     lines.push(`${'refs'.padEnd(LABEL_WIDTH)}${allReferences.join(', ')}`);
   }

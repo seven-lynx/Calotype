@@ -26,7 +26,7 @@ where `--out` says) and `export` (where `--out` says).
 ## calotype init
 
 ```powershell
-calotype init [--force]
+calotype init [--force] [--prompt-csv]
 ```
 
 Writes the five things a first `doctor` can read: `calotype.json`, `profiles/klein-4b-fp8.json`,
@@ -42,6 +42,10 @@ in `doctor` until the operator passes `--accept-license`, and a run started unde
 the acceptance in its log as the `license.ack` event `resume` and `status` read back.
 
 - `--force` - overwrite a file that is already there.
+- `--prompt-csv` - scaffold the whole-sentence pair instead: `templates/prompt.md` carries the body
+  `{{prompt}}`, and `vars/prompts.csv` is `variant,prompt` with one sentence per row, so the first
+  plan prices two complete prompts without a product-by-surface grid. The same idempotence and
+  `--force` rule apply, and `smoke.md`/`example.csv` are not written.
 - Exits 0, or 2 when a project directory or file cannot be created or written.
 - Writes the files above and nothing else. No socket, no engine, no `runs/`.
 
@@ -184,7 +188,10 @@ step  seed              file
 0001  111268747263604   0001__a-matte-black-coffee-tumbler__s111268747263604.png
 ```
 
-then `images`, `minutes` and `disk`. A template's `lint:` frontmatter widens the long band
+then `images`, `minutes` and `disk`. On a duck project one `engine` line sits under the `plan`
+header: the route decides the returned size (1792x1024 came back 1672x941 on 2026-12-28), so the
+minutes and disk figures are estimates rather than the size the profile asked for. A template's
+`lint:` frontmatter widens the long band
 (`length=140`) or accepts a finding code, and an accepted finding prints as `accepted  file:line: ...`
 instead of `warn` (`prompts.md`). `minutes` reads `expect.secPerImage` when the profile sets it;
 when the profile is silent it folds the project's own runs and takes the median `ms` of their done
@@ -510,6 +517,20 @@ one, then the report `calotype status` prints.
   whole, and the next
   `resume` finishes it).
 - Writes into the same `runs/<stamp>/` the run opened. Never a second directory.
+
+## calotype note
+
+```powershell
+calotype note [--run STAMP] TEXT
+```
+
+Appends one `run.note` event carrying the sentence to the run's log, then prints `note` and
+`run`. `status` prints each note as a `note` line under the counts. The log is append-only, so a
+note may land after `run.end`: it moves no step, no count and no exit code, and it is the place a
+decision about an image ("the plate was rejected as a study") can be read a week later.
+
+- `--run STAMP` - which run. The default is the newest.
+- Exits 0, or 3 when the sentence is empty or the stamp names no run.
 
 ## calotype status
 

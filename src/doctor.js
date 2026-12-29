@@ -241,7 +241,14 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
         add('skip', 'vram', 'the engine reported no device memory');
       }
     } catch (error) {
-      add('FAIL', 'engine', error.message);
+      // A duck probe that cannot open the socket is the ordinary state of a hand-started server,
+      // and the failure sentence says where it failed and not how to make it answer. One hint on
+      // this line, because the next command is the operator's and the docs are a page away.
+      const hint =
+        provider === 'duck'
+          ? ' - duck-ai-api is a separate server; start it (npx duck-ai-api@latest), then retry'
+          : '';
+      add('FAIL', 'engine', `${error.message}${hint}`);
     }
   }
 
