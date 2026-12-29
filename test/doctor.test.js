@@ -373,3 +373,15 @@ test('weights are only checked when the profile lists them and the home is known
   assert.equal(missing.code, 3);
   assert.match(text(missing), /^FAIL\s+weights\s+missing: models\/diffusion_models\/x\.safetensors$/m);
 });
+
+test('a down duck engine FAIL names the server to start', async (t) => {
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, live: true, fetch: noFetch });
+  assert.equal(result.code, 2);
+  assert.match(
+    text(result),
+    /^FAIL\s+engine\s+duck unreachable at http:\/\/127\.0\.0\.1:4141\/health: fetch failed - duck-ai-api is a separate server; start it \(npx duck-ai-api@latest\), then retry$/m,
+  );
+});
