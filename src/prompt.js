@@ -166,14 +166,22 @@ export function parseLintMeta(value, { where = 'template' } = {}) {
  * nothing - there is no `ok` finding, because a check that decided nothing is never a pass. `accept`
  * names codes the template acknowledged, whose findings keep their place with `level: 'accepted'`,
  * and `long` is the widened long band `parseLintMeta` read.
+ *
+ * `engine` names the renderer the prompt is for. `negative` and `length` are FLUX.2's rules - it has
+ * no negative prompt and its word bands were measured on a small checkpoint - so they are not
+ * applied to a duck render, whose route read negation and 150-227 word prompts (2026-12-27). The
+ * other rules describe a prompt rather than a model and stay for both.
  */
-export function lintPrompt(body, { where = 'template', bodyLine = 1, words = null, accept = [], long = LONG } = {}) {
+export function lintPrompt(body, { where = 'template', bodyLine = 1, words = null, accept = [], long = LONG, engine = 'comfyui' } = {}) {
   const text = String(body ?? '');
   const accepted = new Set(accept);
   const longBand = Number.isFinite(long) && long > LONG ? long : LONG;
   const runs = quotedRuns(text, { bodyLine });
   const quotations = runs.map((run) => ({ from: run.at, to: run.at + run.quoted.length }));
   const findings = [];
+  // A provider this file does not know keeps the strict rules: a new engine arriving with FLUX's
+  // bands is a false finding, and a new engine arriving without them is a silence nobody chose.
+  const fluxRules = engine !== 'duck';
   const finding = (code, at, message) => {
     findings.push({ level: 'warn', code, where, line: lineAt(text, at, bodyLine), message });
   };
@@ -183,7 +191,7 @@ export function lintPrompt(body, { where = 'template', bodyLine = 1, words = nul
   const spoken = (at) => quotations.some((run) => at >= run.from && at < run.to);
 
   for (const match of text.matchAll(NEGATION)) {
-    if (spoken(match.index)) continue;
+    if (!fluxRules || spoken(match.index)) continue;
     const phrase = `${match[1]} ${match[2]}`;
     finding(
       'negative',
@@ -223,14 +231,14 @@ export function lintPrompt(body, { where = 'template', bodyLine = 1, words = nul
   // reported at the body's first line and once: three rows of a template are one finding.
   const min = Number.isFinite(words?.min) ? words.min : null;
   const max = Number.isFinite(words?.max) ? words.max : null;
-  if (min !== null && max !== null && max < SHORT) {
+  if (fluxRules && min !== null && max !== null && max < SHORT) {
     finding(
       'length',
       0,
       `prompts run ${rangeOf({ min, max })} words, under the ${SHORT} a short prompt needs - ` +
         'FLUX is left to invent the subject',
     );
-  } else if (min !== null && max !== null && min > longBand) {
+  } else if (fluxRules && min !== null && max !== null && min > longBand) {
     finding(
       'length',
       0,

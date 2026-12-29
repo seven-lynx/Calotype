@@ -36,6 +36,7 @@ import {
   varsDir,
 } from './paths.js';
 import { loadProfile, licenseOf } from './profiles.js';
+import { engineProvider } from './engine/choose.js';
 import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
 import { emptyState, fold, stepList } from './state.js';
@@ -481,6 +482,7 @@ export function plan(options = {}) {
       words,
       accept: lintAck.accept,
       long: lintAck.long,
+      engine: engineProvider(settings),
     });
     allWarnings.push(...warnings);
     for (const run of quotedRuns(parsed.body, { bodyLine: parsed.bodyLine })) {

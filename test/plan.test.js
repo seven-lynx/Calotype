@@ -751,3 +751,20 @@ test('a licence ack names this licence or it answers nothing', async (t) => {
   assert.throws(() => plan({ root, template: 'dev', licenseAck: 'apache-2.0' }), PlanError);
   assert.doesNotThrow(() => plan({ root, template: 'dev', licenseAck: 'non-commercial' }));
 });
+
+test('a duck plan does not apply FLUX.2 negation or length rules', async (t) => {
+  const body = '---\nprofile: klein-4b-fp8\n---\n{{surface}} with no text overlays\n';
+  const duck = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'templates/smoke.md': body,
+  });
+  const first = capture();
+  assert.equal(await main(['plan'], first.streams, duck), 0);
+  assert.equal(first.out.some((line) => line.startsWith('warn')), false, first.out.join('\n'));
+  assert.equal(first.out.some((line) => line.includes('FLUX.2')), false);
+
+  const comfy = project(t, { 'templates/smoke.md': body });
+  const second = capture();
+  assert.equal(await main(['plan'], second.streams, comfy), 0);
+  assert.ok(second.out.some((line) => /names what is not there/.test(line)), second.out.join('\n'));
+});
