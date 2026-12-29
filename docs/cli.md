@@ -518,6 +518,20 @@ one, then the report `calotype status` prints.
   `resume` finishes it).
 - Writes into the same `runs/<stamp>/` the run opened. Never a second directory.
 
+## calotype note
+
+```powershell
+calotype note [--run STAMP] TEXT
+```
+
+Appends one `run.note` event carrying the sentence to the run's log, then prints `note` and
+`run`. `status` prints each note as a `note` line under the counts. The log is append-only, so a
+note may land after `run.end`: it moves no step, no count and no exit code, and it is the place a
+decision about an image ("the plate was rejected as a study") can be read a week later.
+
+- `--run STAMP` - which run. The default is the newest.
+- Exits 0, or 3 when the sentence is empty or the stamp names no run.
+
 ## calotype status
 
 ```powershell

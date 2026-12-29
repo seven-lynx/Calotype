@@ -103,6 +103,9 @@ export const VERB_FLAGS = {
   // review belongs beside the log it reads, because a review in the operator's own directory is a file
   // nothing beside the run will ever open again.
   critic: { booleans: ['logo'], values: ['run', 'limit', 'skip'] },
+  // `note` appends one sentence to a run's log, so the only flag it reads is which run - the same
+  // stamp `status` takes, and for the same reason: a run is named by its whole stamp, never by a path.
+  note: { booleans: [], values: ['run'] },
   // A document and a table are two renderings of one report, so `--json` is a boolean beside them
   // and not a third verb; `--run` names one run out of the ones in `runs/`.
   status: { booleans: ['json'], values: ['run'] },

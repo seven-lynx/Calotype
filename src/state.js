@@ -45,6 +45,7 @@ export function emptyState(warnings = []) {
     },
     steps: {},
     counts: { planned: 0, done: 0, failed: 0, skipped: 0, underway: 0, pending: 0 },
+    notes: [],
     lastSeq: 0,
     nextSeq: 1,
     warnings: [...warnings],
@@ -59,6 +60,7 @@ function copy(state) {
     run: { ...state.run, stop: state.run.stop === null ? null : { ...state.run.stop } },
     steps,
     counts: { ...state.counts },
+    notes: state.notes.map((note) => ({ ...note })),
     lastSeq: state.lastSeq,
     nextSeq: state.nextSeq,
     warnings: [...state.warnings],
@@ -174,6 +176,13 @@ function apply(state, event) {
   }
   if (type === 'license.ack') {
     state.run.licenseAck = String(event.license ?? '');
+    return;
+  }
+  if (type === 'run.note') {
+    const text = typeof event.text === 'string' ? event.text.trim() : '';
+    if (text !== '') {
+      state.notes.push({ text, ts: typeof event.ts === 'string' ? event.ts : '' });
+    }
     return;
   }
   if (typeof type === 'string' && type.startsWith('step.')) {

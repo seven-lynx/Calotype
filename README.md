@@ -147,6 +147,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | `critic` | reads the images the log calls done with a vision model, and writes `runs/<stamp>/critic.md` |
 | `run` | renders the edition one image at a time, appending to the log as it goes |
 | `resume` | finishes the steps a run's log does not call done, at the seeds it recorded |
+| `note` | appends a sentence about a run to its log, and `status` prints it |
 | `status` | prints the fold of a run's log, with `--json` for a script |
 | `run.csv` | folds that log into `runs/<stamp>/run.csv`: one row per planned step |
 | `export` | copies the images the log calls done, with their records, into an empty `--out` directory |
