@@ -924,6 +924,18 @@ test('docs/user-guide.md documents the duck engine, its config keys and its PNG/
   assert.doesNotMatch(user, /duck-<id>\./, 'docs/user-guide.md still claims duck-<id> is the written file');
 });
 
+// Issue 88: a hosted service's terms are recorded beside the licence, never as a licence value, so
+// the profile page names the field and the matrix gives Terms its own column and the service its own
+// table.
+test('docs/cli.md and docs/research.md record terms beside the license, not as one', () => {
+  const cli = page('cli.md');
+  assert.match(section(cli, '### profile keys'), /`terms` records a hosted service's terms/);
+  const research = page('research.md');
+  assert.match(research, /^\| Model \| License \| Terms \|/m);
+  assert.match(research, /^\| duck-ai-api \| `POST \/v1\/images\/generations` \| `terms: \{/m);
+  assert.doesNotMatch(section(cli, '### profile keys'), /service-terms|duck-ai-api terms/, 'docs/cli.md invented a service licence value');
+});
+
 // 41-doctor-forms, 40-edition-pairs, 23-dryrun, 24-license-ack and 52-launch-prep: the user
 // guide claims "every verb, every flag" and its command reference had stopped before those flags.
 test('docs/user-guide.md names every flag VERB_FLAGS carries for each verb', () => {

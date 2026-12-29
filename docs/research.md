@@ -24,14 +24,24 @@ version. The desktop app is the server.
 
 ## 2. Model matrix, 8 GiB card
 
-| Model | License | Weights | Steps at 1024 | Fits 8 GiB | Speed |
+| Model | License | Terms | Weights | Steps at 1024 | Fits 8 GiB | Speed |
 |---|---|---|---|---|---|
-| **FLUX.2 klein 4B** fp8 | Apache-2.0 | 4.1 GB | 4 | yes, fully on card | under 9 s per image on 30-series-class cards |
-| Z-Image Turbo int8 | Apache-2.0 | 6.2 GB | 8 | yes | slower per step than klein |
-| SDXL fp16 | CreativeML OpenRAIL++-M | 6.9 GB | 25-30 | yes | about 13 s per image |
-| **FLUX 3 Image Klein** INT8 | FLUX Kommunity v1.0 | 5.6 GB fp8 / 11.2 GB bf16 | 16 (distilled) | BFL says INT8 runs on 8 GB via ComfyUI | 4 s on a 5090, under 9 s on a 4070 |
-| FLUX.1 [schnell] | Apache-2.0 | about 12 GB fp8 | 4 | offloads | not the pick any more |
-| FLUX.1 [dev] | **non-commercial** | about 12 GB | 20+ | offloads | excluded from `profiles/` |
+| **FLUX.2 klein 4B** fp8 | Apache-2.0 | - | 4.1 GB | 4 | yes, fully on card | under 9 s per image on 30-series-class cards |
+| Z-Image Turbo int8 | Apache-2.0 | - | 6.2 GB | 8 | yes | slower per step than klein |
+| SDXL fp16 | CreativeML OpenRAIL++-M | - | 6.9 GB | 25-30 | yes | about 13 s per image |
+| **FLUX 3 Image Klein** INT8 | FLUX Kommunity v1.0 | BFL's published terms for the API route | 5.6 GB fp8 / 11.2 GB bf16 | 16 (distilled) | BFL says INT8 runs on 8 GB via ComfyUI | 4 s on a 5090, under 9 s on a 4070 |
+| FLUX.1 [schnell] | Apache-2.0 | - | about 12 GB fp8 | 4 | offloads | not the pick any more |
+| FLUX.1 [dev] | **non-commercial** | - | about 12 GB | 20+ | offloads | excluded from `profiles/` |
+
+The `Terms` column is what a profile records in `terms` - a sentence and the URL it was read at - and
+it sits beside the licence because the two answer different questions. A weight licence is about the
+files this tool loads; a service's terms are about pictures another party generated, and calotype
+prints them without interpreting them. No row here is a service: a hosted route has no weight licence,
+so its profile leaves `license` out and records `terms` instead.
+
+| Service | Route | Recorded in the profile as |
+|---|---|---|
+| duck-ai-api | `POST /v1/images/generations` | `terms: { "text": "...", "url": "https://..." }`; the wrapper's own terms govern the output, and this tool makes no claim about them |
 
 Sources: https://heiss-ui.vercel.app/hardware/rtx-3060-ti/ (9 Oct 2026, per-card measurements),
 https://bfl.ai/blog/flux-3-image-klein (15 Oct 2026, parameter counts and VRAM), the FLUX.1

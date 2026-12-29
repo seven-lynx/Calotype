@@ -147,7 +147,8 @@ Terms, one line each:
 - vars grid: `vars/*.csv`, the table the template expands over. A header row of columns;
   the first column is the row name (src/vars.js).
 - profile: `profiles/*.json`, everything a render needs except the prompt: model files,
-  width, height, steps, license, expected VRAM (src/profiles.js:1-9).
+  width, height, steps, license or the hosted service's `terms`, expected VRAM
+  (src/profiles.js:1-14).
 - graph: `graphs/*.json`, the API-format ComfyUI node chain, with `requires` and
   `declare` lists. A profile names one via `graph:` (src/graph.js).
 - seed: a 52-bit integer derived from `sha256(template + resolved vars + profile hash)`,
@@ -205,8 +206,11 @@ Verbs:
   `--force` overwrites. Exit 0. No socket, no engine
   (src/init.js; docs/cli.md "init").
 - `doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]` -
-  one line per check: project, profile, license, weights, engine.url, engine, vram, ollama,
-  disk. `--live` probes engine and Ollama over HTTP (without it, no socket); with
+  one line per check: project, profile, duck.inert (when a duck profile sets model or steps),
+  license, terms (when recorded), weights, engine.url, engine, vram, ollama,
+  disk. `terms { text, url }` is printed beside the licence, because a
+  hosted service's terms are not a weight licence and get no licence value of their own.
+  `--live` probes engine and Ollama over HTTP (without it, no socket); with
   `engine.provider: "duck"` the probe is `GET /health` at `duck.url` and the engine line
   carries the duck-ai-api version. `--profile` overrides defaultProfile. `--all-profiles`
   checks every profile `profiles/` holds, one block each, exiting with the worst code;

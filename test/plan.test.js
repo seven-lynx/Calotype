@@ -117,6 +117,19 @@ test('a duck profile without model and steps prices with a size and no step coun
   assert.doesNotMatch(out.join('\n'), /undefined|duck service reads/);
 });
 
+test('a duck profile with terms and no license prices without an acknowledgement', async (t) => {
+  const { model, steps, license, ...duck } = PROFILE;
+  const terms = { text: 'the duck service terms govern this output', url: 'https://example.com/terms' };
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...duck, name: 'dev', terms }, null, 2)}\n`,
+    'templates/smoke.md': '---\nprofile: dev\n---\na cup on a desk\n',
+  });
+  const { streams, out } = capture();
+  assert.equal(await main(['plan'], streams, root, { fetch: noFetch }), 0);
+  assert.match(out.join('\n'), /^plan\s+templates\/smoke\.md x vars\/example\.csv at dev - 1024x1024, 1 row$/m);
+});
+
 test('plan prints one text line per quoted run, with hyphen spacing when it has it', async (t) => {
   const spaced =
     '---\nprofile: klein-4b-fp8\n---\n' +

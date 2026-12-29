@@ -37,6 +37,33 @@ test('an unknown license is refused by name, not defaulted', () => {
   assert.throws(() => validateProfile({ ...PROFILE, license: 'cc-by' }), /unknown license "cc-by"/);
 });
 
+const TERMS = { text: 'the duck service terms govern this output', url: 'https://example.com/terms' };
+
+test('a duck profile with terms and no license is a complete profile', () => {
+  const { model, steps, license, ...duck } = PROFILE;
+  const loaded = validateProfile({ ...duck, terms: TERMS }, { provider: 'duck' });
+  assert.deepEqual(loaded.terms, TERMS);
+  assert.equal(loaded.license, undefined);
+  assert.throws(() => validateProfile(duck, { provider: 'duck' }), /needs license/);
+  const { license: dropped, ...withoutLicense } = PROFILE;
+  assert.throws(() => validateProfile({ ...withoutLicense, terms: TERMS }), /needs license/);
+});
+
+test('terms needs a sentence and an absolute http url', () => {
+  const { model, steps, ...rest } = PROFILE;
+  const duck = (terms) => validateProfile({ ...rest, terms }, { provider: 'duck' });
+  assert.throws(() => duck('text'), /terms must hold an object/);
+  assert.throws(() => duck({ url: 'https://example.com' }), /terms needs text/);
+  assert.throws(() => duck({ text: 'the terms' }), /terms needs url/);
+  assert.throws(() => duck({ text: 'the terms', url: 'ftp://example.com' }), /http or https/);
+  assert.throws(() => duck({ text: 'the terms', url: 'not a url' }), /absolute/);
+  assert.equal(duck({ text: 'the terms', url: 'https://example.com/t' }).terms.url, 'https://example.com/t');
+});
+
+test('terms are prose, so they move no hash', () => {
+  assert.equal(hashProfile({ ...PROFILE, terms: TERMS }), hashProfile(PROFILE));
+});
+
 test('a seedPolicy other than derived is refused by name, not silently derived', () => {
   assert.equal(validateProfile({ ...PROFILE, seedPolicy: 'derived' }).seedPolicy, 'derived');
   assert.equal(validateProfile(PROFILE).seedPolicy, undefined);

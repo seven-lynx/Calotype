@@ -404,7 +404,10 @@ export function plan(options = {}) {
       // own log). An ack that names another licence is not this licence's ack: the key moved after the
       // run was logged, and the terms accepted are not the terms in front of the operator now.
       const license = licenseOf(loaded);
-      if (!license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
+      // A duck profile with `terms` and no `license` has recorded whose terms govern the output; there
+      // is no weight licence here for this tool to allow or refuse, so the price prints.
+      const serviceTerms = loaded.license === undefined && loaded.terms !== undefined;
+      if (!serviceTerms && !license.ok && acceptLicense !== true && licenseAck !== loaded.license) {
         throw new PlanError(
           `profile ${loaded.name}: license ${JSON.stringify(loaded.license)} is ${license.note} - ` +
             'read the terms, then pass --accept-license to record that you did',

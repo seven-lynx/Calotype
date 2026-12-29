@@ -191,10 +191,15 @@ async function checkOne({ root, settings, engine, live, acceptLicense, fetch }, 
     // past is the dead end issue #6 records; with it the line says what was accepted, by what, and
     // that the terms are the operator's read and not this tool's opinion.
     const license = licenseOf(loaded);
-    if (!license.ok && acceptLicense === true) add('ok', 'license', `${loaded.license} - ${license.note}, accepted by --accept-license`);
+    // A hosted service's terms are not a licence this tool prices: the profile records them, and the
+    // licence line says that no weight licence was claimed rather than inventing a row for the service.
+    if (loaded.license === undefined && loaded.terms !== undefined) {
+      add('skip', 'license', 'no weight licence claimed - the terms recorded in terms govern a hosted service');
+    } else if (!license.ok && acceptLicense === true) add('ok', 'license', `${loaded.license} - ${license.note}, accepted by --accept-license`);
     else if (!license.ok) add('FAIL', 'license', `${loaded.license} - ${license.note} - pass --accept-license once the terms are read`, 'plan');
     else if (license.commercial === 'conditional') add('warn', 'license', `${loaded.license} - ${license.note}`, 'plan');
     else add('ok', 'license', `${loaded.license} - ${license.note}`);
+    if (loaded.terms !== undefined) add('ok', 'terms', `${loaded.terms.text} - ${loaded.terms.url}`);
   }
 
   if (loaded) {

@@ -401,6 +401,19 @@ test('a duck profile without model and steps prints its size, and no inert warni
   assert.equal(result.summary.warn, 0);
 });
 
+test('a duck profile records the service terms, and doctor prints them beside license', async (t) => {
+  const { model, steps, license, ...duck } = PROFILE;
+  const terms = { text: 'the duck service terms govern this output', url: 'https://example.com/terms' };
+  const root = project(t, {
+    'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,
+    'profiles/dev.json': `${JSON.stringify({ ...duck, name: 'dev', terms }, null, 2)}\n`,
+  });
+  const result = await doctor({ root, engine: fakeEngine(), live: false, profile: 'dev', fetch: noFetch });
+  assert.equal(result.code, 0);
+  assert.match(text(result), /^skip\s+license\s+no weight licence claimed - the terms recorded in terms govern a hosted service$/m);
+  assert.match(text(result), /^ok\s+terms\s+the duck service terms govern this output - https:\/\/example\.com\/terms$/m);
+});
+
 test('a down duck engine FAIL names the server to start', async (t) => {
   const root = project(t, {
     'calotype.json': `${JSON.stringify({ ...CONFIG, engine: { provider: 'duck' } }, null, 2)}\n`,

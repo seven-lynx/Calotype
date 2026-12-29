@@ -62,9 +62,16 @@ picture.
 A duck profile that still sets `model` or `steps` is not an error: `plan` and `doctor` print one
 warning naming the key and saying the service ignores it.
 
+`terms` records a hosted service's terms in place of a weight licence: a free-text sentence and the
+URL it was read at. On a duck profile `terms` may stand where `license` would, and `doctor` prints the
+sentence and the URL on its own `terms` line beside `license`; ComfyUI still needs a `license` from the
+table, because it reads weight files. `terms` is prose and is hashed into no seed, and the licence
+table keeps no row for a service - this tool does not interpret another party's terms.
+
 | Key | Meaning |
 |---|---|
 | `seedPolicy` | optional; absent or `"derived"` derives each seed from the template, row and profile, and any other value is refused at exit 3 |
+| `terms` | optional; `{ "text": "...", "url": "https://..." }`, a hosted service's terms, printed by `doctor` beside the licence and never turned into a licence value |
 
 ## calotype doctor
 
@@ -72,7 +79,8 @@ warning naming the key and saying the service ignores it.
 calotype doctor [--live] [--profile NAME] [--all-profiles] [--fix] [--json] [--accept-license]
 ```
 
-One line per check, in this order: `project`, `profile`, `license`, `weights`, `engine.url` (or
+One line per check, in this order: `project`, `profile`, `duck.inert` (when a duck profile sets
+`model` or `steps`), `license`, `terms` (when the profile records any), `weights`, `engine.url` (or
 `duck.url` when the project selected the duck engine), `engine`, `vram`, `ollama`, `disk`. Each
 starts with `ok`, `warn`, `FAIL` or `skip`, then the label, then the sentence; the last line is
 `summary  6 ok, 1 warn, 0 FAIL, 2 skip`.

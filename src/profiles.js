@@ -10,6 +10,11 @@
 // so editing either cannot move a seed that the picture would not move with. The version tag moves
 // with the subset, so the change is a named derivation and not a silent reseed.
 //
+// A hosted service has terms, not a weight licence, so a duck profile may record `terms` - a sentence
+// and the URL it was read at - in place of `license`. The field is shown beside a licence and never in
+// its column: this tool does not interpret another party's terms, and a row in the licence table
+// would be this tool claiming to.
+//
 // The hash is what makes a seed reproducible: change a step count and the seed changes with
 // it, which is the honest behavior, because a different step count is a different graph. Change
 // a comment and nothing moves, which is the other half of the same contract.
@@ -33,8 +38,8 @@ export const DUCK_INERT = ['model', 'steps'];
 
 /**
  * The keys a seed may depend on: what the graph reads, in the order it reads them, and nothing
- * a human wrote. `note`, `description`, `expect`, `files`, `name` and `license` are all outside
- * it - editing a comment must not re-render an edition that a resume would otherwise keep.
+ * a human wrote. `note`, `description`, `expect`, `files`, `name`, `license` and `terms` are all
+ * outside it - editing a comment must not re-render an edition that a resume would otherwise keep.
  */
 export const RENDER_KEYS = [
   'model',
@@ -98,6 +103,33 @@ function isPositiveInteger(value) {
 }
 
 /**
+ * The two strings a recorded set of terms has to carry: the sentence a person reads, and where it was
+ * published. Prose about a hosted service's terms is not this tool's to summarize, so it is kept as
+ * written and printed as written.
+ */
+function validateTerms(profile, terms) {
+  const name = profile.name ?? '(unnamed)';
+  if (terms === null || typeof terms !== 'object' || Array.isArray(terms)) {
+    throw new PlanError(`profile ${name}: terms must hold an object with text and url`);
+  }
+  if (typeof terms.text !== 'string' || terms.text.trim() === '') {
+    throw new PlanError(`profile ${name}: terms needs text - the sentence a person reads`);
+  }
+  if (typeof terms.url !== 'string' || terms.url.trim() === '') {
+    throw new PlanError(`profile ${name}: terms needs url - where those terms are published`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(terms.url);
+  } catch {
+    throw new PlanError(`profile ${name}: terms.url ${JSON.stringify(terms.url)} is not an absolute URL`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new PlanError(`profile ${name}: terms.url ${JSON.stringify(terms.url)} is ${parsed.protocol}, and terms are published over http or https`);
+  }
+}
+
+/**
  * Throw a named error rather than returning a list: a profile that cannot describe a render
  * stops the verb that loaded it, and the message says which key is missing.
  */
@@ -107,6 +139,9 @@ export function validateProfile(profile, { provider = 'comfyui' } = {}) {
   }
   for (const key of REQUIRED) {
     if (provider === 'duck' && DUCK_INERT.includes(key)) continue;
+    // A hosted service's terms are not a weight licence: with `terms` recorded, a duck profile needs
+    // no licence of its own. ComfyUI reads weight files, so it keeps the licence and the table.
+    if (provider === 'duck' && key === 'license' && profile.terms !== undefined) continue;
     const value = profile[key];
     const missing = value === undefined || value === null || value === '';
     if (missing) throw new PlanError(`profile ${profile.name ?? '(unnamed)'}: needs ${key}`);
@@ -125,7 +160,8 @@ export function validateProfile(profile, { provider = 'comfyui' } = {}) {
       `profile ${profile.name}: seedPolicy ${JSON.stringify(profile.seedPolicy)} is not supported - only "derived" is`,
     );
   }
-  if (!(profile.license in LICENSES)) {
+  if (profile.terms !== undefined) validateTerms(profile, profile.terms);
+  if (profile.license !== undefined && !(profile.license in LICENSES)) {
     throw new PlanError(`profile ${profile.name}: unknown license ${JSON.stringify(profile.license)}`);
   }
   if (profile.expect !== undefined && typeof profile.expect !== 'object') {

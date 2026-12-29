@@ -179,4 +179,6 @@ in [SECURITY.md](SECURITY.md).
 MIT for this tool. Model weights carry their own licenses, and they differ sharply: FLUX.2
 klein 4B is Apache-2.0, FLUX 3 Image Klein is free for commercial use only below 5M USD
 annual revenue, and FLUX.1 [dev] is non-commercial. `doctor` prints the license of the
-selected profile every time it runs. See `THIRD_PARTY_NOTICES.md`.
+selected profile every time it runs. A profile rendered by a hosted service records that
+service's `terms` instead - a sentence and a URL, printed beside the license - because another
+party's terms are not a license this tool can price. See `THIRD_PARTY_NOTICES.md`.
