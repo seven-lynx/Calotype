@@ -340,6 +340,10 @@ async function renderStep(context, step) {
         seed: step.seed,
         prompt: step.prompt,
         vars: step.vars,
+        // What the bytes were before this tree wrote them: a duck JPEG answer becomes a PNG, and the
+        // sidecar says so, because a PNG's lossless frame around a JPEG's lossy pixels is not vector
+        // art and not a lossless capture. Engines that hand back PNG record nothing here.
+        ...(view.derived === undefined ? {} : { derived: view.derived }),
       },
     });
 

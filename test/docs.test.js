@@ -839,7 +839,7 @@ test('README.md and docs/install.md name the uninstall command and the install-c
 test('docs/install.md documents the optional duck-ai-api engine', () => {
   const body = section(page('install.md'), '## 2. The optional duck-ai-api engine');
   assert.notEqual(body.trim(), '', 'docs/install.md has no duck engine section');
-  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', '<step-stem>.jpg']) {
+  for (const claim of ['engine.provider', 'duck.url', 'gpt-4o-mini', 'GET /health', 'skip', '<step-stem>.png', 'derived']) {
     assert.ok(mentions(body, claim), `docs/install.md duck section does not name ${claim}`);
   }
   assert.doesNotMatch(body, /duck-<id>\./, 'docs/install.md still claims a duck-<id> written file');
@@ -920,6 +920,7 @@ test('docs/user-guide.md documents the duck engine, its config keys and its PNG/
   assert.match(user, /GET \/health/, 'docs/user-guide.md does not say doctor --live probes duck /health');
   assert.match(user, /<step-stem>\.png/, 'docs/user-guide.md does not name the duck PNG output');
   assert.match(user, /<step-stem>\.jpg/, 'docs/user-guide.md does not name the duck JPEG output');
+  assert.match(user, /derived: \{ source: "jpeg", output: "png" \}/, 'docs/user-guide.md does not name the sidecar record');
   assert.doesNotMatch(user, /duck-<id>\./, 'docs/user-guide.md still claims duck-<id> is the written file');
 });
 

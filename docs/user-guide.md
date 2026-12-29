@@ -37,9 +37,9 @@ this and not a node graph"):
 Rendering goes through a local engine service on loopback. ComfyUI is the default; a project can
 instead select the Duck AI API server (`engine.provider: "duck"` or the shorthand `"engine": "duck"`
 in `calotype.json`), which talks to the OpenAI-compatible `POST /v1/images/generations` route at
-`duck.url` (default `http://127.0.0.1:4141`) with `duck.model` (default `gpt-4o-mini`) and writes
-the PNG or JPEG bytes it returns into `runs/<stamp>/images/` (src/engine/choose.js;
-src/engine/duck.js).
+`duck.url` (default `http://127.0.0.1:4141`) with `duck.model` (default `gpt-4o-mini`) and decodes a
+JPEG answer once into a PNG under `runs/<stamp>/images/`, recording in the sidecar that the PNG came
+from a JPEG (src/engine/choose.js; src/engine/duck.js; src/jpeg.js).
 
 Who it is for: someone with a local GPU and ComfyUI who wants a reproducible batch of
 images from a prompt family, without a node graph editor.
@@ -253,7 +253,9 @@ Verbs:
   (comma list). `--dry-run` prints the preflight lines and stops before the first image,
   writing nothing. `--accept-license` records the licence terms as read (`license.ack`) and
   lets a refused licence through. With the duck engine selected, each step's `b64_json` or URL
-  result is written as `<step-stem>.png` or `<step-stem>.jpg` by its magic bytes. Exit 0 (finished
+  result is written as `<step-stem>.png`; a JPEG is decoded once and its sidecar says
+  `derived: { source: "jpeg", output: "png" }`, and a JPEG this build cannot decode is kept as
+  `<step-stem>.jpg` with the reason recorded. Exit 0 (finished
   or paused), 1 (a step failed), 2 (engine absent, asked before the dir is created), 3 (plan),
   4 (aborted or out of budget) (src/run.js; src/engine/duck.js; docs/cli.md "run").
 - `resume [--run STAMP] [--accept-license]` - finishes the steps a run's log does not call
@@ -370,9 +372,10 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
   digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :129, :slugOf).
-  The duck engine's own ref name is `duck-<promptId>.png` or `.jpg`, extension chosen from the
-  returned bytes (src/engine/duck.js); the written file keeps the step stem and takes `.jpg`
-  for JPEG bytes and `.png` otherwise.
+  The duck engine's own ref name is `duck-<promptId>.png`; a JPEG answer is converted before it is
+  named, and one this build refuses keeps `duck-<promptId>.jpg` (src/engine/duck.js,
+  src/jpeg.js). The written file keeps the step stem and takes `.png`, or `.jpg` only for a JPEG
+  that could not be decoded.
 - run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:97).
 
 ## 8. Typical workflows and recipes
@@ -508,6 +511,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | defaultProfile klein-4b-fp8 | src/config.js:17 |
 | duck url 127.0.0.1:4141, model gpt-4o-mini | src/config.js:15; src/engine/choose.js DUCK_URL, DUCK_MODEL |
 | duck accepts PNG or JPEG by magic bytes | src/engine/duck.js imageFormat |
+| a JPEG answer is decoded once and written as PNG, `derived` on the sidecar | src/engine/duck.js pngFromJpeg; src/jpeg.js jpegDecode |
 | boolean flags force/live/help/version/json/logo/accept-license/all-profiles/fix | src/args.js:69 |
 | boolean words true,false,1,0 | src/args.js:157 |
 | per-verb flag grammar | src/args.js:76 VERB_FLAGS |

@@ -70,9 +70,11 @@ The duck engine needs no ComfyUI and no weight files under `engine.home`: `docto
 line is a `skip`, and `doctor --live` probes `GET /health` at `duck.url` and prints the
 duck-ai-api version on the `engine` line. `run` and `resume` fill the same profile graph as for
 ComfyUI and post its prompt and size to `/v1/images/generations`, accepting a `b64_json` field or
-a `url` to fetch once. The answer must be a PNG or JPEG; the bytes are written to
-`runs/<stamp>/images/<step-stem>.png`, or `runs/<stamp>/images/<step-stem>.jpg` when they are JPEG,
-chosen by their magic bytes. A profile size outside duck's
+a `url` to fetch once. The answer must be a PNG or JPEG. A JPEG is decoded once in process and
+written as `runs/<stamp>/images/<step-stem>.png`, with `derived: { source: "jpeg", output: "png" }`
+in the sidecar: the PNG frame is lossless about pixels a JPEG already made lossy, so it is neither
+vector art nor a lossless capture. A JPEG this build cannot decode (progressive, arithmetic-coded,
+CMYK or twelve-bit) is written unchanged as `<step-stem>.jpg` with the reason in `derived`. A profile size outside duck's
 set (`256x256`, `512x512`, `1024x1024`, `1792x1024`, `1024x1792`) is sent as `auto`.
 
 ## 3. Weights

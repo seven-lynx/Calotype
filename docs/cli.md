@@ -441,8 +441,8 @@ report `calotype status` prints.
   behind), 3 (the plan is wrong), 4 (aborted, or out of budget: the log is whole and a `resume`
   finishes it).
 - Writes `runs/<stamp>/run.json`, `runs/<stamp>/events.jsonl`, and
-  `runs/<stamp>/images/NNNN__slug__sSS.png` (or `.jpg` when the duck engine answers JPEG bytes) with
-  a `.json` sidecar beside each image. `run.csv` is
+  `runs/<stamp>/images/NNNN__slug__sSS.png` with a `.json` sidecar beside each image; a duck JPEG
+  answer becomes that PNG, and only a JPEG this build cannot decode is written as `.jpg`. `run.csv` is
   not one of them: the spreadsheet is `calotype run.csv` folding this log, after the fact.
 - The engine is the one `calotype.json` selects. ComfyUI (the default) is submitted through
   `POST /prompt` and polled through `/history`; `engine.provider: "duck"` posts the filled prompt
@@ -450,6 +450,13 @@ report `calotype status` prints.
   `b64_json` or a `url` image in the response, and hands the bytes to the same image writer. A
   timeout, refused connection or non-2xx answer (including the wrapper's `502 upstream_error` when
   `b64_json` is requested but upstream returns only a URL) is an `EngineError` at exit 2.
+- A JPEG answer is decoded once in this process and written as a PNG (`src/jpeg.js` reads baseline
+  8-bit Huffman frames; `src/png.js` writes the frame). The sidecar records
+  `derived: { source: "jpeg", output: "png" }`, because a PNG frame around a JPEG's pixels is
+  lossless about bytes that had already lost colour - it is not vector art and not a lossless
+  capture. A JPEG this build refuses (progressive, arithmetic-coded, CMYK, twelve-bit) is written
+  unchanged as `.jpg` with `derived: { source: "jpeg", output: "jpg", reason }`, so a paid-for image
+  is never thrown away. No SVG is written.
 - Each PNG also carries one `calotype` `tEXt` chunk immediately after IHDR when the payload is
   Latin-1, or an `iTXt` chunk (UTF-8) when it is wider: compact JSON with `version` (1), `seed`,
   `profile` and `prompt`. The chunk is inserted before the bytes are hashed, so the sidecar's
