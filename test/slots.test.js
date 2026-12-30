@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { DEFAULT_SLOT, SLOTS, slotNames, slotOf } from '../src/slots.js';
+import { DEFAULT_SLOT, SLOTS, renderSizeOf, slotNames, slotOf } from '../src/slots.js';
 
 function refuses(fn, pattern) {
   assert.throws(fn, (error) => {
@@ -34,18 +34,21 @@ test('slotOf answers the pixels by name', () => {
     width: 1024,
     height: 576,
     note: 'Videodyne network banner, 16:9',
+    render: { width: 1024, height: 576 },
   });
   assert.deepEqual(slotOf('icon-512'), {
     name: 'icon-512',
     width: 512,
     height: 512,
     note: 'app icon and PWA 512',
+    render: { width: 512, height: 512 },
   });
   assert.deepEqual(slotOf('card'), {
     name: 'card',
     width: 1200,
     height: 630,
     note: 'link and social card, 1200x630',
+    render: { width: 1200, height: 640 },
   });
   assert.equal(DEFAULT_SLOT, 'emblem');
   assert.deepEqual(slotOf(DEFAULT_SLOT), {
@@ -53,7 +56,25 @@ test('slotOf answers the pixels by name', () => {
     width: 1024,
     height: 1024,
     note: 'square emblem, lockup source and 1024 icon',
+    render: { width: 1024, height: 1024 },
   });
+});
+
+test('every render size is a multiple of 16 and no smaller than the slot it feeds', () => {
+  for (const slot of SLOTS) {
+    assert.equal(slot.render.width % 16, 0, `${slot.name} renders at a width the latent grid divides`);
+    assert.equal(slot.render.height % 16, 0, `${slot.name} renders at a height the latent grid divides`);
+    assert.ok(slot.render.width >= slot.width, `${slot.name} renders at least the slot's width`);
+    assert.ok(slot.render.height >= slot.height, `${slot.name} renders at least the slot's height`);
+    assert.ok(slot.render.width - slot.width < 16, `${slot.name} renders at less than one step over`);
+    assert.ok(slot.render.height - slot.height < 16, `${slot.name} renders at less than one step over`);
+  }
+});
+
+test('renderSizeOf reads the render size, and refuses a name slotOf refuses', () => {
+  assert.deepEqual(renderSizeOf('card'), { width: 1200, height: 640 });
+  assert.deepEqual(renderSizeOf('banner'), { width: 1024, height: 576 });
+  refuses(() => renderSizeOf('feed'), /"feed" is not a slot/);
 });
 
 test('an unknown slot is a plan error naming every slot and the default', () => {
