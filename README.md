@@ -120,6 +120,7 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 | [docs/troubleshooting.md](docs/troubleshooting.md) | the sentence you were shown, the exit code that sent you there, and the fix |
 | [docs/prompts.md](docs/prompts.md) | how to write the sentence: order, length, positive framing, text to render, and the sources it rests on |
 | [docs/logo-example.md](docs/logo-example.md) | the logo recipe as two copyable files: a template, a four-row concept grid, and the edition read back |
+| [docs/assets.md](docs/assets.md) | the art-asset recipe: the six slots the other projects vendor, a template, the `assets` commands and their output, and the limits |
 | [docs/install.md](docs/install.md) | ComfyUI, the weights, the optional duck-ai-api engine, Ollama as a sidecar, and what eject looks like when it actually reclaims memory |
 | [docs/compat.md](docs/compat.md) | the engine version, startup flags and per-image time this tree was measured against, and what that leaves untested |
 | [docs/research.md](docs/research.md) | the evidence the design rests on: the Ollama timeline, the model and license matrix with sizes and VRAM, the ComfyUI routes, this machine, dated 2026-12-02 |
@@ -154,6 +155,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | `verify` | re-hashes those images against the sidecar and the log, and exits 1 when one disagrees |
 | `matte` | keys each done image's key color to alpha, writing `.rgba.png` and `.matte.json` beside the sidecar |
 | `contact` | draws the done images into one thumbnail grid, `contact.png` with step numbers burned in, and `contact.md` |
+| `assets` | crops the done images to one project slot under `runs/<stamp>/assets/<slot>/`, with `assets.json` tying each written hash to its render |
 | `eject` | unloads the models and prints the settled GiB the card reclaimed over a settle window |
 | `help` | the whole surface on one screen |
 

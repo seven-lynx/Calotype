@@ -747,6 +747,49 @@ leaves one link line.
 - Writes `contact.png` and `contact.md` beside the log and nothing else; with an existing `critic.md`
   it inserts the sheet link into that page. No config, no engine, no clock.
 
+## calotype assets
+
+```powershell
+calotype assets [--run STAMP] [--slot NAME]
+```
+
+Turns the edition the log calls `done` into files another project can vendor: every done image is
+cropped to the slot's aspect from its center, resampled to the slot's exact pixels, and written under
+`runs/<stamp>/assets/<slot>/` with the render's own stem, so `0001__a-cup__s42.png` lands as
+`assets/emblem/0001__a-cup__s42.png`. `runs/<stamp>/assets/<slot>/assets.json` records the slot
+(`name`, `width`, `height`, `note`) and one entry per written image: the step, the source under
+`images/`, the written file under `assets/`, both `sha256` values, the byte count, the two sides, the
+crop rectangle and whether it was scaled `same`, `down` or `up`. The PNGs, their sidecars, `run.json`
+and the log are never rewritten.
+
+The six slots are the sizes the sibling projects carry: `emblem` 1024x1024 (the square an emblem or
+lockup is drawn at, and the default), `icon-512`, `icon-192`, `tray-32`, `banner` 1024x576 and `card`
+1200x630. A source wider or taller than the slot loses its edges to the center crop; a source smaller
+than the slot is enlarged by a bilinear sample and the `asset` line says `(up)`, so a soft file is
+explained by the record rather than blamed on the model. Render at the slot's own size to keep every
+pixel: a 1024x1024 grid row writes `--slot emblem` with no resample at all.
+
+Output is warnings first, then a `skip` line per frame the codec could not read, then one `asset` line
+per written file - `asset   runs/<stamp>/assets/banner/0001__a-cup__s42.png  1024x576 from 2048x2048 (down)`
+- and `wrote   runs/<stamp>/assets/banner/ - 2 images at 1024x576`. A `.jpg` step is a `skip` line,
+because the crop reads PNG pixels; the manifest still lands, with the images it did write.
+
+`--key '#RRGGBB'` makes that color transparent before the crop, so an icon or a badge keeps its soft
+edges: the alpha is resampled with the color instead of being punched after, and the line gains a
+`, N keyed` count - the number of source pixels that matched. `assets.json` records `key` and `tolerance`
+for the run and the count on each image. A tolerance with no key is refused, because it would decide
+nothing.
+
+- `--run STAMP` - which run. The default is the newest in `runs/`.
+- `--slot NAME` - one of `emblem`, `icon-512`, `icon-192`, `tray-32`, `banner` or `card`. Anything else
+  is a plan error that lists the table. Default `emblem`.
+- `--key '#RRGGBB'` - the background color to key out, as `matte` reads it; nothing keyed without it.
+- `--tolerance N` - the greatest channel difference that still counts as the key, 0..255, default 0.
+- Exits 0 (a pass, including codec skips), 3 (an unknown slot, no run, an unknown stamp, a run with
+  nothing done, a malformed `--key` or `--tolerance`, a tolerance with no key, or a done step whose
+  image or sidecar is gone), or 2 when a file cannot be read.
+- Writes `assets/<slot>/` under the run and nothing else. No config, no engine, no clock.
+
 ## calotype eject
 
 ```powershell

@@ -201,6 +201,10 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'contact records the profile'],
   ['## exit 3 - the plan is wrong', 'names no profile, so the sheet has nothing to say'],
   ['## exit 3 - the plan is wrong', 'contact draws the edition the record describes, or none of it'],
+  ['## exit 3 - the plan is wrong', 'is not a slot'],
+  ['## exit 3 - the plan is wrong', 'there is nothing to write yet'],
+  ['## exit 3 - the plan is wrong', 'assets writes the edition the record describes'],
+  ['## exit 3 - the plan is wrong', 'assets has no --key to apply --tolerance to'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
@@ -281,6 +285,15 @@ test('the README Status has a row per verb, and calls none of them unwritten', (
     /not written|unwritten|coming soon/i,
     'the README Status still calls something unwritten, and every verb it lists works',
   );
+});
+
+test('docs/assets.md names every slot the table holds, with the command that writes one', () => {
+  const body = page('assets.md');
+  for (const slot of ['emblem', 'icon-512', 'icon-192', 'tray-32', 'banner', 'card']) {
+    assert.ok(body.includes(`\`${slot}\``), `docs/assets.md never names the ${slot} slot`);
+  }
+  assert.match(body, /calotype assets --slot emblem/, 'docs/assets.md has no assets command');
+  assert.match(body, /calotype assets --slot icon-512 --key/, 'docs/assets.md has no keyed command');
 });
 
 test('the README docs table links every page in docs/', () => {

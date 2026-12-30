@@ -17,6 +17,7 @@ import { eject } from './control.js';
 import { doctor } from './doctor.js';
 import { engineForConfig } from './engine/choose.js';
 import { EnvironmentError, PlanError } from './errors.js';
+import { assetsEdition } from './assets.js';
 import { expand } from './expand.js';
 import { exportEdition, reviewEdition, runCsv, verifyEdition } from './evidence.js';
 import { graphReport } from './graph.js';
@@ -93,6 +94,10 @@ usage
         [--tolerance N]               0 to 255, greatest channel difference (default 0)
   calotype contact [--run STAMP]      draw the done images as one thumbnail grid: contact.png
         [--size N]                    thumbnail edge in pixels, 32 to 512 (default 160)
+  calotype assets [--run STAMP]       crop the done images to one project slot: assets/<slot>/
+        [--slot NAME]                 emblem, icon-512, icon-192, tray-32, banner, card (default: emblem)
+        [--key '#RRGGBB']             and key this color transparent before the crop
+        [--tolerance N]               0 to 255, greatest channel difference (default 0)
   calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -118,6 +123,7 @@ a project holds
                       and critic.md, once a vision model has read the images back
                       and contact.png, once the edition is drawn as a contact sheet
                       and contact.md, the profile and step order the sheet records
+                      and assets/<slot>/, the edition at one project's size, with assets.json
 
 exit codes
   0 done   1 a check failed   2 environment error   3 plan error   4 budget stop
@@ -431,6 +437,23 @@ export async function main(
         root,
         run: typeof opts.run === 'string' ? opts.run : '',
         size: typeof opts.size === 'string' ? opts.size : '',
+      });
+      printLines(streams.out, result.lines);
+      return result.code;
+    }
+
+    if (verb === 'assets') {
+      // The edition at a project's slot: the log names the steps, `slots.js` the pixels and `frame.js`
+      // the crop, so there is no config, engine or clock - the render is already on disk. Exit 3 is a
+      // slot the table does not hold, a run with nothing done, or a done step whose files are gone; a
+      // frame the PNG codec cannot read is a `skip` line and still exits 0, as `matte` and `verify` do.
+      // `--key` keys the frame before the crop, so alpha is resampled with the color.
+      const result = assetsEdition({
+        root,
+        run: typeof opts.run === 'string' ? opts.run : '',
+        slot: typeof opts.slot === 'string' ? opts.slot : '',
+        key: typeof opts.key === 'string' ? opts.key : '',
+        tolerance: typeof opts.tolerance === 'string' ? opts.tolerance : '',
       });
       printLines(streams.out, result.lines);
       return result.code;

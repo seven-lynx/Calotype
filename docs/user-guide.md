@@ -299,6 +299,20 @@ Verbs:
   manifest naming no profile, a bad `--size`, or a done step whose image or sidecar is
   gone, or 2 when a file cannot be read (src/contact.js contactSheet; docs/cli.md
   "contact").
+- `assets [--run STAMP] [--slot NAME] [--key '#RRGGBB'] [--tolerance N]` - crops every done image to
+  one project slot's aspect from its center, resamples it to the slot's exact pixels, and writes it
+  under `runs/<stamp>/assets/<slot>/` with the render's own stem, plus `assets.json` recording the
+  step, the source and written files, both hashes, the crop and whether it was scaled `same`, `down`
+  or `up`. `--slot` is `emblem` (1024x1024, the default), `icon-512`, `icon-192`, `tray-32`, `banner`
+  (1024x576) or `card` (1200x630); any other name is a plan error listing the six. `--key` makes that
+  color transparent before the crop - the alpha is resampled with the color, so an icon or badge keeps
+  its soft edges - and `--tolerance` is the greatest channel difference that still counts, 0..255,
+  default 0; a tolerance with no key is a plan error. Exit 0 (including codec skips), 3 for an unknown
+  slot, no run, an unknown stamp, nothing done, a bad key or tolerance, or a done step whose image or
+  sidecar is gone, or 2 when a file cannot be read. Writes `assets/<slot>/` under the run and nothing
+  else, never the source image, its sidecar or the log (src/assets.js assetsEdition; src/slots.js;
+  src/frame.js coverFrame; src/key.js keyFrame; docs/cli.md "assets"). The art-asset recipe, with
+  the project each slot comes from, is [docs/assets.md](assets.md).
 - `eject [--wait MS]` - `/system_stats`, `POST /free`, then `/system_stats` every 250 ms
   for up to 2000 ms by default until free VRAM rises and holds or the window expires;
   prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number

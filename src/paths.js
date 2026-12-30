@@ -113,6 +113,26 @@ export function contactMdPath(root, stamp) {
   return path.join(runDir(root, stamp), CONTACT_MD);
 }
 
+/**
+ * A slot's picture is derived from a done render and rewritten whole: it sits under `assets/<slot>/` so
+ * two slots of one edition never overwrite each other, and the manifest beside the images is the record
+ * that ties every written hash to the render it came from.
+ */
+export const ASSETS_DIR = 'assets';
+export const ASSET_JSON = 'assets.json';
+
+export function assetsDir(root, stamp, slot) {
+  return path.join(runDir(root, stamp), ASSETS_DIR, slot);
+}
+
+export function assetJsonPath(root, stamp, slot) {
+  return path.join(assetsDir(root, stamp, slot), ASSET_JSON);
+}
+
+export function assetImagePath(root, stamp, slot, stem) {
+  return path.join(assetsDir(root, stamp, slot), `${stem}.png`);
+}
+
 export function configPath(root = process.cwd()) {
   return path.join(root, CONFIG_FILE);
 }
