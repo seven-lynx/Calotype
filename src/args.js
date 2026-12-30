@@ -130,6 +130,11 @@ export const VERB_FLAGS = {
   // which run - the stamp `verify`, `matte` and `export` take - and the thumbnail edge. `--size`
   // changes the sheet's pixels and its `contact.md` record, never the edition it reads.
   contact: { booleans: [], values: ['run', 'size'] },
+  // `assets` writes the done edition at one project slot under `runs/<stamp>/assets/<slot>/`, so the
+  // flags it reads are which run - the stamp `verify`, `matte` and `contact` take - and which slot. The
+  // table is `src/slots.js`; a name it does not hold is refused there with the list, never defaulted
+  // here. No `--out`: an asset belongs under the run it was cropped from, and `export` copies a tree.
+  assets: { booleans: [], values: ['run', 'slot'] },
   // `run` renders the edition `plan` priced: `--template` and `--vars` choose it the same way, and
   // `--select` and `--from` narrow the grid through the same reader, so the count `plan` prints is
   // the count this verb renders. `--limit` renders a prefix of that edition, which is how a first

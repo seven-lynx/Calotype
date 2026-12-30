@@ -154,6 +154,7 @@ Every verb `calotype help` lists works, and a verb appears there only once it do
 | `verify` | re-hashes those images against the sidecar and the log, and exits 1 when one disagrees |
 | `matte` | keys each done image's key color to alpha, writing `.rgba.png` and `.matte.json` beside the sidecar |
 | `contact` | draws the done images into one thumbnail grid, `contact.png` with step numbers burned in, and `contact.md` |
+| `assets` | crops the done images to one project slot under `runs/<stamp>/assets/<slot>/`, with `assets.json` tying each written hash to its render |
 | `eject` | unloads the models and prints the settled GiB the card reclaimed over a settle window |
 | `help` | the whole surface on one screen |
 

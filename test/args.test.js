@@ -115,10 +115,11 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual([...booleanNames('doctor')].sort(), ['accept-license', 'all-profiles', 'fix', 'help', 'json', 'live', 'version']);
   assert.deepEqual([...booleanNames('init')].sort(), ['force', 'help', 'prompt-csv', 'version']);
   assert.deepEqual([...booleanNames('nonesuch')].sort(), ['help', 'version']);
-  assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['contact', 'critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'matte', 'note', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
+  assert.deepEqual(Object.keys(VERB_FLAGS).sort(), ['assets', 'contact', 'critic', 'doctor', 'eject', 'expand', 'export', 'graph', 'help', 'init', 'matte', 'note', 'plan', 'resume', 'run', 'run.csv', 'status', 'verify']);
   assert.deepEqual(VERB_FLAGS.note, { booleans: [], values: ['run'] });
   assert.deepEqual(VERB_FLAGS.graph, { booleans: [], values: [] });
   assert.deepEqual(VERB_FLAGS.contact, { booleans: [], values: ['run', 'size'] });
+  assert.deepEqual(VERB_FLAGS.assets, { booleans: [], values: ['run', 'slot'] });
   assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'all-profiles', 'fix', 'force', 'help', 'json', 'live', 'logo', 'version']);
 });
 
