@@ -11,6 +11,7 @@ import test from 'node:test';
 import { main } from '../src/cli.js';
 import { PlanError } from '../src/errors.js';
 import { plan } from '../src/plan.js';
+import { hashProfile } from '../src/profiles.js';
 import { fakeEngine } from './fake-engine.js';
 import { CONFIG, PROJECT, PROFILE, makeRoot, read, remove, write } from './tree.js';
 
@@ -26,6 +27,14 @@ function capture() {
     out,
     err,
   };
+}
+
+function refuses(fn, pattern) {
+  assert.throws(fn, (error) => {
+    assert.equal(error.name, 'PlanError');
+    assert.match(error.message, pattern);
+    return true;
+  });
 }
 
 function project(t, extra = {}) {
@@ -829,3 +838,57 @@ test('one template and one grid are the default, with no --template or --vars', 
   assert.equal(await main(['plan'], streams, root), 0, err.join('\n'));
   assert.ok(out.some((line) => line.startsWith('plan    templates/smoke.md x vars/example.csv')));
 });
+
+test('render: card prices the edition at the slot size, with a hash computed from it', (t) => {
+  const root = project(t, {
+    'templates/card.md': '---\nprofile: klein-4b-fp8\nrender: card\n---\n{{surface}}, centered, filling the frame\n',
+  });
+
+  const priced = plan({ root, template: 'card', vars: 'example' });
+  assert.equal(priced.code, 0);
+  assert.deepEqual([priced.profile.width, priced.profile.height], [1200, 640]);
+  assert.equal(priced.profile.hash, hashProfile(priced.profile), 'the hash follows the size the edition renders at');
+  const printed = priced.lines.join('\n');
+  assert.match(printed, /at klein-4b-fp8 - 1200x640, 4 steps, 1 row/);
+  assert.match(printed, /of 1200x640: the raw size/);
+
+  const plain = plan({ root, template: 'smoke', vars: 'example' });
+  assert.notEqual(priced.steps[0].seed, plain.steps[0].seed, 'the size is a render input, so the seed moves');
+});
+
+test('an unknown preset, a duck profile and two pairs at two presets are refused', async (t) => {
+  const unknown = project(t, {
+    'templates/bad.md': '---\nprofile: klein-4b-fp8\nrender: feed\n---\n{{surface}}\n',
+  });
+  refuses(() => plan({ root: unknown, template: 'bad', vars: 'example' }), /"feed" is not a slot/);
+
+  const mixed = project(t, {
+    'templates/card.md': '---\nprofile: klein-4b-fp8\nrender: card\n---\n{{surface}}\n',
+    'templates/plain.md': '---\nprofile: klein-4b-fp8\n---\n{{surface}}\n',
+  });
+  refuses(
+    () => plan({ root: mixed, template: ['card', 'plain'], vars: ['example', 'example'] }),
+    /one edition renders at one size/,
+  );
+
+  const duck = makeRoot();
+  t.after(() => remove(duck));
+  assert.equal(await main(['init'], capture().streams, duck), 0);
+  const config = JSON.parse(read(duck, 'calotype.json'));
+  write(duck, {
+    'calotype.json': `${JSON.stringify(
+      {
+        ...config,
+        engine: { ...config.engine, provider: 'duck' },
+        duck: { url: 'http://127.0.0.1:4141', model: 'gpt-4o-mini' },
+      },
+      null,
+      2,
+    )}\n`,
+    'templates/carded.md': '---\nprofile: klein-4b-fp8\nrender: card\n---\n{{surface}}\n',
+  });
+  const { streams, err } = capture();
+  assert.equal(await main(['plan', '--template', 'carded'], streams, duck), 3);
+  assert.match(err.join('\n'), /render: card names a size, and the duck service returns the size it chooses/);
+});
+
