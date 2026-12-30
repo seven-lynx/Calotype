@@ -287,6 +287,15 @@ test('the README Status has a row per verb, and calls none of them unwritten', (
   );
 });
 
+test('docs/assets.md names every slot the table holds, with the command that writes one', () => {
+  const body = page('assets.md');
+  for (const slot of ['emblem', 'icon-512', 'icon-192', 'tray-32', 'banner', 'card']) {
+    assert.ok(body.includes(`\`${slot}\``), `docs/assets.md never names the ${slot} slot`);
+  }
+  assert.match(body, /calotype assets --slot emblem/, 'docs/assets.md has no assets command');
+  assert.match(body, /calotype assets --slot icon-512 --key/, 'docs/assets.md has no keyed command');
+});
+
 test('the README docs table links every page in docs/', () => {
   const readme = file('README.md');
   const pages = readdirSync(DOCS)

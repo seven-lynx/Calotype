@@ -311,7 +311,8 @@ Verbs:
   slot, no run, an unknown stamp, nothing done, a bad key or tolerance, or a done step whose image or
   sidecar is gone, or 2 when a file cannot be read. Writes `assets/<slot>/` under the run and nothing
   else, never the source image, its sidecar or the log (src/assets.js assetsEdition; src/slots.js;
-  src/frame.js coverFrame; src/key.js keyFrame; docs/cli.md "assets").
+  src/frame.js coverFrame; src/key.js keyFrame; docs/cli.md "assets"). The art-asset recipe, with
+  the project each slot comes from, is [docs/assets.md](assets.md).
 - `eject [--wait MS]` - `/system_stats`, `POST /free`, then `/system_stats` every 250 ms
   for up to 2000 ms by default until free VRAM rises and holds or the window expires;
   prints the settled GiB reclaimed and the elapsed wait. `--wait` takes a whole number
