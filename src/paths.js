@@ -133,6 +133,14 @@ export function assetImagePath(root, stamp, slot, stem) {
   return path.join(assetsDir(root, stamp, slot), `${stem}.png`);
 }
 
+/**
+ * Where `assets --into DIR` writes: the operator's directory, resolved against the project root, so a
+ * relative path is read from the tree the verb was pointed at and an absolute one lands where it says.
+ */
+export function assetIntoTarget(root, into) {
+  return path.resolve(root, into);
+}
+
 export function configPath(root = process.cwd()) {
   return path.join(root, CONFIG_FILE);
 }

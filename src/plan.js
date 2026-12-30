@@ -35,7 +35,8 @@ import {
   templatesDir,
   varsDir,
 } from './paths.js';
-import { duckInert, loadProfile, licenseOf } from './profiles.js';
+import { duckInert, hashProfile, loadProfile, licenseOf } from './profiles.js';
+import { slotOf } from './slots.js';
 import { engineProvider } from './engine/choose.js';
 import { lintPrompt, parseLintMeta, quotedRuns, warningLines } from './prompt.js';
 import { seed } from './seed.js';
@@ -374,10 +375,41 @@ export function plan(options = {}) {
   let loaded = null;
   let profileName = '';
   let firstWhere = '';
+  let renderFirst = null;
 
   for (const pair of pairs) {
     const source = choose({ dir: templatesDir(root), kind: 'template', name: pair.template });
     const parsed = parseTemplate(readFileSync(source.file, 'utf8'), { file: source.where });
+
+    // `render: NAME` is the preset: the edition is priced at the slot's own render size instead of the
+    // profile's, and the template asks for it once. An unknown name is `slots.js`'s refusal, a duck
+    // profile cannot honor one because the service returns the size it chooses, and two pairs naming
+    // different presets are two editions, not one - a run writes one size into its manifest.
+    const asked = parsed.meta.render === undefined ? '' : String(parsed.meta.render).trim();
+    let preset = null;
+    if (asked !== '') {
+      try {
+        preset = slotOf(asked);
+      } catch (error) {
+        if (error instanceof PlanError) {
+          throw new PlanError(`${source.where}: render: ${asked} - ${error.message}`);
+        }
+        throw error;
+      }
+    }
+    if (preset !== null && provider === 'duck') {
+      throw new PlanError(
+        `${source.where}: render: ${asked} names a size, and the duck service returns the size it chooses - ` +
+          'drop the line, or render at a ComfyUI profile',
+      );
+    }
+    if (renderFirst === null) renderFirst = { name: asked, where: source.where };
+    else if (asked !== renderFirst.name) {
+      throw new PlanError(
+        `${source.where}: render: ${asked === '' ? 'nothing' : asked} and ${renderFirst.where}: ` +
+          `render: ${renderFirst.name === '' ? 'nothing' : renderFirst.name} - one edition renders at one size`,
+      );
+    }
 
     const named = parsed.meta.profile || settings.defaultProfile || '';
     if (named === '') {
@@ -389,6 +421,17 @@ export function plan(options = {}) {
       profileName = named;
       firstWhere = source.where;
       loaded = loadProfile(root, profileName, { provider });
+      // The preset replaces the profile's two sides for this edition and the hash is taken again: the
+      // size is a render input in `renderSubset`, so a stale hash would name an edition this run is not
+      // drawing, and `resume` compares that hash to know it is finishing the same one.
+      if (preset !== null) {
+        const sized = { ...loaded, width: preset.render.width, height: preset.render.height };
+        sized.hash = hashProfile(sized, { provider });
+        // The preset's name rides beside the size so a manifest names the choice and not only its
+        // numbers: a reader of `run.json` sees `slot: "card"` and can find the table that defined it.
+        sized.slot = preset.name;
+        loaded = sized;
+      }
       // A duck render reads the prompt and the size. A profile that still carries a weight name or a
       // step count records a graph the service cannot read, and the seed no longer follows either, so
       // the sentence is a warning beside the price: the profile is not wrong, it is describing another

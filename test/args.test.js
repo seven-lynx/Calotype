@@ -119,7 +119,7 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual(VERB_FLAGS.note, { booleans: [], values: ['run'] });
   assert.deepEqual(VERB_FLAGS.graph, { booleans: [], values: [] });
   assert.deepEqual(VERB_FLAGS.contact, { booleans: [], values: ['run', 'size'] });
-  assert.deepEqual(VERB_FLAGS.assets, { booleans: [], values: ['run', 'slot', 'key', 'tolerance'] });
+  assert.deepEqual(VERB_FLAGS.assets, { booleans: [], values: ['run', 'slot', 'key', 'tolerance', 'into'] });
   assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'all-profiles', 'fix', 'force', 'help', 'json', 'live', 'logo', 'version']);
 });
 

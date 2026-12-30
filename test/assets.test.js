@@ -6,7 +6,8 @@
 // asset is a second file and never a rewrite of the edition's own record.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
 import { assetsEdition } from '../src/assets.js';
@@ -243,4 +244,42 @@ test('a tolerance with no key is refused, and a malformed key or tolerance is a 
   refuses(() => assetsEdition({ root, tolerance: '5' }), /has no --key to apply --tolerance to/);
   refuses(() => assetsEdition({ root, key: 'magenta' }), /is not a #RRGGBB color/);
   refuses(() => assetsEdition({ root, key: '#FF00FF', tolerance: 'abc' }), /is not a whole number from 0 to 255/);
+});
+
+test('--into writes the slot straight into a project folder, with the bare name in the manifest', (t) => {
+  const root = project(t);
+  const names = edition(root);
+
+  const result = assetsEdition({ root, slot: 'card', into: 'editions/card' });
+
+  assert.equal(result.code, 0);
+  assert.equal(result.files, 2);
+  const dir = path.join(root, 'editions', 'card');
+  assert.deepEqual(pngSize(readFileSync(path.join(dir, `${names[0]}.png`))), {
+    ok: true,
+    width: 1200,
+    height: 630,
+  });
+  const manifest = JSON.parse(readFileSync(path.join(dir, 'assets.json'), 'utf8'));
+  assert.equal(manifest.into, 'editions/card');
+  assert.equal(manifest.slot.name, 'card');
+  assert.equal(manifest.images[0].file, `${names[0]}.png`);
+  assert.equal(existsSync(assetsDir(root, STAMP, 'card')), false, 'nothing lands under the run');
+});
+
+test('--into refuses a folder that holds anything, a file, and a target inside runs/', (t) => {
+  const root = project(t);
+  edition(root);
+  const full = path.join(root, 'editions', 'full');
+  mkdirSync(full, { recursive: true });
+  writeFileSync(path.join(full, 'old.png'), 'x');
+  refuses(() => assetsEdition({ root, slot: 'card', into: 'editions/full' }), /already holds 1 file/);
+
+  writeFileSync(path.join(root, 'editions', 'card.png'), 'x');
+  refuses(() => assetsEdition({ root, slot: 'card', into: 'editions/card.png' }), /is a file, and assets writes into a directory/);
+
+  refuses(
+    () => assetsEdition({ root, slot: 'card', into: `runs/${STAMP}/out` }),
+    /resolves inside runs\//,
+  );
 });

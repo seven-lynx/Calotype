@@ -16,7 +16,7 @@
 // Nothing here opens a socket or reads the clock: the verb reads the log, the images and one flag, and
 // writes one directory per slot.
 
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { EnvironmentError, PlanError } from './errors.js';
@@ -27,13 +27,17 @@ import { keyFrame, keyOf, toleranceOf } from './key.js';
 import { NAME_PATTERN } from './naming.js';
 import {
   ASSETS_DIR,
+  ASSET_JSON,
   EVENTS_FILE,
   IMAGES_DIR,
   RUNS_DIR,
   assetImagePath,
+  assetIntoTarget,
   assetJsonPath,
+  assetsDir,
   eventsPath,
   imagePath,
+  runsDir,
   sidecarPath,
 } from './paths.js';
 import { pngRead, pngWrite } from './png.js';
@@ -117,7 +121,7 @@ function rgbaOf(frame) {
  * and a done step whose files are gone, all at exit 3.
  */
 export function assetsEdition(options = {}) {
-  const { root = process.cwd(), run = '', slot = '', key = '', tolerance = '' } = options;
+  const { root = process.cwd(), run = '', slot = '', key = '', tolerance = '', into = '' } = options;
   const chosen = slotOf(slot === '' ? DEFAULT_SLOT : slot);
   // A key makes the alpha at the frame's own size, before the crop, so a soft edge keeps its gradient:
   // `keyFrame` edits a copy of the frame's alpha and `coverFrame` then carries that alpha through the
@@ -127,6 +131,34 @@ export function assetsEdition(options = {}) {
   const range = toleranceOf(tolerance);
   if (colour === null && range !== 0) {
     throw new PlanError('assets has no --key to apply --tolerance to - name the color, or drop the tolerance');
+  }
+
+  // Where the slot lands. Without `--into` it is the run's own `assets/<slot>/`; with it, the folder a
+  // project vendors, written once: a directory that already holds anything is half an asset folder and
+  // is refused, a file is refused, and a target inside `runs/` is refused because that is the tree this
+  // verb reads. The three are the rules `export --out` already holds, for the same reasons.
+  const typedInto = String(into ?? '').trim();
+  let target = null;
+  if (typedInto !== '') {
+    const resolved = assetIntoTarget(root, typedInto);
+    const inside = path.relative(runsDir(root), resolved);
+    if (inside === '' || (!inside.startsWith('..') && !path.isAbsolute(inside))) {
+      throw new PlanError(
+        `${typedInto} resolves inside ${RUNS_DIR}/, where the run's own files live - ` +
+          `assets writes a slot out, so name a target outside ${RUNS_DIR}/`,
+      );
+    }
+    if (isFile(resolved)) {
+      throw new PlanError(`${typedInto} is a file, and assets writes into a directory`);
+    }
+    if (existsSync(resolved)) {
+      const held = readdirSync(resolved).length;
+      if (held > 0) {
+        const files = held === 1 ? 'file' : 'files';
+        throw new PlanError(`${typedInto} already holds ${held} ${files} - an asset folder is never merged into half of one`);
+      }
+    }
+    target = { dir: resolved, where: typedInto, into: typedInto };
   }
   const stamp = chooseStamp(root, run, 'there is nothing to write yet');
 
@@ -145,7 +177,9 @@ export function assetsEdition(options = {}) {
   let skipped = 0;
   for (const one of planned) {
     const sourceWhere = `${RUNS_DIR}/${stamp}/${IMAGES_DIR}/${path.basename(one.image)}`;
-    const targetWhere = `${RUNS_DIR}/${stamp}/${ASSETS_DIR}/${chosen.name}/${one.stem}.png`;
+    const dir = target === null ? assetsDir(root, stamp, chosen.name) : target.dir;
+    const where = target === null ? `${RUNS_DIR}/${stamp}/${ASSETS_DIR}/${chosen.name}` : target.where;
+    const targetWhere = `${where}/${one.stem}.png`;
     let data;
     try {
       data = readFileSync(one.image);
@@ -174,11 +208,11 @@ export function assetsEdition(options = {}) {
       continue;
     }
 
-    writeAtomic(assetImagePath(root, stamp, chosen.name, one.stem), encoded.bytes);
+    writeAtomic(path.join(dir, `${one.stem}.png`), encoded.bytes);
     images.push({
       step: one.step,
       source: `${IMAGES_DIR}/${one.name}`,
-      file: `${ASSETS_DIR}/${chosen.name}/${one.stem}.png`,
+      file: target === null ? `${ASSETS_DIR}/${chosen.name}/${one.stem}.png` : `${one.stem}.png`,
       sourceSha256: sha256(data),
       sha256: sha256(encoded.bytes),
       bytes: encoded.bytes.length,
@@ -201,16 +235,20 @@ export function assetsEdition(options = {}) {
     version: ASSET_VERSION,
     stamp,
     slot: { name: chosen.name, width: chosen.width, height: chosen.height, note: chosen.note },
+    ...(target === null ? {} : { into: target.into }),
     key: colour === null ? null : colour.hex,
     tolerance: range,
     images,
   };
-  writeAtomic(assetJsonPath(root, stamp, chosen.name), `${JSON.stringify(manifest, null, 2)}\n`);
+  const manifestFile =
+    target === null ? assetJsonPath(root, stamp, chosen.name) : path.join(target.dir, ASSET_JSON);
+  writeAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
 
   const count = images.length === 1 ? 'image' : 'images';
   const skipNote = skipped === 0 ? '' : `, ${skipped} skip`;
+  const landing = target === null ? `${RUNS_DIR}/${stamp}/${ASSETS_DIR}/${chosen.name}` : target.where;
   lines.push(
-    `${'wrote'.padEnd(LABEL_WIDTH)}${RUNS_DIR}/${stamp}/${ASSETS_DIR}/${chosen.name}/ - ${images.length} ${count} at ` +
+    `${'wrote'.padEnd(LABEL_WIDTH)}${landing}/ - ${images.length} ${count} at ` +
       `${chosen.width}x${chosen.height}${skipNote}`,
   );
   return {

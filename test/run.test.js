@@ -1258,3 +1258,32 @@ test('the flag on a permitted licence records no acceptance, because there were 
   const types = readEvents(eventsPath(root, onlyStamp(root))).events.map((event) => event.type);
   assert.equal(types.includes('license.ack'), false);
 });
+
+test('a render: card template submits 1200x640, records the preset, and a resume at another preset refuses', async (t) => {
+  const root = await project(t);
+  const card = (slot) => ({
+    'templates/card.md': `---\nprofile: klein-4b-fp8\nrender: ${slot}\n---\n{{product}} on {{surface}}, centered, filling the frame\n`,
+  });
+  write(root, card('card'));
+
+  const first = await render(root, ['run', '--template', 'card']);
+  assert.equal(first.code, 0, first.err.join('\n'));
+  const stamp = onlyStamp(root);
+  const submitted = first.engine.calls.submits[0];
+  assert.deepEqual(
+    [submitted.schedule.inputs.width, submitted.schedule.inputs.height],
+    [1200, 640],
+    'the graph is filled at the slot size, not the profile size',
+  );
+
+  const { manifest } = manifestAndState(root, stamp);
+  assert.equal(manifest.profile.slot, 'card');
+  assert.match(manifest.profile.hash, /^[0-9a-f]{64}$/);
+  const sidecar = JSON.parse(readFileSync(path.join(imagesDir(root, stamp), shots(root, stamp).sidecars[0]), 'utf8'));
+  assert.deepEqual([sidecar.width, sidecar.height], [1200, 640]);
+
+  write(root, card('banner'));
+  const again = await render(root, ['resume']);
+  assert.equal(again.code, 3);
+  assert.match(again.err.join('\n'), /changed since runs\/.*\/run\.json was written/);
+});

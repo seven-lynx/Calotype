@@ -245,6 +245,14 @@ comparison a grid exists for, not an accident to collapse.
   list longer than the graph's limit is refused at exit 3. The shipped `graphs/flux2.json` supports
   up to 10 reference images on FLUX.2 klein 4B (Apache-2.0); FLUX.2 and FLUX.1 dev variants are
   non-commercial, so commercial reference work stays on the klein model.
+- `render: NAME` - a template's frontmatter key naming one of the slots `assets` writes (`emblem`,
+  `icon-512`, `icon-192`, `tray-32`, `banner`, `card`). The edition is priced at the slot's render
+  size - its own pixels rounded up to the 16 a FLUX latent grid divides, so `card` is 1200x640 - and
+  the profile hash is taken again over that size, because the size is a seed input and the number in
+  `run.json` has to describe the edition actually drawn. Without the key, the profile's own
+  `width`/`height` price the edition. A name outside the table exits 3 with the six; a duck profile
+  exits 3 because the service returns the size it chooses; two pairs naming different presets exit 3
+  because one edition renders at one size.
 - `--select NAME[,NAME]` - price only the rows named, by the first column's row name - the slug a
   person types and the filename carries. Rows come back in grid order whatever order the names were
   written in, and a name no row carries is exit 3 naming the flag. A grid holding two rows of one
@@ -263,7 +271,8 @@ comparison a grid exists for, not an accident to collapse.
   more, a grid with two rows of one name, a plan over `maxCells` or a malformed `maxCells`, a profile
   that cannot be loaded, a licence the table does not allow and `--accept-license`
   has not answered, unequal repeated pair counts, templates naming different profiles, a cross
-  grid that names no grid, shares a column with the primary grid, or is the same grid as `--vars`).
+  grid that names no grid, shares a column with the primary grid, or is the same grid as `--vars`,
+  a `render:` naming no slot, a `render:` on a duck profile, or two pairs naming two presets).
 - Writes nothing, opens no socket and reads no clock. A plan printed twice prints the same bytes. The
   manifests and logs under `runs/` are read for the measured fallback and are never written.
 
@@ -402,7 +411,8 @@ kill can leave a step the fold calls underway - never an image the log never men
 
 Two files land before the first image: `run.json` (every template pair's template and grid hashes
 under `editions`, with the first pair repeated at top level, `maxMinutes` - the whole-minute budget
-`--max-minutes` named, or `null` - the profile's license and render hash, the engine's version, the
+`--max-minutes` named, or `null` - the profile's license and render hash, `profile.slot` when the
+template's `render:` named a preset, the engine's version, the
 weight files) and `events.jsonl`. `run.json` is rewritten after the loop with
 the counts the fold reports, and with `endedAt` only for a run the log says ended. The output is the
 warnings - the same `warn` and `accepted` lint lines `plan` prints
@@ -780,6 +790,13 @@ edges: the alpha is resampled with the color instead of being punched after, and
 for the run and the count on each image. A tolerance with no key is refused, because it would decide
 nothing.
 
+`--into DIR` writes the slot straight into the folder the project vendors instead of the run's own
+`assets/<slot>/`: the same PNGs and `assets.json` at the top of DIR, with each image's `file` the bare
+name and `into` naming the directory, because a file sitting in a project is not described by a path
+under someone else's `runs/`. A relative DIR is read from the project root. It has to be a directory
+that holds nothing - half an asset folder is not one - and it has to sit outside `runs/`, the tree
+this verb reads. Nothing is written under the run in that case.
+
 - `--run STAMP` - which run. The default is the newest in `runs/`.
 - `--slot NAME` - one of `emblem`, `icon-512`, `icon-192`, `tray-32`, `banner` or `card`. Anything else
   is a plan error that lists the table. Default `emblem`.
@@ -787,8 +804,10 @@ nothing.
 - `--tolerance N` - the greatest channel difference that still counts as the key, 0..255, default 0.
 - Exits 0 (a pass, including codec skips), 3 (an unknown slot, no run, an unknown stamp, a run with
   nothing done, a malformed `--key` or `--tolerance`, a tolerance with no key, or a done step whose
-  image or sidecar is gone), or 2 when a file cannot be read.
-- Writes `assets/<slot>/` under the run and nothing else. No config, no engine, no clock.
+  image or sidecar is gone, and an `--into` that holds anything, is a file, or resolves inside `runs/`),
+  or 2 when a file cannot be read.
+- Writes `assets/<slot>/` under the run, or DIR when `--into` names one, and nothing else. No config,
+  no engine, no clock.
 
 ## calotype eject
 

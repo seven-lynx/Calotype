@@ -8,6 +8,11 @@
 // digit from a file that letterboxes in the app that vendors it, and nothing on disk would say so. The
 // table is frozen and the names are matched as written, so an alias cannot become a second spelling for
 // one file.
+//
+// Each slot also names the size it renders at, which is the slot's own pixels rounded up to the 16 the
+// FLUX latent grid divides. The two differ only for `card`: 1200x630 is the size an open-graph card is
+// read at, and no engine draws it, so the render is 1216x640 and the slot is a 1.3% shrink - a picture
+// that is never enlarged, which is the whole point of rendering at a preset.
 
 import { PlanError } from './errors.js';
 
@@ -26,7 +31,15 @@ export const SLOTS = Object.freeze(
     { name: 'tray-32', width: 32, height: 32, note: 'tray and favicon' },
     { name: 'banner', width: 1024, height: 576, note: 'Videodyne network banner, 16:9' },
     { name: 'card', width: 1200, height: 630, note: 'link and social card, 1200x630' },
-  ].map((slot) => Object.freeze(slot)),
+  ].map((slot) =>
+    Object.freeze({
+      ...slot,
+      render: Object.freeze({
+        width: Math.ceil(slot.width / 16) * 16,
+        height: Math.ceil(slot.height / 16) * 16,
+      }),
+    }),
+  ),
 );
 
 /** The names in table order, for a refusal that teaches the table and for the help line. */
@@ -47,4 +60,12 @@ export function slotOf(name) {
     );
   }
   return found;
+}
+
+/**
+ * The pixels a render of this slot is drawn at, which is what a template's `render:` preset hands the
+ * profile. It reads through `slotOf`, so the refusal and the table are the same sentence either way.
+ */
+export function renderSizeOf(name) {
+  return slotOf(name).render;
 }

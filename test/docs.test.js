@@ -205,6 +205,10 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'there is nothing to write yet'],
   ['## exit 3 - the plan is wrong', 'assets writes the edition the record describes'],
   ['## exit 3 - the plan is wrong', 'assets has no --key to apply --tolerance to'],
+  ['## exit 3 - the plan is wrong', 'render: card names a size, and the duck service returns the size it chooses'],
+  ['## exit 3 - the plan is wrong', 'one edition renders at one size'],
+  ['## exit 3 - the plan is wrong', 'an asset folder is never merged into half of one'],
+  ['## exit 3 - the plan is wrong', 'is a file, and assets writes into a directory'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],
@@ -292,8 +296,11 @@ test('docs/assets.md names every slot the table holds, with the command that wri
   for (const slot of ['emblem', 'icon-512', 'icon-192', 'tray-32', 'banner', 'card']) {
     assert.ok(body.includes(`\`${slot}\``), `docs/assets.md never names the ${slot} slot`);
   }
-  assert.match(body, /calotype assets --slot emblem/, 'docs/assets.md has no assets command');
+  assert.match(body, /calotype assets --slot card/, 'docs/assets.md has no assets command');
   assert.match(body, /calotype assets --slot icon-512 --key/, 'docs/assets.md has no keyed command');
+  assert.match(body, /render: card/, 'docs/assets.md never shows the render preset');
+  assert.match(body, /1200x640/, 'docs/assets.md does not say what a card renders at');
+  assert.match(body, /--into editions\/card/, 'docs/assets.md never shows a folder written straight into');
 });
 
 test('the README docs table links every page in docs/', () => {
