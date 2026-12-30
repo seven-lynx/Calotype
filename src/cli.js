@@ -98,6 +98,7 @@ usage
         [--slot NAME]                 emblem, icon-512, icon-192, tray-32, banner, card (default: emblem)
         [--key '#RRGGBB']             and key this color transparent before the crop
         [--tolerance N]               0 to 255, greatest channel difference (default 0)
+        [--into DIR]                  write the slot into DIR, an empty folder outside runs/
   calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -454,6 +455,7 @@ export async function main(
         slot: typeof opts.slot === 'string' ? opts.slot : '',
         key: typeof opts.key === 'string' ? opts.key : '',
         tolerance: typeof opts.tolerance === 'string' ? opts.tolerance : '',
+        into: typeof opts.into === 'string' ? opts.into : '',
       });
       printLines(streams.out, result.lines);
       return result.code;

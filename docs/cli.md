@@ -790,6 +790,13 @@ edges: the alpha is resampled with the color instead of being punched after, and
 for the run and the count on each image. A tolerance with no key is refused, because it would decide
 nothing.
 
+`--into DIR` writes the slot straight into the folder the project vendors instead of the run's own
+`assets/<slot>/`: the same PNGs and `assets.json` at the top of DIR, with each image's `file` the bare
+name and `into` naming the directory, because a file sitting in a project is not described by a path
+under someone else's `runs/`. A relative DIR is read from the project root. It has to be a directory
+that holds nothing - half an asset folder is not one - and it has to sit outside `runs/`, the tree
+this verb reads. Nothing is written under the run in that case.
+
 - `--run STAMP` - which run. The default is the newest in `runs/`.
 - `--slot NAME` - one of `emblem`, `icon-512`, `icon-192`, `tray-32`, `banner` or `card`. Anything else
   is a plan error that lists the table. Default `emblem`.
@@ -797,8 +804,10 @@ nothing.
 - `--tolerance N` - the greatest channel difference that still counts as the key, 0..255, default 0.
 - Exits 0 (a pass, including codec skips), 3 (an unknown slot, no run, an unknown stamp, a run with
   nothing done, a malformed `--key` or `--tolerance`, a tolerance with no key, or a done step whose
-  image or sidecar is gone), or 2 when a file cannot be read.
-- Writes `assets/<slot>/` under the run and nothing else. No config, no engine, no clock.
+  image or sidecar is gone, and an `--into` that holds anything, is a file, or resolves inside `runs/`),
+  or 2 when a file cannot be read.
+- Writes `assets/<slot>/` under the run, or DIR when `--into` names one, and nothing else. No config,
+  no engine, no clock.
 
 ## calotype eject
 
