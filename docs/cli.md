@@ -775,8 +775,8 @@ per written file - `asset   runs/<stamp>/assets/banner/0001__a-cup__s42.png  102
 because the crop reads PNG pixels; the manifest still lands, with the images it did write.
 
 `--key '#RRGGBB'` makes that color transparent before the crop, so an icon or a badge keeps its soft
-edges: the alpha is resampled with the color instead of being punched after, and the line gains
-`, 1234 keyed` - the number of source pixels that matched. `assets.json` records `key` and `tolerance`
+edges: the alpha is resampled with the color instead of being punched after, and the line gains a
+`, N keyed` count - the number of source pixels that matched. `assets.json` records `key` and `tolerance`
 for the run and the count on each image. A tolerance with no key is refused, because it would decide
 nothing.
 
