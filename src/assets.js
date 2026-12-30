@@ -23,6 +23,7 @@ import { EnvironmentError, PlanError } from './errors.js';
 import { coverFrame } from './frame.js';
 import { writeAtomic } from './fsx.js';
 import { readEvents } from './journal.js';
+import { keyFrame, keyOf, toleranceOf } from './key.js';
 import { NAME_PATTERN } from './naming.js';
 import {
   ASSETS_DIR,
@@ -116,8 +117,17 @@ function rgbaOf(frame) {
  * and a done step whose files are gone, all at exit 3.
  */
 export function assetsEdition(options = {}) {
-  const { root = process.cwd(), run = '', slot = '' } = options;
+  const { root = process.cwd(), run = '', slot = '', key = '', tolerance = '' } = options;
   const chosen = slotOf(slot === '' ? DEFAULT_SLOT : slot);
+  // A key makes the alpha at the frame's own size, before the crop, so a soft edge keeps its gradient:
+  // `keyFrame` edits a copy of the frame's alpha and `coverFrame` then carries that alpha through the
+  // resample with the color. A tolerance with no key is inert, and an inert flag is refused rather than
+  // read and forgotten.
+  const colour = key === '' ? null : keyOf(key, 'assets');
+  const range = toleranceOf(tolerance);
+  if (colour === null && range !== 0) {
+    throw new PlanError('assets has no --key to apply --tolerance to - name the color, or drop the tolerance');
+  }
   const stamp = chooseStamp(root, run, 'there is nothing to write yet');
 
   const read = readEvents(eventsPath(root, stamp), { where: `${RUNS_DIR}/${stamp}/${EVENTS_FILE}` });
@@ -149,7 +159,8 @@ export function assetsEdition(options = {}) {
       continue;
     }
 
-    const cropped = coverFrame(frame, { width: chosen.width, height: chosen.height });
+    const working = colour === null ? frame : keyFrame(frame, colour, range);
+    const cropped = coverFrame(working, { width: chosen.width, height: chosen.height });
     if (cropped.ok !== true) {
       lines.push(`${'skip'.padEnd(LABEL_WIDTH)}${sourceWhere}  could not be cropped: ${cropped.reason}`);
       skipped += 1;
@@ -175,10 +186,12 @@ export function assetsEdition(options = {}) {
       height: cropped.height,
       scaled: cropped.scaled,
       crop: cropped.crop,
+      ...(colour === null ? {} : { keyed: working.keyed }),
     });
     lines.push(
       `${'asset'.padEnd(LABEL_WIDTH)}${targetWhere}  ${cropped.width}x${cropped.height} from ` +
-        `${frame.width}x${frame.height} (${cropped.scaled})`,
+        `${frame.width}x${frame.height} (${cropped.scaled})` +
+        (colour === null ? '' : `, ${working.keyed} keyed`),
     );
   }
 
@@ -188,6 +201,8 @@ export function assetsEdition(options = {}) {
     version: ASSET_VERSION,
     stamp,
     slot: { name: chosen.name, width: chosen.width, height: chosen.height, note: chosen.note },
+    key: colour === null ? null : colour.hex,
+    tolerance: range,
     images,
   };
   writeAtomic(assetJsonPath(root, stamp, chosen.name), `${JSON.stringify(manifest, null, 2)}\n`);

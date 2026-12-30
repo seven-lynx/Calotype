@@ -204,6 +204,7 @@ const FAILURES = [
   ['## exit 3 - the plan is wrong', 'is not a slot'],
   ['## exit 3 - the plan is wrong', 'there is nothing to write yet'],
   ['## exit 3 - the plan is wrong', 'assets writes the edition the record describes'],
+  ['## exit 3 - the plan is wrong', 'assets has no --key to apply --tolerance to'],
   ['## exit 3 - the plan is wrong', 'names no ollama.visionModel'],
   ['## exit 3 - the plan is wrong', 'there is nothing to review yet'],
   ['## exit 3 - the plan is wrong', 'critic reviews the edition the record describes, or none of it'],

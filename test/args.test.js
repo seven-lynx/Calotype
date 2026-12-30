@@ -119,7 +119,7 @@ test('booleanNames is the global pair plus the flags the verb declares', () => {
   assert.deepEqual(VERB_FLAGS.note, { booleans: [], values: ['run'] });
   assert.deepEqual(VERB_FLAGS.graph, { booleans: [], values: [] });
   assert.deepEqual(VERB_FLAGS.contact, { booleans: [], values: ['run', 'size'] });
-  assert.deepEqual(VERB_FLAGS.assets, { booleans: [], values: ['run', 'slot'] });
+  assert.deepEqual(VERB_FLAGS.assets, { booleans: [], values: ['run', 'slot', 'key', 'tolerance'] });
   assert.deepEqual([...BOOLEANS].sort(), ['accept-license', 'all-profiles', 'fix', 'force', 'help', 'json', 'live', 'logo', 'version']);
 });
 
@@ -131,7 +131,7 @@ test('matte declares --run, --key and --tolerance, and plan is told whose --key 
   assert.deepEqual(VERB_FLAGS.matte, { booleans: [], values: ['run', 'key', 'tolerance'] });
   const { streams, err } = capture();
   assert.equal(await main(['plan', '--key', '#FF00FF'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
-  assert.match(err.join('\n'), /--key is a flag of matte, not of plan/);
+  assert.match(err.join('\n'), /--key is a flag of matte and assets, not of plan/);
 });
 
 test('--dry-run is a boolean of run, and its name is its value', () => {

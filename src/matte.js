@@ -23,6 +23,7 @@ import path from 'node:path';
 import { EnvironmentError, PlanError } from './errors.js';
 import { writeAtomic } from './fsx.js';
 import { readEvents } from './journal.js';
+import { keyFrame, keyOf, toleranceOf } from './key.js';
 import { NAME_PATTERN } from './naming.js';
 import {
   EVENTS_FILE,
@@ -47,39 +48,6 @@ const LABEL_WIDTH = 8;
 
 /** Four digits, because that is what `naming.js` puts in front of a step. */
 const STEP_WIDTH = 4;
-
-/** `#RRGGBB` and nothing else: the flag takes a color a picker can name, not a named word. */
-function keyOf(value) {
-  const text = String(value ?? '').trim();
-  if (text === '') {
-    throw new PlanError("matte needs --key '#RRGGBB': the color to key out");
-  }
-  const match = /^#([0-9a-fA-F]{6})$/.exec(text);
-  if (match === null) {
-    throw new PlanError(`--key ${JSON.stringify(text)} is not a #RRGGBB color (for example #FF00FF)`);
-  }
-  const hex = match[1].toUpperCase();
-  return {
-    hex: `#${hex}`,
-    red: parseInt(hex.slice(0, 2), 16),
-    green: parseInt(hex.slice(2, 4), 16),
-    blue: parseInt(hex.slice(4, 6), 16),
-  };
-}
-
-/** Whole 0..255, the largest difference one channel can have; absent means 0, the exact key. */
-function toleranceOf(value) {
-  const text = String(value ?? '').trim();
-  if (text === '') return 0;
-  if (!/^\d+$/.test(text)) {
-    throw new PlanError(`--tolerance ${JSON.stringify(String(value))} is not a whole number from 0 to 255`);
-  }
-  const tolerance = Number(text);
-  if (!Number.isSafeInteger(tolerance) || tolerance > 255) {
-    throw new PlanError(`--tolerance ${JSON.stringify(String(value))} is not a whole number from 0 to 255`);
-  }
-  return tolerance;
-}
 
 /**
  * The stem of the image the log says this step wrote, judged by `naming.js`'s own pattern. A log
@@ -173,27 +141,18 @@ export function matteEdition(options = {}) {
     }
 
     const total = frame.width * frame.height;
+    const keyedFrame = keyFrame(frame, colour, range);
+    const keyed = keyedFrame.keyed;
     const rgba = Buffer.alloc(total * 4);
-    let keyed = 0;
     for (let index = 0; index < total; index += 1) {
-      const at = index * 3;
-      const red = frame.pixels[at];
-      const green = frame.pixels[at + 1];
-      const blue = frame.pixels[at + 2];
-      const distance = Math.max(
-        Math.abs(red - colour.red),
-        Math.abs(green - colour.green),
-        Math.abs(blue - colour.blue),
-      );
-      const isKey = distance <= range;
-      if (isKey) keyed += 1;
-      const out = index * 4;
-      rgba[out] = red;
-      rgba[out + 1] = green;
-      rgba[out + 2] = blue;
-      rgba[out + 3] = isKey ? 0 : frame.alpha[index];
+      const from = index * 3;
+      const to = index * 4;
+      rgba[to] = keyedFrame.pixels[from];
+      rgba[to + 1] = keyedFrame.pixels[from + 1];
+      rgba[to + 2] = keyedFrame.pixels[from + 2];
+      rgba[to + 3] = keyedFrame.alpha[index];
     }
-    const leftOver = total - keyed;
+    const leftOver = keyedFrame.leftOver;
 
     const encoded = pngWrite({ width: frame.width, height: frame.height, pixels: rgba });
     if (encoded.ok !== true) {

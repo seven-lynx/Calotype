@@ -96,6 +96,8 @@ usage
         [--size N]                    thumbnail edge in pixels, 32 to 512 (default 160)
   calotype assets [--run STAMP]       crop the done images to one project slot: assets/<slot>/
         [--slot NAME]                 emblem, icon-512, icon-192, tray-32, banner, card (default: emblem)
+        [--key '#RRGGBB']             and key this color transparent before the crop
+        [--tolerance N]               0 to 255, greatest channel difference (default 0)
   calotype eject [--wait MS]          unload the models, then print the GiB that came back
   calotype help                       this text
   calotype --version
@@ -445,10 +447,13 @@ export async function main(
       // the crop, so there is no config, engine or clock - the render is already on disk. Exit 3 is a
       // slot the table does not hold, a run with nothing done, or a done step whose files are gone; a
       // frame the PNG codec cannot read is a `skip` line and still exits 0, as `matte` and `verify` do.
+      // `--key` keys the frame before the crop, so alpha is resampled with the color.
       const result = assetsEdition({
         root,
         run: typeof opts.run === 'string' ? opts.run : '',
         slot: typeof opts.slot === 'string' ? opts.slot : '',
+        key: typeof opts.key === 'string' ? opts.key : '',
+        tolerance: typeof opts.tolerance === 'string' ? opts.tolerance : '',
       });
       printLines(streams.out, result.lines);
       return result.code;

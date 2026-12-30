@@ -774,11 +774,20 @@ per written file - `asset   runs/<stamp>/assets/banner/0001__a-cup__s42.png  102
 - and `wrote   runs/<stamp>/assets/banner/ - 2 images at 1024x576`. A `.jpg` step is a `skip` line,
 because the crop reads PNG pixels; the manifest still lands, with the images it did write.
 
+`--key '#RRGGBB'` makes that color transparent before the crop, so an icon or a badge keeps its soft
+edges: the alpha is resampled with the color instead of being punched after, and the line gains
+`, 1234 keyed` - the number of source pixels that matched. `assets.json` records `key` and `tolerance`
+for the run and the count on each image. A tolerance with no key is refused, because it would decide
+nothing.
+
 - `--run STAMP` - which run. The default is the newest in `runs/`.
 - `--slot NAME` - one of `emblem`, `icon-512`, `icon-192`, `tray-32`, `banner` or `card`. Anything else
   is a plan error that lists the table. Default `emblem`.
+- `--key '#RRGGBB'` - the background color to key out, as `matte` reads it; nothing keyed without it.
+- `--tolerance N` - the greatest channel difference that still counts as the key, 0..255, default 0.
 - Exits 0 (a pass, including codec skips), 3 (an unknown slot, no run, an unknown stamp, a run with
-  nothing done, or a done step whose image or sidecar is gone), or 2 when a file cannot be read.
+  nothing done, a malformed `--key` or `--tolerance`, a tolerance with no key, or a done step whose
+  image or sidecar is gone), or 2 when a file cannot be read.
 - Writes `assets/<slot>/` under the run and nothing else. No config, no engine, no clock.
 
 ## calotype eject

@@ -21,7 +21,7 @@ import {
   runDir,
   sidecarPath,
 } from '../src/paths.js';
-import { pngSize } from '../src/png.js';
+import { pngRead, pngSize } from '../src/png.js';
 import { PNG_MAGIC, sha256, writeShot } from '../src/shots.js';
 import { pngOf } from './png-fixture.js';
 import { fastClock, makeRoot, remove } from './tree.js';
@@ -209,4 +209,38 @@ test('an unreadable frame is not written and its bytes are not claimed in the ma
   assert.equal(result.files, 0);
   assert.equal(result.counts.skip, 2);
   assert.equal(existsSync(assetsDir(root, STAMP, 'emblem')), true, 'the manifest still lands');
+});
+
+test('--key writes the slot with the keyed pixels transparent and records the color and the count', (t) => {
+  const root = project(t);
+  const key = [255, 0, 255];
+  const frame = pngOf({
+    width: 4,
+    height: 2,
+    rows: [[key, key, GREEN, BLUE], [key, key, GREEN, BLUE]],
+  });
+  const names = edition(root, frame);
+
+  const result = assetsEdition({ root, slot: 'tray-32', key: '#ff00ff' });
+
+  assert.equal(result.code, 0);
+  const manifest = JSON.parse(readFileSync(assetJsonPath(root, STAMP, 'tray-32'), 'utf8'));
+  assert.equal(manifest.key, '#FF00FF');
+  assert.equal(manifest.tolerance, 0);
+  assert.equal(manifest.images[0].keyed, 4, 'the four background pixels of the source frame');
+  assert.match(result.lines[0], /32x32 from 4x2 \(up\), 4 keyed/);
+
+  const read = pngRead(readFileSync(assetImagePath(root, STAMP, 'tray-32', names[0])));
+  assert.equal(read.ok, true);
+  assert.equal(read.alpha[0], 0, 'the top-left pixel is the keyed background');
+  assert.equal(read.alpha[31], 255, 'the top-right pixel is the subject');
+});
+
+test('a tolerance with no key is refused, and a malformed key or tolerance is a plan error', (t) => {
+  const root = project(t);
+  edition(root);
+
+  refuses(() => assetsEdition({ root, tolerance: '5' }), /has no --key to apply --tolerance to/);
+  refuses(() => assetsEdition({ root, key: 'magenta' }), /is not a #RRGGBB color/);
+  refuses(() => assetsEdition({ root, key: '#FF00FF', tolerance: 'abc' }), /is not a whole number from 0 to 255/);
 });
