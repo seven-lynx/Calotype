@@ -1,8 +1,10 @@
 # art assets for the other projects
 
 calotype renders an edition; `assets` cuts each done image to the size one of the other projects
-vendors, and writes a manifest that ties the file back to the render. This page is the recipe: the slot
-table, a template that renders an emblem worth cutting, the two commands, and what the tool will not do.
+vendors, and writes a manifest that ties the file back to the render. A template's `render:` names the
+slot, so the edition is drawn at that slot's own size and the cut never enlarges anything; `--into`
+writes the result straight into the project folder. This page is the recipe: the slot table, a
+template, the commands, and what the tool will not do.
 
 The sizes are the ones the sibling trees already carry, read in their checkouts on 2026-12-30:
 Videodyne's `art-source/networks/calotype/banner/` holds 1024x576 frames, skipparr's
@@ -10,51 +12,59 @@ Videodyne's `art-source/networks/calotype/banner/` holds 1024x576 frames, skippa
 
 ## The slots
 
-| Slot | Pixels | What vendors it |
-|---|---|---|
-| `emblem` | 1024x1024 | the square an emblem or lockup is drawn at; the default, and the size a 1024 render already is |
-| `icon-512` | 512x512 | an app icon and a PWA 512 |
-| `icon-192` | 192x192 | a PWA 192, the size a launcher rounds |
-| `tray-32` | 32x32 | a tray icon and a favicon |
-| `banner` | 1024x576 | a Videodyne network banner, 16:9 |
-| `card` | 1200x630 | a link card or social card |
+| Slot | Pixels | Renders at | What vendors it |
+|---|---|---|---|
+| `emblem` | 1024x1024 | 1024x1024 | the square an emblem or lockup is drawn at; the default |
+| `icon-512` | 512x512 | 512x512 | an app icon and a PWA 512 |
+| `icon-192` | 192x192 | 192x192 | a PWA 192, the size a launcher rounds |
+| `tray-32` | 32x32 | 32x32 | a tray icon and a favicon |
+| `banner` | 1024x576 | 1024x576 | a Videodyne network banner, 16:9 |
+| `card` | 1200x630 | 1200x640 | a link card or social card |
 
 A name outside the table is a plan error that lists all six: two spellings for one file is how a
 project ends up with a 1024x576 picture in a 1200x630 slot.
+
+The render size is the slot's own pixels rounded up to the 16 a FLUX latent grid divides, and `card` is
+the one that moves: 630 is not a multiple of 16, so a card is drawn at 1200x640 and the 1200x630 slot is
+a ten-pixel center crop of it with no resample at all. That is the point of rendering at a preset: the
+file you vendor is never a blurred enlargement.
 
 ## A template
 
 ```markdown
 ---
 profile: klein-4b-fp8
+render: card
 ---
-a cast-brass emblem of a broadcast signal ring, thick even strokes, flat mid-century vector
-shapes, deep navy ground, centered, filling the square
+a single brass signal ring over deep navy, thick even strokes, flat mid-century vector shapes,
+centered, filling the frame
 ```
 
 The body says what fills the frame, not what to leave out: FLUX.2 has no negative prompt and reads a
-negation as an instruction to include the thing. `docs/prompts.md` has the grammar.
+negation as an instruction to include the thing. `docs/prompts.md` has the grammar. `render:` takes any
+of the six names; a duck profile refuses it, because that service returns the size it chooses.
 
 ## Cut the assets
 
 ```powershell
-calotype plan --template emblem
-calotype run --template emblem
-calotype assets --slot emblem
-calotype assets --slot banner
+calotype plan --template card
+calotype run --template card
+calotype assets --slot card --into editions/card
 ```
 
-On a two-row edition rendered at 1536x1024, the two `assets` calls printed (2026-12-30):
+`plan` prices the edition at 1200x640 and `run` draws it there. On a two-row edition the `assets` call
+printed (2026-12-30):
 
 ```text
-asset   runs/2026-12-30T14-00-00-000Z/assets/banner/0001__signal-ring__s2878451642818454.png  1024x576 from 1536x1024 (down)
-asset   runs/2026-12-30T14-00-00-000Z/assets/banner/0002__level-bars__s2589455081698540.png  1024x576 from 1536x1024 (down)
-wrote   runs/2026-12-30T14-00-00-000Z/assets/banner/ - 2 images at 1024x576
+asset   editions/card/0001__signal-ring__s2878451642818454.png  1200x630 from 1536x1024 (down)
+asset   editions/card/0002__level-bars__s2589455081698540.png  1200x630 from 1536x1024 (down)
+wrote   editions/card/ - 2 images at 1200x630
 ```
 
-and `runs/<stamp>/assets/banner/assets.json` recorded `version`, the slot, and one entry per image:
-the step, the source under `images/`, the file under `assets/`, both `sha256` values, the byte count,
-the crop rectangle and `scaled: "down"`. The 1024x576 file was 98680 bytes; the 32x32 tray was 2473.
+and `editions/card/assets.json` recorded `version`, the slot, `into: "editions/card"`, and one entry per
+image: the step, the source under `images/`, the bare file name, both `sha256` values, the byte count,
+the crop rectangle and `scaled`. The first card was 107845 bytes. Without `--into`, the same slot lands
+under `runs/<stamp>/assets/card/`, with the file path spelled under `assets/`.
 
 A badge or an icon with no ground wants the background keyed out before the crop, so the soft edge
 keeps its gradient instead of wearing a fringe of the old color:
@@ -83,9 +93,10 @@ came from, so a defect is one `calotype verify` away from the render that made i
   would make, and a project that needs one converts it in its own build.
 - No text burned into the pixels. A model draws letters it cannot spell; put type on the page in the
   project that owns the brand, where it can be corrected.
-- No upload and no repository write. `assets` writes under `runs/<stamp>/assets/` and nothing else; the
-  copy into another tree is a person's step, and `export` is the verb that copies an edition out.
+- No upload. `assets` writes under `runs/<stamp>/assets/`, or into the empty folder `--into` names, and
+  nowhere else; it never commits, so the copy into another tree is your step, and `export` is the verb
+  that copies a whole edition out.
 - A `.jpg` step is a `skip` line, because the crop reads PNG pixels; the manifest still lands with the
   images it did write.
-- A source smaller than the slot is enlarged, and the line says so with `(up)`. Render at the slot's
-  own size when the file is meant to ship.
+- A source smaller than the slot is enlarged, and the line says so with `(up)`. `render:` is how you
+  avoid it: the edition is drawn at the slot's own size, so every file that ships is a shrink or a crop.

@@ -296,8 +296,11 @@ test('docs/assets.md names every slot the table holds, with the command that wri
   for (const slot of ['emblem', 'icon-512', 'icon-192', 'tray-32', 'banner', 'card']) {
     assert.ok(body.includes(`\`${slot}\``), `docs/assets.md never names the ${slot} slot`);
   }
-  assert.match(body, /calotype assets --slot emblem/, 'docs/assets.md has no assets command');
+  assert.match(body, /calotype assets --slot card/, 'docs/assets.md has no assets command');
   assert.match(body, /calotype assets --slot icon-512 --key/, 'docs/assets.md has no keyed command');
+  assert.match(body, /render: card/, 'docs/assets.md never shows the render preset');
+  assert.match(body, /1200x640/, 'docs/assets.md does not say what a card renders at');
+  assert.match(body, /--into editions\/card/, 'docs/assets.md never shows a folder written straight into');
 });
 
 test('the README docs table links every page in docs/', () => {
