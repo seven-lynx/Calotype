@@ -411,7 +411,8 @@ kill can leave a step the fold calls underway - never an image the log never men
 
 Two files land before the first image: `run.json` (every template pair's template and grid hashes
 under `editions`, with the first pair repeated at top level, `maxMinutes` - the whole-minute budget
-`--max-minutes` named, or `null` - the profile's license and render hash, the engine's version, the
+`--max-minutes` named, or `null` - the profile's license and render hash, `profile.slot` when the
+template's `render:` named a preset, the engine's version, the
 weight files) and `events.jsonl`. `run.json` is rewritten after the loop with
 the counts the fold reports, and with `endedAt` only for a run the log says ended. The output is the
 warnings - the same `warn` and `accepted` lint lines `plan` prints

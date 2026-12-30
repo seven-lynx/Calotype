@@ -427,6 +427,9 @@ export function plan(options = {}) {
       if (preset !== null) {
         const sized = { ...loaded, width: preset.render.width, height: preset.render.height };
         sized.hash = hashProfile(sized, { provider });
+        // The preset's name rides beside the size so a manifest names the choice and not only its
+        // numbers: a reader of `run.json` sees `slot: "card"` and can find the table that defined it.
+        sized.slot = preset.name;
         loaded = sized;
       }
       // A duck render reads the prompt and the size. A profile that still carries a weight name or a

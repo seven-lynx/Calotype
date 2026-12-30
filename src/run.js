@@ -589,7 +589,12 @@ export async function run(options = {}) {
     // The budget the operator gave, in whole minutes, or null when none was set: a reader of the
     // directory can tell a stopped edition was stopped on the clock without reconstructing the argv.
     maxMinutes: budget === null ? null : budget.minutes,
-    profile: { name: profile.name, hash: profile.hash, license: profile.license },
+    profile: {
+      name: profile.name,
+      hash: profile.hash,
+      license: profile.license,
+      ...(profile.slot === undefined ? {} : { slot: profile.slot }),
+    },
     graph: { file: graphWhere, sha256: hashes.graph },
     engine: { url: String(engine.baseUrl ?? settings.engine?.url ?? ''), version: String(stats?.version ?? '') },
     weights: weights.weights,
