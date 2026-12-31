@@ -17,10 +17,6 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
-### Fixed
-
-- read `--` as the end of the flags, not a flag named nothing: `parseArgs` treated the POSIX marker as any other flag, so `graph -- -weird` set an empty key that `checkFlags` refused as `-- is not a flag of graph` and the dash-leading positional was lost with it - the operator's own marker reported as their mistake, and a profile or a path that starts with a dash unreachable. Every word after `--` is now a positional exactly as typed, and `test/args.test.js` drives both `parseArgs` and `main` to prove it.
-
 ### Added
 
 - retry a rename Windows refuses for a held name: `writeAtomic` wrote beside the file, flushed, then renamed, and a scanner, an indexer or a reader holding the name answered `EPERM` or `EBUSY` to a write the project could not cause - the full suite caught it once as a gate failure on `--all-profiles --fix` while `test/doctor.test.js` passed alone (2026-12-31). The rename now sleeps and tries again up to five times (10, 25, 50, 100 and 200 ms), throws a code outside `EPERM` and `EBUSY` on the first try, and takes its `sleep` as an argument so `test/fsx.test.js` reads the waits instead of spending them; the retry stays synchronous because every caller is, and a promise returned from one of them is a write that finishes after the verb has answered.
@@ -113,6 +109,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Fixed
 
+- read `--` as the end of the flags, not a flag named nothing: `parseArgs` treated the POSIX marker as any other flag, so `graph -- -weird` set an empty key that `checkFlags` refused as `-- is not a flag of graph` and the dash-leading positional was lost with it - the operator's own marker reported as their mistake, and a profile or a path that starts with a dash unreachable. Every word after `--` is now a positional exactly as typed, a flag whose name starts with a dash is refused before a verb reads it, `--name=` with nothing after the `=` gets the same sentence a missing word does, and `main` maps that refusal to exit 3 instead of an uncaught throw; `test/args.test.js` drives `parseArgs`, `checkFlags` and `main` to prove all three.
 - fix a duck profile hashing a weight name and a step count the service never reads: `model` and `steps` are optional when the provider is duck and both leave `renderSubset` under the `seed:v1-duck` preimage tag, so editing either moves no seed, while ComfyUI keeps both required and hashed; `plan` and `doctor` print one warning naming a duck profile's keys and saying the service ignores them, because a 2026-12-28 splash profile carried `model: "duck-gpt-image"` and `steps: 4` while the posted request used `duck.model` and no step count (#86); `test/profiles.test.js` pins the optional keys, the duck hash and the dropped subset, `test/seed.test.js` the seed that does not move, `test/plan.test.js` and `test/doctor.test.js` the warning, and `docs/cli.md` and `docs/troubleshooting.md` state which engine requires which key.
 - restore the help table's alignment after the `note` row: `calotype status` prints at column two again and the note branch sits at its block's depth, with `test/cli.test.js` pinning both verb rows so a table edit cannot lose the indent.
 - fix `doctor --live` reporting a down duck engine without saying the server is hand-started: the FAIL line now ends `duck-ai-api is a separate server; start it (npx duck-ai-api@latest), then retry`, because the 2026-12-27 run met the probe sentence with no next command; `test/doctor.test.js` drives a refused fetch and `docs/troubleshooting.md` quotes the line under exit 2.

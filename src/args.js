@@ -51,11 +51,18 @@ export function parseArgs(argv, booleans = new Set(), repeat = REPEATED) {
     }
     if (arg.startsWith('--')) {
       const equals = arg.indexOf('=');
+      const name = equals > 2 ? arg.slice(2, equals) : arg.slice(2);
+      // A name that is only dashes lost a dash to the split: `---json` is not a flag called `-json`,
+      // it is a three-dash word, and the refusal has to say so rather than name a flag nobody wrote.
+      if (name === '' || name.startsWith('-')) {
+        throw new PlanError(`${arg} is not a flag - a flag's name has no dash in it (--name)`);
+      }
       if (equals > 2) {
-        setValue(arg.slice(2, equals), arg.slice(equals + 1));
+        const value = arg.slice(equals + 1);
+        if (value === '') throw new PlanError(`--${name} takes a value (--${name} NAME)`);
+        setValue(name, value);
         continue;
       }
-      const name = arg.slice(2);
       const following = argv[index + 1];
       if (booleans.has(name) || following === undefined || following.startsWith('--')) {
         opts[name] = true;
@@ -291,6 +298,11 @@ export function checkFlags(opts, verb) {
     if (!table.values.includes(name)) continue;
     const list = REPEATED.has(name) && Array.isArray(value) && value.every((item) => typeof item === 'string');
     if (typeof value !== 'string' && !list) {
+      throw new PlanError(`--${name} takes a value (--${name} NAME)`);
+    }
+    // `--name=` parses to the empty string, which is no value at all: a selection, a profile or a file
+    // that is blank is the same refusal a missing word gets, so the two spellings answer alike.
+    if (value === '' || (list && value.some((item) => item === ''))) {
       throw new PlanError(`--${name} takes a value (--${name} NAME)`);
     }
   }

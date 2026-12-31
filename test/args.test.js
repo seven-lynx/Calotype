@@ -356,3 +356,23 @@ test('graph reads a dash-leading profile only through --', async (t) => {
   assert.match(err.join('\n'), /no profile "-weird"/);
   assert.doesNotMatch(err.join('\n'), /-- is not a flag/);
 });
+
+test('a flag name that is only dashes is refused before any verb reads it', () => {
+  assert.throws(() => parseArgs(['---json'], BOOLEANS), PlanError);
+  assert.throws(() => parseArgs(['----'], BOOLEANS), PlanError);
+  assert.throws(() => parseArgs(['doctor', '---live'], BOOLEANS), PlanError);
+});
+
+test('a value flag written with an empty value is refused, not read as the empty string', () => {
+  assert.throws(() => checkFlags({ select: '' }, 'plan'), PlanError);
+  assert.throws(() => checkFlags({ profile: '' }, 'doctor'), PlanError);
+});
+
+test('plan --select= is refused end to end, not accepted as an empty selection', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, err } = capture();
+  assert.equal(await main(['plan', '--template', 't.md', '--vars', 'v.md', '--select='], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /--select takes a value/);
+});
