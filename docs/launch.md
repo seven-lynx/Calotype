@@ -37,6 +37,10 @@ reports in the first days after launch.
 
 - the tag `v0.1.0` points at a green tree; its release page predates `.github/workflows/release.yml`
   and carries the notes only, while every later `v*` tag gets the four assets from the workflow;
+- `node scripts/release-assets.mjs --out $env:TEMP\dist` builds those four and
+  `node scripts/release-assets.mjs --check --out $env:TEMP\dist` reads them back, exiting 0 with
+  `ok 3 asset(s) match SHA256SUMS.txt` and `ok calotype-v0.1.0.zip entries match their crc` - so the
+  sentence above about what a tag carries is a thing this tree proves, not a promise about a workflow;
 - `node scripts/install-check.mjs` exits 0, proving install -> first run -> uninstall from a packed
   tarball;
 - `npm test` and `node src/cli.js guard` are green at the tagged commit;

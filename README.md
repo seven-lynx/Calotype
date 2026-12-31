@@ -54,7 +54,11 @@ download has, so `docs/cli.md`, `docs/guide.md`, `docs/install.md` and
 A release cut from a tree that carries `.github/workflows/release.yml` attaches
 `calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`. The v0.1.0
 release predates that workflow and its release page carries the release notes only, so build from
-the tag or a checkout. Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
+the tag or a checkout. The builder and the checker are the same script, so what a download carries is
+something you can settle yourself before unzipping: `node scripts/release-assets.mjs --out $env:TEMP\dist` builds
+the four assets and `node scripts/release-assets.mjs --check --out $env:TEMP\dist` reads them back, printing
+`ok 3 asset(s) match SHA256SUMS.txt` and `ok calotype-v0.1.0.zip entries match their crc`.
+Verify a download before unzipping - `sha256sum -c SHA256SUMS.txt` on Linux or macOS,
 `Get-FileHash calotype-vX.Y.Z.zip -Algorithm SHA256` in PowerShell - then run
 `npm install --global .` from the unzipped directory.
 

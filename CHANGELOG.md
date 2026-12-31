@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Docs
+
+- name the command that settles what a release carries, in both pages that describe it: `README.md` and `docs/launch.md` each said a later `v*` tag gets `calotype-vX.Y.Z.zip`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`, and neither named the way to check one - `node scripts/release-assets.mjs --out dist` writes the four and `--check --out dist` reads them back, printing `ok 3 asset(s) match SHA256SUMS.txt` and `ok calotype-v0.1.0.zip entries match their crc` (measured 2026-12-31 at a62bb3d). What a download carries is now something a reader settles before unzipping, not a sentence about a workflow they have to trust.
+
 ### Tests
 
 - add `test/plan-items.test.js`, the fold over the plan doc's "Open items" block: the 2026-12-21 audit filed fourteen gaps and every one has since landed, but the block still read as fourteen unmet lines with no path a reader could open, so the page that answers "what is still owed" claimed more debt than the tree carries - `RR-30`'s builder is `scripts/release-assets.mjs`, `RR-09`'s proof is `scripts/install-check.mjs`, and the rest are tracked pages. Every line now names what closed it and where, the two a commit cannot close say so in those words, and the test refuses a path that does not resolve, a line that still says "opens when", and a block with no `## Open items` heading - it skips cleanly where a clone has none, since `docs/plan.md` is excluded from git and a check that cannot run is not a check that passed.
