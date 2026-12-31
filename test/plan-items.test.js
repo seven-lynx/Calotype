@@ -90,3 +90,30 @@ test('the count the block states is the number of items it lists', (t) => {
   const items = lines.filter((line) => line.startsWith('- RR-')).length;
   assert.equal(Number(stated[1]), items, 'the stated count and the RR- lines disagree');
 });
+
+/**
+ * The 2026-12-03 backlog: the paragraph that files one issue number each, from the line starting
+ * "Filed 2026-12-03" to the next heading. It is several physical lines with no blank line between
+ * them, wrapped in the middle of an entry, so only a heading ends it - a blank-line rule ends it
+ * after the first entry and folds one of five.
+ */
+function filedBacklog() {
+  const lines = page.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.startsWith('Filed 2026-12-03'));
+  assert.notEqual(start, -1, 'docs/plan.md has no 2026-12-03 backlog paragraph to fold');
+  const rest = lines.slice(start);
+  const end = rest.findIndex((line, index) => index > 0 && line.startsWith('#'));
+  return (end === -1 ? rest : rest.slice(0, end)).join(' ');
+}
+
+test('every entry in the filed backlog names what closed it', (t) => {
+  if (page === null) {
+    t.skip('docs/plan.md is excluded from git and this clone has none');
+    return;
+  }
+  const backlog = filedBacklog();
+  const entries = backlog.split(/\u00b7|\.\s+(?=#\d)/).map((entry) => entry.trim()).filter(Boolean);
+  assert.ok(entries.length >= 5, 'the backlog split into fewer entries than it files');
+  const silent = entries.filter((entry) => !/closed|landed/.test(entry));
+  assert.deepEqual(silent, [], 'a backlog entry names no status, so a reader cannot tell it is done');
+});
