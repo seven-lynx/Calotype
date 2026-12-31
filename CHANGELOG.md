@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Docs
+
+- correct two citations in `docs/user-guide.md` that pointed a line short of what their sentence said: the required profile keys are `REQUIRED` at `src/profiles.js:34`, not the import above it, and the image name's sixty-character cap is `MAX_NAME` at `src/naming.js:24` with `slugOf` at `:57`, not `:129` (the budget line, not the builder). The doctor `cite` row reads the pair in both the prose section and the citation table.
+
 ### Added
 
 - add `assets --into DIR`, which writes a slot straight into the folder a project vendors instead of the run's `assets/<slot>/`: the same PNGs and `assets.json` at the top of DIR, each image's `file` the bare name and `into` naming the directory, with a relative DIR read from the project root; a folder that already holds anything is refused, so is a path that is a file, and so is a target inside `runs/`, because half an asset folder is not one and `runs/` is the tree the verb reads. `test/assets.test.js` pins the write, the bare name and the three refusals, `test/args.test.js` the flag, and `docs/cli.md`, `docs/troubleshooting.md`, `docs/user-guide.md` and the help capture carry it.

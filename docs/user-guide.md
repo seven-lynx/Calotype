@@ -373,7 +373,7 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
 - Vars CSV: header row then one row per entry, RFC-4180 subset (quote wraps a whole
   field, no embedded newline, every row fills every column). First column is the row name
   (src/vars.js). init writes `product,surface` with two rows (src/init.js VARS).
-- Profile JSON: required keys `model,width,height,steps,license` (src/profiles.js:22);
+- Profile JSON: required keys `model,width,height,steps,license` (src/profiles.js:34 REQUIRED);
   render keys `model,textEncoder,vae,width,height,steps,cfg,sampler,scheduler,loras,
   seedPolicy` (src/profiles.js:29-41). Licenses: apache-2.0, openrail++-m, kommunity-1.0,
   non-commercial (src/profiles.js:67-75).
@@ -391,7 +391,7 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
   profile, profileHash, graph, width, height, name, step, seed, prompt, vars) and the
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
-  digits and single hyphens, stem capped at 60 chars (src/naming.js:24, :129, :slugOf).
+  digits and single hyphens, stem capped at 60 chars (src/naming.js:24 MAX_NAME, :57 slugOf).
   The duck engine's own ref name is `duck-<promptId>.png`; a JPEG answer is converted before it is
   named, and one this build refuses keeps `duck-<promptId>.jpg` (src/engine/duck.js,
   src/jpeg.js). The written file keeps the step stem and takes `.png`, or `.jpg` only for a JPEG
@@ -541,7 +541,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | plan/status in a project-less dir exit 3 | `node src/cli.js plan` -> `FAIL  no template in templates/...`; `node src/cli.js status` -> `FAIL  no runs in runs/...` |
 | run stamp UTC ISO, colon-free | src/paths.js:154-157 |
 | seed = sha256(...) 52 bits | src/seed.js:39 SEED_BITS, :91-93 |
-| profile required keys | src/profiles.js:22 |
+| profile required keys | src/profiles.js:34 REQUIRED |
 | licenses and commercial terms | src/profiles.js:67-75 |
 | run.json version 1 | src/run.js:50 |
 | poll 500 ms, wait 30 min | src/run.js:60-61 |
@@ -549,7 +549,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | sidecar version 1 | src/shots.js:44 |
 | status --json report version 1 | src/status.js:27 |
 | run.csv columns | src/evidence.js:97 |
-| image name pattern, 60-char cap | src/naming.js:24, :129 |
+| image name pattern, 60-char cap | src/naming.js:24 MAX_NAME, :57 slugOf |
 | abort on second signal | src/control.js:34 ABORT_AFTER = 2 |
 | engine HTTP timeout 8000 ms | src/engine/comfyui.js:202 |
 | ollama HTTP timeout 120000 ms | src/ollama.js:37 |
