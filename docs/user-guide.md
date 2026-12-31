@@ -194,7 +194,7 @@ A verb appears only once it works; `eject --live` is refused because the flag be
 
 Global flags, every verb: `--help`/`-h` (the help text), `--version`/`-v` (the version
 only). A boolean flag takes `=true|false|1|0`; any other word is a plan error naming the
-flag (src/args.js:172, coerceBoolean). Flags a verb does not declare are refused by name
+flag (`own`, src/args.js:172, coerceBoolean). Flags a verb does not declare are refused by name
 with a nearest-flag hint (src/args.js:unknownFlag).
 
 Verbs:
@@ -385,9 +385,9 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
   {"v":1,"ts":"2026-12-03T18:25:25.493-05:00","seq":4,"type":"step.done","step":1,"seed":752788257012442,"ms":52999,"image":"0001__a-matte-black-coffee-tumbler__s752788257012442.png","sha256":"5ce3b2073950..."}
   ```
 
-- run.json manifest: `version` 1 (src/run.js:50), with template/vars hashes, profile
+- run.json manifest: `version` 1 (`RUN_JSON_VERSION`, src/run.js:50), with template/vars hashes, profile
   hash+license, graph hash, engine version, weight files, counts, startedAt/endedAt.
-- Sidecar `.json`: `version` 1 (src/shots.js:44), plus the record (negative, template,
+- Sidecar `.json`: `version` 1 (`SIDECAR_VERSION`, src/shots.js:44), plus the record (negative, template,
   profile, profileHash, graph, width, height, name, step, seed, prompt, vars) and the
   byte-derived `bytes` and `sha256` (src/shots.js:sidecarOf).
 - Image name: `NNNN__slug__sSS` - ordinal, row slug, seed; slug is lowercase letters,
@@ -396,7 +396,7 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
   named, and one this build refuses keeps `duck-<promptId>.jpg` (src/engine/duck.js,
   src/jpeg.js). The written file keeps the step stem and takes `.png`, or `.jpg` only for a JPEG
   that could not be decoded.
-- run.csv columns: `step,name,seed,status,image,sidecar` (src/evidence.js:97).
+- run.csv columns: `step,name,seed,status,image,sidecar` (`CSV_COLUMNS`, src/evidence.js:97).
 
 ## 8. Typical workflows and recipes
 
@@ -534,7 +534,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | a JPEG answer is decoded once and written as PNG, `derived` on the sidecar | src/engine/duck.js pngFromJpeg; src/jpeg.js jpegDecode |
 | boolean flags force/live/help/version/json/logo/accept-license/all-profiles/fix | src/args.js:69 |
 | boolean words true,false,1,0 | src/args.js:157 |
-| per-verb flag grammar | src/args.js:76 VERB_FLAGS |
+| per-verb flag grammar | src/args.js:76 VERB_FLAGS; `own` at :172 |
 | exit codes 0/1/2/3/4 | src/cli.js:152 main; docs/cli.md table |
 | unknown verb -> stderr, exit 2 | `node src/cli.js bogus` -> `not a verb: bogus`, exit 2 |
 | nearest-flag refusal | `node src/cli.js doctor --life` -> `--life is not a flag of doctor - did you mean --live?`, exit 3 |
@@ -543,12 +543,12 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | seed = sha256(...) 52 bits | src/seed.js:39 SEED_BITS, :91-93 |
 | profile required keys | src/profiles.js:34 REQUIRED |
 | licenses and commercial terms | src/profiles.js:67-75 |
-| run.json version 1 | src/run.js:50 |
+| run.json version 1 | src/run.js:50 RUN_JSON_VERSION |
 | poll 500 ms, wait 30 min | src/run.js:60-61 |
 | event version 1 | src/journal.js:19 |
-| sidecar version 1 | src/shots.js:44 |
+| sidecar version 1 | src/shots.js:44 SIDECAR_VERSION |
 | status --json report version 1 | src/status.js:27 |
-| run.csv columns | src/evidence.js:97 |
+| run.csv columns | src/evidence.js:97 CSV_COLUMNS |
 | image name pattern, 60-char cap | src/naming.js:24 MAX_NAME, :57 slugOf |
 | abort on second signal | src/control.js:34 ABORT_AFTER = 2 |
 | engine HTTP timeout 8000 ms | src/engine/comfyui.js:202 |
