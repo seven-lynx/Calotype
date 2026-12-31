@@ -20,6 +20,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 ### Docs
 
 - correct two citations in `docs/user-guide.md` that pointed a line short of what their sentence said: the required profile keys are `REQUIRED` at `src/profiles.js:34`, not the import above it, and the image name's sixty-character cap is `MAX_NAME` at `src/naming.js:24` with `slugOf` at `:57`, not `:129` (the budget line, not the builder). The doctor `cite` row reads the pair in both the prose section and the citation table.
+- correct the `main` citation in `docs/user-guide.md`: the `CALOTYPE_ROOT` bullet named the doc comment above the declaration, and the citation table's exit-code row named two lines of the help text; both now name `src/cli.js:152`, where `main` is declared and where the value that becomes `process.exitCode` comes from.
 
 ### Added
 

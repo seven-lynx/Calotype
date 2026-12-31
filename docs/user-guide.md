@@ -343,7 +343,7 @@ EnvironmentError->2, else->1 (src/cli.js:438-444). An unknown verb prints
 ## 6. Configuration and environment
 
 - Environment variable: `CALOTYPE_ROOT` - the directory to operate on (default: the
-  working directory). Read once in `main` (src/cli.js:142, root default).
+  working directory). Read once in `main` (src/cli.js:152, root default on :155).
 - Config file: `calotype.json` (committed), a JSON object merged one level deep over the
   defaults (src/config.js:mergeConfig). Defaults (src/config.js:13-22):
   - `engine.provider comfyui` (or `duck`; `"engine": "duck"` is shorthand)
@@ -535,7 +535,7 @@ truth: `events.jsonl` (the log), and the seeds/hashes `run.json` records.
 | boolean flags force/live/help/version/json/logo/accept-license/all-profiles/fix | src/args.js:69 |
 | boolean words true,false,1,0 | src/args.js:157 |
 | per-verb flag grammar | src/args.js:76 VERB_FLAGS |
-| exit codes 0/1/2/3/4 | src/cli.js:119-120; docs/cli.md table |
+| exit codes 0/1/2/3/4 | src/cli.js:152 main; docs/cli.md table |
 | unknown verb -> stderr, exit 2 | `node src/cli.js bogus` -> `not a verb: bogus`, exit 2 |
 | nearest-flag refusal | `node src/cli.js doctor --life` -> `--life is not a flag of doctor - did you mean --live?`, exit 3 |
 | plan/status in a project-less dir exit 3 | `node src/cli.js plan` -> `FAIL  no template in templates/...`; `node src/cli.js status` -> `FAIL  no runs in runs/...` |
