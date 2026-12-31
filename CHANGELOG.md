@@ -24,6 +24,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 ### Tests
 
 - add `test/plan-items.test.js`, the fold over the plan doc's "Open items" block: the 2026-12-21 audit filed fourteen gaps and every one has since landed, but the block still read as fourteen unmet lines with no path a reader could open, so the page that answers "what is still owed" claimed more debt than the tree carries - `RR-30`'s builder is `scripts/release-assets.mjs`, `RR-09`'s proof is `scripts/install-check.mjs`, and the rest are tracked pages. Every line now names what closed it and where, the two a commit cannot close say so in those words, and the test refuses a path that does not resolve, a line that still says "opens when", and a block with no `## Open items` heading - it skips cleanly where a clone has none, since `docs/plan.md` is excluded from git and a check that cannot run is not a check that passed.
+- hold that count to its own list: the block now states `all 14 are closed` and a fourth fold compares it to the `RR-` lines under it, so a line deleted to make the block look shorter - the way `43/43` sat green beside a 74-segment show - is a red suite rather than a page that silently shrank. Seen red on a count of 13 before the line was restored (2026-12-31).
 
 ### Added
 

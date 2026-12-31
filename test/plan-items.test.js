@@ -78,3 +78,15 @@ test('no Open items line still reads as an unmet gap', (t) => {
   const stale = openItems().filter((line) => line.includes('opens when'));
   assert.deepEqual(stale, [], 'a line says "opens when" while the block claims every item is closed');
 });
+
+test('the count the block states is the number of items it lists', (t) => {
+  if (page === null) {
+    t.skip('docs/plan.md is excluded from git and this clone has none');
+    return;
+  }
+  const lines = openItems();
+  const stated = lines.join('\n').match(/all (\d+) are closed/);
+  assert.ok(stated, 'the block names no count, so a line deleted to shorten it goes unnoticed');
+  const items = lines.filter((line) => line.startsWith('- RR-')).length;
+  assert.equal(Number(stated[1]), items, 'the stated count and the RR- lines disagree');
+});
