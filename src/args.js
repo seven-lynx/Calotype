@@ -16,7 +16,7 @@ import { PlanError } from './errors.js';
 export const REPEATED = new Set(['template', 'vars']);
 
 /**
- * `--flag`, `--key value`, `--key=value`, `-h`, `-v`, and positionals.
+ * `--flag`, `--key value`, `--key=value`, `-h`, `-v`, `--`, and positionals.
  *
  * A flag that takes no value has to be named in `booleans`, or `--force init` would read `init`
  * as the value of `force` and lose the verb. Naming them is the price of a grammar where
@@ -34,15 +34,35 @@ export function parseArgs(argv, booleans = new Set(), repeat = REPEATED) {
     if (Array.isArray(opts[name])) opts[name].push(value);
     else opts[name] = [opts[name], value];
   };
+  let rest = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    // `--` is the end-of-flags marker, not a flag: every later word is a positional exactly as typed,
+    // so a profile or a path that starts with a dash can be reached at all. Reading it as a flag name
+    // set an empty key that `checkFlags` then refused as `-- is not a flag` - the operator's marker
+    // reported as their mistake.
+    if (rest) {
+      positional.push(arg);
+      continue;
+    }
+    if (arg === '--') {
+      rest = true;
+      continue;
+    }
     if (arg.startsWith('--')) {
       const equals = arg.indexOf('=');
+      const name = equals > 2 ? arg.slice(2, equals) : arg.slice(2);
+      // A name that is only dashes lost a dash to the split: `---json` is not a flag called `-json`,
+      // it is a three-dash word, and the refusal has to say so rather than name a flag nobody wrote.
+      if (name === '' || name.startsWith('-')) {
+        throw new PlanError(`${arg} is not a flag - a flag's name has no dash in it (--name)`);
+      }
       if (equals > 2) {
-        setValue(arg.slice(2, equals), arg.slice(equals + 1));
+        const value = arg.slice(equals + 1);
+        if (value === '') throw new PlanError(`--${name} takes a value (--${name} NAME)`);
+        setValue(name, value);
         continue;
       }
-      const name = arg.slice(2);
       const following = argv[index + 1];
       if (booleans.has(name) || following === undefined || following.startsWith('--')) {
         opts[name] = true;
@@ -278,6 +298,11 @@ export function checkFlags(opts, verb) {
     if (!table.values.includes(name)) continue;
     const list = REPEATED.has(name) && Array.isArray(value) && value.every((item) => typeof item === 'string');
     if (typeof value !== 'string' && !list) {
+      throw new PlanError(`--${name} takes a value (--${name} NAME)`);
+    }
+    // `--name=` parses to the empty string, which is no value at all: a selection, a profile or a file
+    // that is blank is the same refusal a missing word gets, so the two spellings answer alike.
+    if (value === '' || (list && value.some((item) => item === ''))) {
       throw new PlanError(`--${name} takes a value (--${name} NAME)`);
     }
   }

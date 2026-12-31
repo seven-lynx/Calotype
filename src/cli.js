@@ -155,7 +155,17 @@ export async function main(
   root = process.env.CALOTYPE_ROOT || process.cwd(),
   deps = {},
 ) {
-  const { positional, opts } = parseArgs(argv, BOOLEANS);
+  let parsed;
+  try {
+    parsed = parseArgs(argv, BOOLEANS);
+  } catch (error) {
+    // A malformed flag is the operator's command line, not a crash: it belongs inside the mapping
+    // that turns a PlanError into exit 3 instead of an uncaught throw.
+    if (!(error instanceof PlanError)) throw error;
+    streams.err(`FAIL  ${error.message}`);
+    return 3;
+  }
+  const { positional, opts } = parsed;
   const clock = deps.clock ?? realClock();
   const verb = positional[0] ?? 'help';
 

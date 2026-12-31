@@ -330,3 +330,49 @@ test('an unknown verb is still not a verb, not a flag failure', async (t) => {
   assert.equal(await main(['runn', '--x'], streams, root), 2);
   assert.match(err.join('\n'), /not a verb: runn/);
 });
+
+test('-- ends flag parsing, so a dash-leading positional survives and no empty flag is set', () => {
+  assert.deepEqual(parseArgs(['graph', '--', '-weird'], BOOLEANS), {
+    positional: ['graph', '-weird'],
+    opts: {},
+  });
+  assert.deepEqual(parseArgs(['--', '--json'], BOOLEANS), {
+    positional: ['--json'],
+    opts: {},
+  });
+  assert.deepEqual(parseArgs(['doctor', '--live', '--', '--json'], BOOLEANS), {
+    positional: ['doctor', '--json'],
+    opts: { live: true },
+  });
+  assert.ok(!('' in parseArgs(['doctor', '--'], BOOLEANS).opts), 'a bare -- is not a flag');
+});
+
+test('graph reads a dash-leading profile only through --', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, err } = capture();
+  assert.equal(await main(['graph', '--', '-weird'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /no profile "-weird"/);
+  assert.doesNotMatch(err.join('\n'), /-- is not a flag/);
+});
+
+test('a flag name that is only dashes is refused before any verb reads it', () => {
+  assert.throws(() => parseArgs(['---json'], BOOLEANS), PlanError);
+  assert.throws(() => parseArgs(['----'], BOOLEANS), PlanError);
+  assert.throws(() => parseArgs(['doctor', '---live'], BOOLEANS), PlanError);
+});
+
+test('a value flag written with an empty value is refused, not read as the empty string', () => {
+  assert.throws(() => checkFlags({ select: '' }, 'plan'), PlanError);
+  assert.throws(() => checkFlags({ profile: '' }, 'doctor'), PlanError);
+});
+
+test('plan --select= is refused end to end, not accepted as an empty selection', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, err } = capture();
+  assert.equal(await main(['plan', '--template', 't.md', '--vars', 'v.md', '--select='], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /--select takes a value/);
+});
