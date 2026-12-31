@@ -3,6 +3,14 @@
 // or package directory behind? The release-readiness audit found that path proven
 // nowhere (RR-09).
 //
+// The person this proves it for has the zip, not the checkout, so the sequence installs
+// from the directory the archive unpacks to: the stage is archived with the release
+// builder's own bytes, the archive is read back by the reader the release check uses, and
+// the pack runs in the unpacked copy. That is also why the four local docs travel in it -
+// the README sends a reader to them, and a page outside `npm pack`'s allowlist is a link a
+// download cannot follow - and why the install carries `--omit=dev`: a checkout's dev
+// dependency is not a thing the download has, so a child install of it is not a proof.
+//
 // `checkPack` reads `npm pack --dry-run --json` from the checkout, because `files` in
 // package.json is what keeps local state out of `npm install --global .`; `--check-pack`
 // runs that check alone. The stage copies the files `releaseFiles` says ship, and every
@@ -10,15 +18,27 @@
 // temp tree; only `main` runs npm.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { releaseFiles } from './release-assets.mjs';
+import { assetName, buildAssets, readZip, releaseFiles } from './release-assets.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BIN_NAMES = ['calotype', 'calotype.cmd', 'calotype.ps1', 'bin/calotype'];
+
+/**
+ * The local pages a downloader is sent to: `docs/plan.md` is excluded from git and a page the
+ * `npm pack` allowlist leaves out of the tarball. Each one is a link the README or an archive
+ * page prints, so the archive carries it or the download has a dead end.
+ */
+export const ARCHIVE_DOCS = Object.freeze([
+  'docs/cli.md',
+  'docs/guide.md',
+  'docs/install.md',
+  'docs/troubleshooting.md',
+]);
 
 /** npm's CLI beside the running node, so a child never needs a shell or a PATH guess. */
 export function npmCliPath(node = process.execPath) {
@@ -112,6 +132,24 @@ export function stageTree(root, stage) {
   return files;
 }
 
+/**
+ * Stage the tree, then archive it: the zip the release workflow attaches, written into
+ * `out` and read back with the release check's own reader. The staged copy stays as the
+ * source of the archive; the installed tree is the unpack, because that is what a person
+ * who downloaded has. Answers the staged files and the archive's name.
+ */
+export function archiveTree(root, out) {
+  const stage = path.join(out, 'stage');
+  const files = stageTree(root, stage);
+  const version = JSON.parse(readFileSync(path.join(stage, 'package.json'), 'utf8')).version;
+  buildAssets({ root: stage, out });
+  const archive = assetName(version);
+  const names = readZip(readFileSync(path.join(out, archive))).map((entry) => entry.name);
+  const missing = ARCHIVE_DOCS.filter((doc) => !names.includes(doc));
+  if (missing.length > 0) throw new Error(`the archive omits ${missing.join(', ')}`);
+  return { stage, files, archive, names };
+}
+
 /** Pack, install, run the installed CLI offline, uninstall, and check the prefix is clean. */
 export function cleanInstall({ root = ROOT, run = defaultRun, node = process.execPath, npmCli = npmCliPath(node), tmpParent = tmpdir() } = {}) {
   const lines = [];
@@ -119,15 +157,21 @@ export function cleanInstall({ root = ROOT, run = defaultRun, node = process.exe
   const npm = (args, options = {}) => run(node, [npmCli, ...args], options);
   const cli = (cliPath, args, options) => run(node, [cliPath, ...args], options);
   try {
-    const stage = path.join(temp, 'stage');
-    const files = stageTree(root, stage);
+    const { stage, files, archive, names } = archiveTree(root, temp);
     lines.push(`ok   stage     ${files.length} shipped files`);
-    const version = JSON.parse(readFileSync(path.join(stage, 'package.json'), 'utf8')).version;
+    lines.push(`ok   archive   ${names.length} files - the tree a download unpacks`);
+    const packed = path.join(temp, 'unpacked');
+    readZip(readFileSync(path.join(temp, archive))).forEach((entry) => {
+      const target = path.join(packed, ...entry.name.split('/'));
+      mkdirSync(path.dirname(target), { recursive: true });
+      if (!entry.name.endsWith('/')) writeFileSync(target, entry.data);
+    });
+    const version = JSON.parse(readFileSync(path.join(packed, 'package.json'), 'utf8')).version;
 
     const packDir = path.join(temp, 'pack');
     mkdirSync(packDir);
-    const packed = npm(['pack', '--pack-destination', packDir], { cwd: stage });
-    if (packed.status !== 0) throw new Error(`npm pack failed: ${firstLine(packed.stderr || packed.stdout)}`);
+    const tarballRun = npm(['pack', '--pack-destination', packDir], { cwd: packed });
+    if (tarballRun.status !== 0) throw new Error(`npm pack failed: ${firstLine(tarballRun.stderr || tarballRun.stdout)}`);
     const tarballs = readdirSync(packDir).filter((name) => name.endsWith('.tgz'));
     if (tarballs.length !== 1) throw new Error(`npm pack wrote ${tarballs.length} tarballs, expected 1`);
     lines.push(`ok   pack      ${tarballs[0]}`);
@@ -136,7 +180,7 @@ export function cleanInstall({ root = ROOT, run = defaultRun, node = process.exe
     mkdirSync(prefix);
     const tarball = path.join(packDir, tarballs[0]);
     const installed = npm(
-      ['install', '--global', '--prefix', prefix, '--offline', '--no-audit', '--no-fund', '--ignore-scripts', tarball],
+      ['install', '--global', '--prefix', prefix, '--omit=dev', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', tarball],
       { cwd: temp },
     );
     if (installed.status !== 0) throw new Error(`npm install failed: ${firstLine(installed.stderr || installed.stdout)}`);

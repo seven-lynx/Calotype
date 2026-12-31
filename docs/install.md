@@ -202,7 +202,8 @@ attaching the files.
 
 The archive is unsigned, so `SHA256SUMS.txt` is the integrity check. To remove the CLI, run
 `npm uninstall --global calotype`; `node scripts/install-check.mjs` from a checkout is the offline
-proof of install -> first run -> uninstall: it packs the shipped tree, installs the tarball into a
-throwaway prefix, runs `--version`, `init`, `doctor` and `plan` in an empty project, then uninstalls
-and checks the bin and package directory are gone.
+proof of install -> first run -> uninstall: it stages the shipped tree, archives it with the release
+builder, unpacks the archive and packs that copy - the tree you have after `Expand-Archive` - installs
+the tarball into a throwaway prefix without dev dependencies, runs `--version`, `init`, `doctor` and
+`plan` in an empty project, then uninstalls and checks the bin and package directory are gone.
 
