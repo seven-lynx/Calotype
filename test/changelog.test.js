@@ -13,7 +13,20 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const CHANGELOG = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+const CHANGELOG_BYTES = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'latin1');
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
+/**
+ * The file is LF, whatever editor or script touched it last. A whole-file rewrite that saves CRLF
+ * turns three bullets into a diff of every line, and the review that catches a bad sentence is the
+ * one that cannot see it. Read as latin1 so a carriage return cannot be normalized away.
+ */
+test('CHANGELOG.md is LF only, so a rewrite cannot bury a bullet in the whole file', () => {
+  assert.ok(
+    !CHANGELOG_BYTES.includes('\r'),
+    'CHANGELOG.md holds a carriage return: save it LF, or the diff is every line',
+  );
+});
 
 /** The categories Keep a Changelog names, plus the two a commit type writes. */
 const CATEGORIES = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Docs', 'Tests'];
