@@ -44,9 +44,12 @@ npm install --global .
 ```
 
 Remove it with `npm uninstall --global calotype`. `node scripts/install-check.mjs` from a
-checkout is the offline proof: it packs the shipped tree, installs the tarball into a
-throwaway prefix, runs `--version`, `init`, `doctor` and `plan` in an empty project, then
-uninstalls and checks nothing is left.
+checkout is the offline proof: it stages the shipped tree, archives it with the release
+builder, unpacks that archive and packs the unpacked copy, installs the tarball into a
+throwaway prefix without dev dependencies, runs `--version`, `init`, `doctor` and `plan` in
+an empty project, then uninstalls and checks nothing is left. The archive is the tree a
+download has, so `docs/cli.md`, `docs/guide.md`, `docs/install.md` and
+`docs/troubleshooting.md` travel in it and the run refuses an archive that leaves one out.
 
 A release cut from a tree that carries `.github/workflows/release.yml` attaches
 `calotype-vX.Y.Z.zip` beside `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`. The v0.1.0
@@ -131,9 +134,12 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 
 ## Status
 
+![scripts](docs/badges/scripts.svg) ![cli](docs/badges/cli.svg)
 ![progress](docs/badges/progress.svg)
 
-The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI refuses a stale image.
+The images are rendered from `docs/platforms.json`, the module and CLI images carry the state each
+entry declares, and the count is folded from the plan's segment pages; CI refuses a stale image, and
+`test/badges.test.js` refuses a count the plan has outgrown.
 
 
 Every verb `calotype help` lists works, and a verb appears there only once it does:

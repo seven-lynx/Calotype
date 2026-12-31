@@ -2,6 +2,12 @@
 // suite drives it with an injected runner instead of spawning a package manager. The
 // stage rule has its own fixture: only `releaseFiles` ships, never a hidden directory
 // or local state.
+//
+// A downloader has the archive and nothing else, so the sequence runs in the directory
+// unpacking that archive writes: the stage is archived, the archive is read back, and the
+// install happens under the unpacked copy. The test carries the archive's own two claims -
+// the four local docs a README reader is sent to travel in it, and the install takes no
+// dev dependency - because a proof of the checkout has never been a proof of the download.
 
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,7 +15,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { checkPack, cleanInstall, main, packFindings, packList, stageTree } from '../scripts/install-check.mjs';
+import {
+  ARCHIVE_DOCS,
+  archiveTree,
+  checkPack,
+  cleanInstall,
+  main,
+  packFindings,
+  packList,
+  stageTree,
+} from '../scripts/install-check.mjs';
+import { assetName, buildAssets, readZip } from '../scripts/release-assets.mjs';
 
 function tempTree() {
   const dir = mkdtempSync(path.join(tmpdir(), 'calotype-install-test-'));
@@ -26,8 +42,10 @@ function fixtureRoot(version = '1.2.3') {
   const root = tempTree();
   write(root, 'package.json', JSON.stringify({ name: 'calotype', version, bin: { calotype: 'src/cli.js' } }));
   write(root, 'LICENSE', 'MIT');
+  write(root, 'THIRD_PARTY_NOTICES.md', '# notices');
   write(root, 'src/cli.js', '// cli');
   write(root, 'docs/guide.md', '# guide');
+  for (const doc of ['cli', 'install', 'troubleshooting']) write(root, `docs/${doc}.md`, `# ${doc}`);
   write(root, 'docs/plan.md', '# local plan');
   write(root, '.hidden/skills/next/SKILL.md', 'guidance');
   write(root, '.private/00-core.md', 'rules');
@@ -94,7 +112,16 @@ test('stageTree copies only the files releaseFiles ships, leaving hidden and loc
   const stage = tempTree();
   try {
     const files = stageTree(root, stage);
-    assert.deepEqual(files, ['LICENSE', 'docs/guide.md', 'package.json', 'src/cli.js']);
+    assert.deepEqual(files, [
+      'LICENSE',
+      'THIRD_PARTY_NOTICES.md',
+      'docs/cli.md',
+      'docs/guide.md',
+      'docs/install.md',
+      'docs/troubleshooting.md',
+      'package.json',
+      'src/cli.js',
+    ]);
     for (const rel of files) assert.equal(existsSync(path.join(stage, ...rel.split('/'))), true, rel);
     assert.equal(existsSync(path.join(stage, 'docs', 'plan.md')), false);
     assert.equal(existsSync(path.join(stage, '.hidden')), false);
@@ -117,7 +144,9 @@ test('cleanInstall packs, installs, runs version init doctor plan offline, and u
     assert.equal(result.ok, true, result.lines.join('\n'));
     assert.equal(result.code, 0);
     const text = result.lines.join('\n');
-    assert.match(text, /ok {3}stage {5}4 shipped files/);
+    assert.match(text, /ok {3}stage {5}8 shipped files/);
+    assert.match(text, /ok {3}archive {3}8 files - the tree a download unpacks/);
+    assert.match(text, /ok {3}pack {6}calotype-1\.2\.3\.tgz/);
     assert.match(text, /ok {3}version {3}1\.2\.3/);
     assert.match(text, /ok {3}uninstall bin and package directory removed/);
     const verbs = fake.calls.filter((call) => call.args[0] !== 'npm-cli.js' && call.args[0].endsWith('cli.js')).map((call) => call.args[1]);
@@ -125,6 +154,9 @@ test('cleanInstall packs, installs, runs version init doctor plan offline, and u
     const npmOps = fake.calls.filter((call) => call.args[0] === 'npm-cli.js').map((call) => call.args[1]);
     assert.deepEqual(npmOps, ['pack', 'install', 'root', 'uninstall']);
     assert.equal(actionOf(fake.calls, 'install', '--offline'), true);
+    assert.equal(actionOf(fake.calls, 'install', '--omit=dev'), true, 'the install takes no dev dependency');
+    const packed = fake.calls.find((call) => call.args[1] === 'pack');
+    assert.match(packed.cwd, /unpacked$/, 'pack runs in the directory the archive unpacks to');
     assert.equal(fake.seen.version, '1.2.3');
     assert.equal(fake.seen.plan, false);
   } finally {
@@ -181,6 +213,29 @@ test('cleanInstall reports a pack failure and leaves no temp tree behind', () =>
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('archiveTree writes the stage into the zip a download carries and reads the four docs back', () => {
+  const root = fixtureRoot();
+  const temp = tempTree();
+  const stage = path.join(temp, 'stage');
+  try {
+    write(root, 'README.md', '# calotype');
+    for (const doc of ['cli', 'guide', 'install', 'troubleshooting']) {
+      write(root, `docs/${doc}.md`, `# ${doc}`);
+    }
+    archiveTree(root, temp);
+    const archive = path.join(temp, assetName('1.2.3'));
+    assert.equal(existsSync(archive), true, 'the archive lands in the caller\'s out directory');
+    const names = readZip(readFileSync(archive)).map((entry) => entry.name);
+    for (const doc of ARCHIVE_DOCS) assert.equal(names.includes(doc), true, `${doc} is not in the archive`);
+    assert.equal(names.includes('docs/plan.md'), false, 'the local plan doc is in the archive');
+    assert.equal(names.includes('src/cli.js'), true);
+    assert.equal(existsSync(path.join(stage, 'src', 'cli.js')), true, 'the staged tree stays beside the archive');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(temp, { recursive: true, force: true });
   }
 });
 

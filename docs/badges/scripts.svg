@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="78" height="20" role="img" aria-label="scripts: live">
+  <title>scripts: live</title>
+  <rect width="48" height="20" fill="#555"/>
+  <rect x="48" width="30" height="20" fill="#4c1"/>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="24" y="14">scripts</text>
+    <text x="63" y="14">live</text>
+  </g>
+</svg>

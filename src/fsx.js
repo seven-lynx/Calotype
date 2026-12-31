@@ -13,12 +13,30 @@
 // The data is flushed before the rename; the directory entry is not, because flushing a directory is
 // not portable. A rename lost to a power cut costs one image, which the next run renders again, and
 // not the edition.
+//
+// On Windows a rename is also the one step that refuses for a reason that is nobody's mistake: a
+// scanner, an indexer or a reader with the file open holds the name for a moment and the call answers
+// `EPERM` or `EBUSY`. One refusal there is not an answer, so the rename sleeps and tries again, and the
+// temp file is abandoned only when the refusal outlasts the longest wait. The sleep is an argument,
+// so a suite decides the behaviour instead of a warm temp folder deciding it: the full suite caught
+// this once as a gate failure while `test/doctor.test.js` passed alone (2026-12-31).
 
 import { randomBytes } from 'node:crypto';
 import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import path from 'node:path';
 
 import { EnvironmentError } from './errors.js';
+
+/** The codes a held name answers with, and only these: anything else is the path's own failure. */
+export const HELD_NAME = Object.freeze(['EPERM', 'EBUSY']);
+
+/** How long each retry sleeps, in order: five tries, a little over a third of a second in all. */
+export const RETRY_WAITS = Object.freeze([10, 25, 50, 100, 200]);
+
+/** The sleep the rename's retry takes; a suite hands in its own and the waits are read, not spent. */
+export function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 
 /**
  * A string is written as UTF-8 and anything else has to be bytes already. A number, an object or a
@@ -40,7 +58,7 @@ function asBytes(data) {
  * project cannot cause one: the paths are spelled in `paths.js` and the names are judged before a
  * render starts.
  */
-export function writeAtomic(file, data) {
+export function writeAtomic(file, data, { rename = renameSync, sleep = sleepSync } = {}) {
   const bytes = asBytes(data);
   const dir = path.dirname(file);
   const temp = path.join(dir, `.${path.basename(file)}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`);
@@ -52,7 +70,7 @@ export function writeAtomic(file, data) {
     fsyncSync(fd);
     closeSync(fd);
     fd = -1;
-    renameSync(temp, file);
+    renameWhenFree({ rename, sleep, temp, file });
     return file;
   } catch (error) {
     if (fd !== -1) {
@@ -68,5 +86,26 @@ export function writeAtomic(file, data) {
       // It may never have been created: `openSync` is inside the same `try` as `mkdirSync`.
     }
     throw new EnvironmentError(`${file} cannot be written: ${error.message}`);
+  }
+}
+
+/**
+ * The rename, and the sleep a held name earns. A code outside `HELD_NAME` is thrown on the first try:
+ * a missing directory or a read-only disk will not clear in a few milliseconds, and sleeping on it
+ * only delays the error the person has to act on.
+ *
+ * The retry is synchronous on purpose. Every caller of `writeAtomic` is synchronous and documented
+ * that way, and a promise returned from one of them is a write that finishes after the verb has
+ * answered - which is a half-written file this module exists to prevent.
+ */
+function renameWhenFree({ rename, sleep, temp, file }) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      rename(temp, file);
+      return;
+    } catch (error) {
+      if (!HELD_NAME.includes(error.code) || attempt >= RETRY_WAITS.length) throw error;
+      sleep(RETRY_WAITS[attempt]);
+    }
   }
 }
