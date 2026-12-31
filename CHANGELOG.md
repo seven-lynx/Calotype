@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Tests
+
+- add `test/plan-items.test.js`, the fold over the plan doc's "Open items" block: the 2026-12-21 audit filed fourteen gaps and every one has since landed, but the block still read as fourteen unmet lines with no path a reader could open, so the page that answers "what is still owed" claimed more debt than the tree carries - `RR-30`'s builder is `scripts/release-assets.mjs`, `RR-09`'s proof is `scripts/install-check.mjs`, and the rest are tracked pages. Every line now names what closed it and where, the two a commit cannot close say so in those words, and the test refuses a path that does not resolve, a line that still says "opens when", and a block with no `## Open items` heading - it skips cleanly where a clone has none, since `docs/plan.md` is excluded from git and a check that cannot run is not a check that passed.
+
 ### Added
 
 - retry a rename Windows refuses for a held name: `writeAtomic` wrote beside the file, flushed, then renamed, and a scanner, an indexer or a reader holding the name answered `EPERM` or `EBUSY` to a write the project could not cause - the full suite caught it once as a gate failure on `--all-profiles --fix` while `test/doctor.test.js` passed alone (2026-12-31). The rename now sleeps and tries again up to five times (10, 25, 50, 100 and 200 ms), throws a code outside `EPERM` and `EBUSY` on the first try, and takes its `sleep` as an argument so `test/fsx.test.js` reads the waits instead of spending them; the retry stays synchronous because every caller is, and a promise returned from one of them is a write that finishes after the verb has answered.
