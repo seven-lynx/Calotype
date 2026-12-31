@@ -54,5 +54,5 @@ reports in the first days after launch.
   https://github.com/seven-lynx/calotype/security/advisories/new
 - Issues opened in the first seven days are read the same day and answered within one working day;
   a report that needs a fix is named in a `v0.1.x` entry in CHANGELOG.md.
-- A bad release is withdrawn by the five steps in SECURITY.md's "Withdrawing a release" section,
+- A bad release is withdrawn by the six steps in SECURITY.md's "Withdrawing a release" section,
   without rewriting its tag.
