@@ -1030,3 +1030,15 @@ test('the docs say v0.1.0 carries notes only and scope attached assets to workfl
   assert.doesNotMatch(install, /^Each GitHub release attaches four files/m, 'docs/install.md still says every release attaches four files');
   assert.doesNotMatch(readme, /the first release notes and attached assets/, 'README.md still claims v0.1.0 carries attached assets');
 });
+
+// The three command-line shapes `parseArgs` refuses before a verb reads them are operator-facing, so
+// the page that is the surface carries them. A rule that moves in the code and not on the page is a
+// refusal nobody can look up.
+test('docs/cli.md names the end-of-flags rule, a dash-named flag and the empty value', () => {
+  const cli = page('cli.md');
+  assert.ok(mentions(cli, '`--` ends the flags'), 'docs/cli.md does not name `--` as the end of the flags');
+  assert.ok(mentions(cli, 'every word after it is a positional exactly as typed'), 'docs/cli.md does not say what follows `--`');
+  assert.ok(mentions(cli, 'A flag whose name starts with a dash is not a flag'), 'docs/cli.md does not name a dash-named flag');
+  assert.ok(mentions(cli, '`--select=`'), 'docs/cli.md does not name the empty-value spelling');
+  assert.ok(mentions(cli, 'is the same refusal as `--select` with no word after it'), 'docs/cli.md does not say the empty value is the missing-word refusal');
+});

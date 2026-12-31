@@ -23,6 +23,12 @@ boolean flag takes `=true|false|1|0`, and any other word is a plan error naming 
 writes outside `runs/` except `init` (the project's own files), `expand` (a page under `prompts/`, or
 where `--out` says) and `export` (where `--out` says).
 
+A few shapes of the command line are refused before a verb reads them, all at exit 3. `--` ends the
+flags: every word after it is a positional exactly as typed, so `calotype graph -- -weird` asks for a
+profile named `-weird` instead of reading it as a flag. A flag whose name starts with a dash is not a
+flag - `---json` is refused rather than shortened to `-json`. And a value flag written with nothing
+after the `=`, `--select=`, is the same refusal as `--select` with no word after it.
+
 ## calotype init
 
 ```powershell
