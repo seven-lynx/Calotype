@@ -16,6 +16,7 @@ import { badgesOf, STATES } from '../scripts/badges.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const SHOW = new URL('segments/', new URL('.rundown/', ROOT));
+const SCRIPTS = new URL('scripts/', ROOT);
 const PLATFORMS = new URL('docs/platforms.json', ROOT);
 const BADGES = new URL('docs/badges/', ROOT);
 
@@ -79,4 +80,24 @@ test('every committed image is the bytes its entry renders, and no orphan claims
   for (const name of committed) {
     assert.equal(known.has(name), true, `docs/badges/${name} has no entry behind it, so it claims a platform that no longer exists`);
   }
+});
+
+test('the renderer cites its own tree and no page this repository has not got', () => {
+  const text = readFileSync(new URL('scripts/badges.mjs', ROOT), 'utf8');
+  assert.equal(/SPEC\.md/.test(text), false, 'scripts/badges.mjs still cites SPEC.md, a page this repository has not got');
+});
+
+test('every script in scripts/ has a platform behind it, and the module image is the first badge in the README', () => {
+  const scripts = readdirSync(SCRIPTS).filter((name) => name.endsWith('.mjs')).sort();
+  assert.deepEqual(scripts, ['badges.mjs', 'demo.mjs', 'install-check.mjs', 'release-assets.mjs', 'screenshots.mjs']);
+  const named = entry.platforms.map((platform) => platform.id);
+  assert.equal(named.includes('scripts'), true, 'docs/platforms.json has no `scripts` platform, so the module carries no image');
+  assert.equal(named.includes('cli'), true, 'docs/platforms.json has no `cli` platform');
+  const line = readFileSync(new URL('README.md', ROOT), 'utf8')
+    .split(/\r?\n/)
+    .find((row) => row.includes('docs/badges/'));
+  assert.ok(line, 'README.md prints no badge line');
+  const order = [...line.matchAll(/docs\/badges\/([a-z0-9][a-z0-9._-]*)\.svg/g)].map((match) => match[1]);
+  assert.ok(order.length >= 2, 'README.md prints fewer than two badges on its badge line');
+  assert.equal(order[0], 'scripts', `README.md leads with ${JSON.stringify(order[0])}, and the module image is what belongs under the header`);
 });

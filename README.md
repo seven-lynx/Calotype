@@ -134,9 +134,12 @@ runs/<stamp>/          run.json, events.jsonl, images/ - never committed, and ru
 
 ## Status
 
+![scripts](docs/badges/scripts.svg) ![cli](docs/badges/cli.svg)
 ![progress](docs/badges/progress.svg)
 
-The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI refuses a stale image.
+The images are rendered from `docs/platforms.json`, the module and CLI images carry the state each
+entry declares, and the count is folded from the plan's segment pages; CI refuses a stale image, and
+`test/badges.test.js` refuses a count the plan has outgrown.
 
 
 Every verb `calotype help` lists works, and a verb appears there only once it does:

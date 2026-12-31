@@ -1,11 +1,11 @@
 // The badge renderer, in one file a repository can copy.
 //
-// SPEC.md's `## Badges` states the format: `docs/platforms.json` is the machine-readable
-// column of a README table, seven states carry seven colors, and the count is `3/5` and
-// never a percentage. This module is that format as code - the pure forms first, then the
-// `main` a CI job runs - and it stays in one file with node's built-ins behind it, because
-// the trees it renders for have no checkout of this one. `src/badge.js` re-exports it rather
-// than keeping a second renderer beside it.
+// `docs/platforms.json` is the format: the machine-readable column of a README table, seven
+// states carrying seven colors, and a count that is `3/5` and never a percentage. This module
+// is that format as code - the pure forms first, then the `main` a CI job runs - and it stays
+// in one file with node's built-ins behind it, because the trees it renders for have no
+// checkout of this one. The page here that holds it to the tree is `test/badges.test.js`,
+// which folds the plan's segments into the count and reads every committed image back.
 //
 // Deterministic bytes are the contract, not a nicety: an image is committed beside the count
 // it shows, so a run that rewrites the same badge is a diff that says nothing, and a
@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFi
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** The shields color each state reads as, in the order SPEC's table lists them. */
+/** The shields color each state reads as, in the order the table lists them. */
 export const STATE_COLORS = {
   planned: 'lightgrey',
   building: 'orange',
@@ -53,7 +53,7 @@ const WIDTH = {
   q: 7, r: 5, s: 6, t: 4, u: 7, v: 7, w: 9, x: 7, y: 7, z: 7, '{': 6, '|': 3, '}': 6, '~': 9,
 };
 
-/** An id SPEC has: the image's name, lowercase and without spaces. */
+/** An id this table has: the image's name, lowercase and without spaces. */
 const PLATFORM_ID = /^[a-z0-9][a-z0-9._-]*$/;
 
 /** The count badge's own file, which no platform may claim. */
@@ -84,7 +84,7 @@ export function progressText(progress) {
 
 /**
  * The one color a badge derives: nothing closed is the empty grey, everything closed is the
- * green, and the space between is the working orange. SPEC states the rule; this is it.
+ * green, and the space between is the working orange. The rule is stated here, in one place.
  */
 export function progressColor(progress) {
   const closed = whole(progress?.closed, 'closed');
@@ -133,7 +133,7 @@ function px(number) {
 }
 
 /**
- * The flat-square badge SPEC names: 20 px tall, Verdana 11 px, a grey left half and a
+ * The flat-square badge this format names: 20 px tall, Verdana 11 px, a grey left half and a
  * colored right half, no radius because the square corner is the look.
  *
  * The bytes are a function of the badge and nothing else - no date, no host, no locale -

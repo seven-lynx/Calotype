@@ -5,6 +5,11 @@
       "id": "cli",
       "name": "cli",
       "state": "live"
+    },
+    {
+      "id": "scripts",
+      "name": "scripts",
+      "state": "live"
     }
   ]
 }
