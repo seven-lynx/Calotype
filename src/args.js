@@ -16,7 +16,7 @@ import { PlanError } from './errors.js';
 export const REPEATED = new Set(['template', 'vars']);
 
 /**
- * `--flag`, `--key value`, `--key=value`, `-h`, `-v`, and positionals.
+ * `--flag`, `--key value`, `--key=value`, `-h`, `-v`, `--`, and positionals.
  *
  * A flag that takes no value has to be named in `booleans`, or `--force init` would read `init`
  * as the value of `force` and lose the verb. Naming them is the price of a grammar where
@@ -34,8 +34,21 @@ export function parseArgs(argv, booleans = new Set(), repeat = REPEATED) {
     if (Array.isArray(opts[name])) opts[name].push(value);
     else opts[name] = [opts[name], value];
   };
+  let rest = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    // `--` is the end-of-flags marker, not a flag: every later word is a positional exactly as typed,
+    // so a profile or a path that starts with a dash can be reached at all. Reading it as a flag name
+    // set an empty key that `checkFlags` then refused as `-- is not a flag` - the operator's marker
+    // reported as their mistake.
+    if (rest) {
+      positional.push(arg);
+      continue;
+    }
+    if (arg === '--') {
+      rest = true;
+      continue;
+    }
     if (arg.startsWith('--')) {
       const equals = arg.indexOf('=');
       if (equals > 2) {

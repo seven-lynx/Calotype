@@ -330,3 +330,29 @@ test('an unknown verb is still not a verb, not a flag failure', async (t) => {
   assert.equal(await main(['runn', '--x'], streams, root), 2);
   assert.match(err.join('\n'), /not a verb: runn/);
 });
+
+test('-- ends flag parsing, so a dash-leading positional survives and no empty flag is set', () => {
+  assert.deepEqual(parseArgs(['graph', '--', '-weird'], BOOLEANS), {
+    positional: ['graph', '-weird'],
+    opts: {},
+  });
+  assert.deepEqual(parseArgs(['--', '--json'], BOOLEANS), {
+    positional: ['--json'],
+    opts: {},
+  });
+  assert.deepEqual(parseArgs(['doctor', '--live', '--', '--json'], BOOLEANS), {
+    positional: ['doctor', '--json'],
+    opts: { live: true },
+  });
+  assert.ok(!('' in parseArgs(['doctor', '--'], BOOLEANS).opts), 'a bare -- is not a flag');
+});
+
+test('graph reads a dash-leading profile only through --', async (t) => {
+  const root = makeRoot();
+  t.after(() => remove(root));
+  write(root, PROJECT);
+  const { streams, err } = capture();
+  assert.equal(await main(['graph', '--', '-weird'], streams, root, { engine: fakeEngine(), fetch: noFetch }), 3);
+  assert.match(err.join('\n'), /no profile "-weird"/);
+  assert.doesNotMatch(err.join('\n'), /-- is not a flag/);
+});

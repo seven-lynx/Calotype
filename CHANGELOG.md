@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Fixed
+
+- read `--` as the end of the flags, not a flag named nothing: `parseArgs` treated the POSIX marker as any other flag, so `graph -- -weird` set an empty key that `checkFlags` refused as `-- is not a flag of graph` and the dash-leading positional was lost with it - the operator's own marker reported as their mistake, and a profile or a path that starts with a dash unreachable. Every word after `--` is now a positional exactly as typed, and `test/args.test.js` drives both `parseArgs` and `main` to prove it.
+
 ### Added
 
 - retry a rename Windows refuses for a held name: `writeAtomic` wrote beside the file, flushed, then renamed, and a scanner, an indexer or a reader holding the name answered `EPERM` or `EBUSY` to a write the project could not cause - the full suite caught it once as a gate failure on `--all-profiles --fix` while `test/doctor.test.js` passed alone (2026-12-31). The rename now sleeps and tries again up to five times (10, 25, 50, 100 and 200 ms), throws a code outside `EPERM` and `EBUSY` on the first try, and takes its `sleep` as an argument so `test/fsx.test.js` reads the waits instead of spending them; the retry stays synchronous because every caller is, and a promise returned from one of them is a write that finishes after the verb has answered.
