@@ -299,3 +299,4 @@ The bullets below fold the commits that built the tool from 2026-12-03 through t
 
 - assert the layout in segments, so the suite is green on a filesystem that is not this one (eaa29f7)
 - close the docs test where it ends, so its sections are tests and not cancelled subtests (97c12e0)
+- record the badge fold's skip as one step: the two pages segment 76 was scaffolded with named the test and the count separately, and a clone cannot pass the fold at 75 while segment 76 exists, so the slice landed as 1fd7647 and the record joins it.
