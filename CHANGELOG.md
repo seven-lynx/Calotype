@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- refuse a staged changelog a diff cannot show: `.githooks/pre-commit` reads the staged blob of `CHANGELOG.md` as bytes and stops a commit that carries a carriage return, an `0x08` or a delete, naming the offset, because 405ec00 shipped both defects and the suite that ran afterwards was green; `test/hook.test.js` stages each case in a throwaway repository so the refusal is a gate and not a habit.
 - refuse a control byte in the changelog, and name the offset it sits at: `test/changelog.test.js` now fails on any byte below 0x20 that is not a tab or a newline, and on delete, printing the byte and the twenty characters either side of it, because 405ec00 wrote 0x08 where a capital B belonged and the shape test, which reads lines, never looked at a byte.
 - repoint the own citation in docs/user-guide.md from src/args.js:172 to src/args.js:192, where const own now sits; Bosun doctor read the old line as not naming it and failed the cite check.
 
