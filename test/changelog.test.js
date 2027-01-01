@@ -28,6 +28,48 @@ test('CHANGELOG.md is LF only, so a rewrite cannot bury a bullet in the whole fi
   );
 });
 
+/**
+ * A control byte a reader cannot see is worse than a typo: `405ec00` wrote an `0x08` where a capital
+ * `B` belonged, and no test looked. The tab and the newline are the page's own whitespace and the
+ * rest are refused wherever they sit.
+ */
+const ALLOWED_CONTROLS = new Set(['\t', '\n']);
+
+/** The first control byte `bytes` holds that the page may not carry, as `{ offset, byte }`, or null. */
+function firstControlByte(bytes) {
+  for (let offset = 0; offset < bytes.length; offset += 1) {
+    const byte = bytes[offset];
+    if (byte < 0x20 && !ALLOWED_CONTROLS.has(String.fromCharCode(byte))) return { offset, byte };
+    if (byte === 0x7f) return { offset, byte };
+  }
+  return null;
+}
+
+test('CHANGELOG.md holds no control byte but a tab and a newline', () => {
+  const found = firstControlByte(Buffer.from(CHANGELOG_BYTES, 'latin1'));
+  assert.equal(
+    found,
+    null,
+    found === null
+      ? ''
+      : `CHANGELOG.md holds byte 0x${found.byte.toString(16).padStart(2, '0')} at offset ${found.offset}, near ${JSON.stringify(CHANGELOG_BYTES.slice(Math.max(0, found.offset - 20), found.offset + 20))}: it cannot be seen in a diff, so it is not shipped`,
+  );
+});
+
+test('the control-byte rule refuses a byte a diff cannot show, and names where', () => {
+  const clean = Buffer.from('## [Unreleased]\n\n### Docs\n\n- one line\n', 'latin1');
+  assert.equal(firstControlByte(clean), null, 'a tab and a newline are the pages own whitespace');
+
+  const bell = Buffer.from('- one \u0007line\n', 'latin1');
+  assert.deepEqual(firstControlByte(bell), { offset: 6, byte: 0x07 });
+
+  const rubout = Buffer.from('a\u007fb\n', 'latin1');
+  assert.deepEqual(firstControlByte(rubout), { offset: 1, byte: 0x7f }, 'delete is a control byte too');
+
+  const backspace = Buffer.from('- a \u0008B\n', 'latin1');
+  assert.deepEqual(firstControlByte(backspace), { offset: 4, byte: 0x08 }, 'the byte 405ec00 shipped');
+});
+
 /** The categories Keep a Changelog names, plus the two a commit type writes. */
 const CATEGORIES = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Docs', 'Tests'];
 

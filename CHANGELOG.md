@@ -19,6 +19,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Docs
 
+- refuse a control byte in the changelog, and name the offset it sits at: `test/changelog.test.js` now fails on any byte below 0x20 that is not a tab or a newline, and on delete, printing the byte and the twenty characters either side of it, because 405ec00 wrote 0x08 where a capital B belonged and the shape test, which reads lines, never looked at a byte.
 - repoint the own citation in docs/user-guide.md from src/args.js:172 to src/args.js:192, where const own now sits; Bosun doctor read the old line as not naming it and failed the cite check.
 
 - name the command that settles what a release carries, in both pages that describe it: `README.md` and `docs/launch.md` each said a later `v*` tag gets `calotype-vX.Y.Z.zip`, `SHA256SUMS.txt`, `THIRD_PARTY_NOTICES.md` and `LICENSE`, and neither named the way to check one - `node scripts/release-assets.mjs --out dist` writes the four and `--check --out dist` reads them back, printing `ok 3 asset(s) match SHA256SUMS.txt` and `ok calotype-v0.1.0.zip entries match their crc` (measured 2026-12-31 at a62bb3d). What a download carries is now something a reader settles before unzipping, not a sentence about a workflow they have to trust.
