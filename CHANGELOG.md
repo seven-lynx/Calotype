@@ -17,11 +17,6 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
-### Fixed
-
-- skip the one test that folds `.rundown/segments` in a clone that has none: `test/badges.test.js` read the gitignored show with `readdirSync` and a fresh clone of origin/main answered `ENOENT`, so the clean-clone check and CI saw a red suite (813 tests, 807 pass, 1 fail, 5 skipped, measured 2026-12-31); the fold now names why it did not run and still asserts where the show exists - a copy without `.rundown/` prints 6 tests, 5 pass, 1 skipped, and the maintainer machine holds the count to the segments it has, so the entry and the progress image move to 76/76.
-
-
 ### Docs
 
 
@@ -177,7 +172,7 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ### Fixed
 
-
+- skip the one test that folds `.rundown/segments` in a clone that has none: `test/badges.test.js` read the gitignored show with `readdirSync` and a fresh clone of origin/main answered `ENOENT`, so the clean-clone check and CI saw a red suite (813 tests, 807 pass, 1 fail, 5 skipped, measured 2026-12-31); the fold now names why it did not run and still asserts where the show exists - a copy without `.rundown/` prints 6 tests, 5 pass, 1 skipped, and the maintainer machine holds the count to the segments it has, so the entry and the progress image move to 76/76.
 - read `--` as the end of the flags, not a flag named nothing: `parseArgs` treated the POSIX marker as any other flag, so `graph -- -weird` set an empty key that `checkFlags` refused as `-- is not a flag of graph` and the dash-leading positional was lost with it - the operator's own marker reported as their mistake, and a profile or a path that starts with a dash unreachable. Every word after `--` is now a positional exactly as typed, a flag whose name starts with a dash is refused before a verb reads it, `--name=` with nothing after the `=` gets the same sentence a missing word does, and `main` maps that refusal to exit 3 instead of an uncaught throw; `test/args.test.js` drives `parseArgs`, `checkFlags` and `main` to prove all three.
 - fix a duck profile hashing a weight name and a step count the service never reads: `model` and `steps` are optional when the provider is duck and both leave `renderSubset` under the `seed:v1-duck` preimage tag, so editing either moves no seed, while ComfyUI keeps both required and hashed; `plan` and `doctor` print one warning naming a duck profile's keys and saying the service ignores them, because a 2026-12-28 splash profile carried `model: "duck-gpt-image"` and `steps: 4` while the posted request used `duck.model` and no step count (#86); `test/profiles.test.js` pins the optional keys, the duck hash and the dropped subset, `test/seed.test.js` the seed that does not move, `test/plan.test.js` and `test/doctor.test.js` the warning, and `docs/cli.md` and `docs/troubleshooting.md` state which engine requires which key.
 - restore the help table's alignment after the `note` row: `calotype status` prints at column two again and the note branch sits at its block's depth, with `test/cli.test.js` pinning both verb rows so a table edit cannot lose the indent.
@@ -299,4 +294,3 @@ The bullets below fold the commits that built the tool from 2026-12-03 through t
 
 - assert the layout in segments, so the suite is green on a filesystem that is not this one (eaa29f7)
 - close the docs test where it ends, so its sections are tests and not cancelled subtests (97c12e0)
-- record the badge fold's skip as one step: the two pages segment 76 was scaffolded with named the test and the count separately, and a clone cannot pass the fold at 75 while segment 76 exists, so the slice landed as 1fd7647 and the record joins it.
