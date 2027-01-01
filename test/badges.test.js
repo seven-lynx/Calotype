@@ -7,6 +7,10 @@
 // state words to the seven the renderer draws, and holds the committed image to the bytes the entry
 // renders - so a closed segment that forgets the entry is a red suite rather than a stale image, and
 // a copy of the renderer cannot pass here by agreeing with itself.
+//
+// `.rundown/` is excluded from git, so the one fold that reads it skips in a clone that has none and
+// runs on the machine that keeps the show: the other six tests read tracked paths only, and they run
+// everywhere. A check that cannot run is not a check that passed.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -33,7 +37,11 @@ function segments() {
     .sort();
 }
 
-test('the progress entry counts every segment the show holds', () => {
+test('the progress entry counts every segment the show holds', (t) => {
+  if (!existsSync(SHOW)) {
+    t.skip('.rundown/segments is excluded from git and this clone has none');
+    return;
+  }
   const held = segments();
   assert.ok(held.length > 0, `.rundown/segments holds no segment: ${SHOW.pathname}`);
   assert.equal(entry.progress.total, held.length, `docs/platforms.json says ${entry.progress.total} segments, the show holds ${held.length}: run node scripts/badges.mjs`);

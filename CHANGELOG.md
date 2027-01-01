@@ -17,6 +17,11 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Fixed
+
+- skip the one test that folds `.rundown/segments` in a clone that has none: `test/badges.test.js` read the gitignored show with `readdirSync` and a fresh clone of origin/main answered `ENOENT`, so the clean-clone check and CI saw a red suite (813 tests, 807 pass, 1 fail, 5 skipped, measured 2026-12-31); the fold now names why it did not run and still asserts where the show exists - a copy without `.rundown/` prints 6 tests, 5 pass, 1 skipped, and the maintainer machine holds the count to the segments it has, so the entry and the progress image move to 76/76.
+
+
 ### Docs
 
 
