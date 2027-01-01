@@ -194,7 +194,7 @@ A verb appears only once it works; `eject --live` is refused because the flag be
 
 Global flags, every verb: `--help`/`-h` (the help text), `--version`/`-v` (the version
 only). A boolean flag takes `=true|false|1|0`; any other word is a plan error naming the
-flag (`own`, src/args.js:172, coerceBoolean). Flags a verb does not declare are refused by name
+flag (`own`, src/args.js:192, coerceBoolean). Flags a verb does not declare are refused by name
 with a nearest-flag hint (src/args.js:unknownFlag).
 
 Verbs:
