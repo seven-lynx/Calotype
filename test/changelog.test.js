@@ -207,3 +207,8 @@ test('the dated versions descend, so the file reads newest first', () => {
     );
   }
 });
+
+test('.gitattributes pins CHANGELOG.md to LF, so a Windows checkout is not CRLF', () => {
+  const attributes = readFileSync(new URL('../.gitattributes', import.meta.url), 'utf8');
+  assert.match(attributes, /^CHANGELOG\.md\s+text\s+eol=lf\s*$/m, '.gitattributes must carry: CHANGELOG.md text eol=lf');
+});

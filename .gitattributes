@@ -5,3 +5,7 @@
 # The terminal captures are compared byte for byte against a fresh render, so a Windows clone
 # must check them out with the LF the script writes, whatever core.autocrlf says.
 docs/screenshots/*.svg text eol=lf
+
+# The changelog is checked for LF and stray control bytes as the working file, so a Windows clone
+# must check it out with the LF the blob holds, whatever core.autocrlf says.
+CHANGELOG.md text eol=lf
