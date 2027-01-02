@@ -8,6 +8,11 @@
 # heading, which is what cutting a version adds. A merge is exempt, because the line it lands came
 # from the branch it merges and refusing it would refuse a history that already has one.
 #
+# The bytes are checked here too, for the same reason: 405ec00 staged a page saved CRLF with one
+# bullet holding 0x08 where a capital B belonged, the suite ran after the commit and saw neither, and
+# main was red until somebody read it. A carriage return, or a control byte below 0x20 that is not a
+# tab or a newline, or a delete, refuses the commit and names the offset - before the commit exists.
+#
 # `npm run hooks` arms this in a clone. `git commit --no-verify` is the deliberate way past it.
 if [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ]; then
   exit 0
@@ -15,6 +20,28 @@ fi
 if [ -z "$(git diff --cached --name-only)" ]; then
   exit 0
 fi
+
+# The staged page as the blob it is, so no filter or checkout setting rewrites the bytes under the
+# check. The probe walks the bytes and reports the first one the page may not carry.
+bad=$(git cat-file -p :CHANGELOG.md 2>/dev/null | node -e "
+let page = '';
+process.stdin.on('data', (chunk) => { page += chunk.toString('latin1'); });
+process.stdin.on('end', () => {
+  for (let offset = 0; offset < page.length; offset += 1) {
+    const byte = page.charCodeAt(offset);
+    if (byte === 13) return console.log('a carriage return at offset ' + offset);
+    if ((byte < 32 && byte !== 9 && byte !== 10) || byte === 127) {
+      return console.log('the byte 0x' + byte.toString(16) + ' at offset ' + offset);
+    }
+  }
+});
+")
+if [ -n "$bad" ]; then
+  echo "pre-commit: CHANGELOG.md carries $bad, and a diff cannot show it." >&2
+  echo "  save the page LF, with the character a write should have left, and stage it again." >&2
+  exit 1
+fi
+
 if git diff --cached -U0 -- CHANGELOG.md | grep -qE '^\+(- |## \[)'; then
   exit 0
 fi
