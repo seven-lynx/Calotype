@@ -27,6 +27,16 @@ const BADGES = new URL('docs/badges/', ROOT);
 const entry = JSON.parse(readFileSync(PLATFORMS, 'utf8'));
 
 /**
+ * The image's bytes as the renderer writes them. The comparison below is a byte check, and the one
+ * difference a checkout is allowed to introduce is its line ending: `.gitattributes` pins the badges
+ * to LF, and a clone that predates that line or overrides it still reads as current here, because an
+ * image that differed in any other byte is still a red suite.
+ */
+function lfOnly(text) {
+  return text.replace(/\r\n/g, '\n');
+}
+
+/**
  * The segments the show holds: every directory under `.rundown/segments`, and nothing about a step
  * inside one - the progress bar counts slices, which is what a segment page is a slice of.
  */
@@ -75,19 +85,30 @@ test('every platform names a state the renderer draws', () => {
   }
 });
 
+test('.gitattributes pins docs/badges to LF, so a Windows checkout is not CRLF', () => {
+  const attributes = readFileSync(new URL('../.gitattributes', import.meta.url), 'utf8');
+  assert.match(attributes, /^docs\/badges\/\*\.svg\s+text\s+eol=lf\s*$/m, '.gitattributes must carry: docs/badges/*.svg text eol=lf');
+});
+
 test('every committed image is the bytes its entry renders, and no orphan claims a platform', () => {
   const rendered = badgesOf(entry);
   assert.ok(rendered.length > 0, 'docs/platforms.json renders no image');
   for (const image of rendered) {
     const file = new URL(image.file, ROOT);
     assert.equal(existsSync(file), true, `${image.file} is missing: run node scripts/badges.mjs`);
-    assert.equal(readFileSync(file, 'utf8'), image.text, `${image.file} does not match its entry: run node scripts/badges.mjs`);
+    assert.equal(lfOnly(readFileSync(file, 'utf8')), image.text, `${image.file} does not match its entry: run node scripts/badges.mjs`);
   }
   const known = new Set(rendered.map((image) => image.file.replace(/^docs\/badges\//, '')));
   const committed = readdirSync(BADGES).filter((name) => name.endsWith('.svg'));
   for (const name of committed) {
     assert.equal(known.has(name), true, `docs/badges/${name} has no entry behind it, so it claims a platform that no longer exists`);
   }
+});
+
+test('a CRLF checkout reads as current, and a changed byte still does not', () => {
+  const image = badgesOf(entry)[0];
+  assert.equal(lfOnly(image.text.replace(/\n/g, '\r\n')), image.text, 'a CRLF checkout of a current image must compare as current');
+  assert.notEqual(lfOnly(image.text.replace('</svg>', ' </svg>')), image.text, 'a single changed byte must still fail the byte check');
 });
 
 test('the renderer cites its own tree and no page this repository has not got', () => {

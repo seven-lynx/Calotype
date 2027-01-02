@@ -17,6 +17,10 @@ Headings are [Keep a Changelog](https://keepachangelog.com/1.1.0/) 1.1.0, and ve
 
 ## [Unreleased]
 
+### Fixed
+
+- check out `docs/badges/*.svg` with LF, so the committed-image test is green on Windows: the blobs were LF and `.gitattributes` named nothing under `docs/badges/`, so a clone under the default `core.autocrlf=true` wrote CRLF and `test/badges.test.js` compared it against the LF `scripts/badges.mjs` renders, printing `docs/badges/cli.svg does not match its entry: run node scripts/badges.mjs` on both windows-latest jobs; the path is now pinned the way the captures and the changelog are, and the byte check normalizes the checkout's line ending only, so a changed byte is still red.
+
 ### Docs
 
 - refuse a staged changelog a diff cannot show: `.githooks/pre-commit` reads the staged blob of `CHANGELOG.md` as bytes and stops a commit that carries a carriage return, an `0x08` or a delete, naming the offset, because 405ec00 shipped both defects and the suite that ran afterwards was green; `test/hook.test.js` stages each case in a throwaway repository so the refusal is a gate and not a habit.
