@@ -56,6 +56,9 @@ const WIDTH = {
 /** An id this table has: the image's name, lowercase and without spaces. */
 const PLATFORM_ID = /^[a-z0-9][a-z0-9._-]*$/;
 
+/** The line every step page carries: a step without one is prose, not a step. */
+const VERIFY_LINE = /^Verify:[ \t]*(\S.*)$/m;
+
 /** The count badge's own file, which no platform may claim. */
 export const PROGRESS_ID = 'progress';
 
@@ -183,6 +186,50 @@ export function platformBadge(platform) {
 /** The count badge: the word `progress`, the fold, and the one derived color. */
 export function progressBadge(progress) {
   return { label: 'progress', message: progressText(progress), color: progressColor(progress) };
+}
+
+/**
+ * The count the show actually holds, folded from its segment pages: one segment per directory, one
+ * step per page that carries a `Verify:`, a step open until `isDone(id)` says otherwise.
+ *
+ * This is the second reading, and the whole point of it is that it never goes through
+ * `docs/platforms.json` - the entry is the claim, this is the tree the claim is about. A segment is
+ * closed when it holds at least one step page and every one of them is done: a directory with nothing
+ * in it is not a segment that finished, it is one that has not been written yet, and a `segment.md`
+ * that carries a `Verify:` is a step like any other page.
+ *
+ * `pages` is `{ segment: [{ id, verify }] }` with `verify` a boolean, so the fold is pure and a test
+ * can hand it a tree; a page whose `verify` is not `true` is prose, and prose is not a step.
+ */
+export function countOf(pages, isDone) {
+  if (pages === null || typeof pages !== 'object') {
+    throw new TypeError('countOf needs { segment: [{ id, verify }] }');
+  }
+  const names = Object.keys(pages).sort();
+  if (names.length === 0) throw new TypeError('the show holds no segment, so there is no count to publish');
+  let closed = 0;
+  for (const name of names) {
+    const steps = pages[name].filter((page) => page.verify === true);
+    if (steps.length > 0 && steps.every((page) => isDone(page.id))) closed += 1;
+  }
+  return { closed, total: names.length };
+}
+
+/**
+ * The lines a committed image carries, read back out of the bytes: the `aria-label`, the `<title>`
+ * and the two halves' text. Reading the file is what makes a check on it a check, and the text is
+ * what a person and a screen reader see.
+ */
+export function textOf(svg) {
+  const value = (pattern) => {
+    const found = pattern.exec(svg);
+    return found === null ? '' : found[1];
+  };
+  return {
+    aria: value(/aria-label="([^"]*)"/),
+    title: value(/<title>([^<]*)<\/title>/),
+    halves: [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((match) => match[1]),
+  };
 }
 
 /**
